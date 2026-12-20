@@ -66,7 +66,6 @@ impl BlobStore {
         {
             let mut f = fs::File::create(&tmp)?;
             f.write_all(bytes)?;
-            f.sync_data()?;
         }
         if let Err(e) = fs::rename(&tmp, &path) {
             let _ = fs::remove_file(&tmp);
@@ -74,7 +73,16 @@ impl BlobStore {
                 return Err(e.into());
             }
         }
-        set_readonly(&path);
+        // Flushing a large original to disk (plus on-access antivirus scans on Windows) can
+        // take hundreds of ms; do it off the import path so the desk card appears at once.
+        // The rename above already guarantees readers never see a partial blob.
+        let durable = path.clone();
+        std::thread::spawn(move || {
+            if let Ok(f) = fs::OpenOptions::new().write(true).open(&durable) {
+                let _ = f.sync_all();
+            }
+            set_readonly(&durable);
+        });
         Ok(PutResult {
             sha256: sha,
             size: bytes.len() as u64,
