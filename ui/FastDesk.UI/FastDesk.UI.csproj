@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 10.0.19041 for Windows.Media.Ocr (Windows OCR) projections. -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>FastDesk.UI</RootNamespace>
+    <AssemblyName>FastDesk</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <Platforms>x64;AnyCPU</Platforms>
+    <!-- Allows compiling on Linux CI/dev boxes; running still requires Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>0.1.0</Version>
+    <Product>FastDesk</Product>
+    <Description>FastDesk virtual desk document manager</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.0" />
+    <PackageReference Include="SkiaSharp.Views.WPF" Version="3.119.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FastDesk.Core.Binding\FastDesk.Core.Binding.csproj" />
+  </ItemGroup>
+
+  <!-- Native engine + PDFium are copied next to the exe by CI (see .github/workflows/ci.yml).
+       For local Windows builds drop fastdesk_core.dll and pdfium.dll into ui/native/. -->
+  <ItemGroup>
+    <None Include="..\native\*.dll" Condition="Exists('..\native')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,187 @@
+<Window x:Class="FastDesk.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:FastDesk.UI.Controls"
+        Style="{StaticResource {x:Type Window}}"
+        Title="FastDesk" Width="1440" Height="920" WindowStartupLocation="CenterScreen">
+    <Window.InputBindings>
+        <KeyBinding Key="Z" Modifiers="Control" Command="{x:Static ApplicationCommands.Undo}" />
+        <KeyBinding Key="Y" Modifiers="Control" Command="{x:Static ApplicationCommands.Redo}" />
+        <KeyBinding Key="F" Modifiers="Control" Command="{x:Static ApplicationCommands.Find}" />
+    </Window.InputBindings>
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static ApplicationCommands.Undo}" Executed="Undo_Click" />
+        <CommandBinding Command="{x:Static ApplicationCommands.Redo}" Executed="Redo_Click" />
+        <CommandBinding Command="{x:Static ApplicationCommands.Find}" Executed="FocusSearch" />
+    </Window.CommandBindings>
+    <DockPanel>
+        <!-- unified title/tool bar -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource ToolbarBg}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1">
+            <DockPanel Height="52" LastChildFill="False">
+                <Menu DockPanel.Dock="Left" Background="Transparent" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <MenuItem Header="파일">
+                        <MenuItem Header="가져오기…" Click="Import_Click" />
+                        <MenuItem Header="스캔…" Click="Scan_Click" />
+                        <MenuItem Header=".fdesk 열기…" Click="OpenPackage_Click" />
+                        <Separator />
+                        <MenuItem Header="선택 항목 PDF 내보내기…" Click="ExportPdf_Click" />
+                        <MenuItem Header="선택 항목 이미지 내보내기…" Click="ExportImages_Click" />
+                        <MenuItem Header="선택 항목 .fdesk 저장…" Click="SavePackage_Click" />
+                        <Separator />
+                        <MenuItem Header="설정…" Click="Settings_Click" />
+                        <MenuItem Header="종료" Click="Exit_Click" />
+                    </MenuItem>
+                    <MenuItem Header="편집">
+                        <MenuItem Header="실행취소" InputGestureText="Ctrl+Z" Click="Undo_Click" />
+                        <MenuItem Header="다시실행" InputGestureText="Ctrl+Y" Click="Redo_Click" />
+                        <MenuItem Header="모두 선택" InputGestureText="Ctrl+A" Click="SelectAll_Click" />
+                        <MenuItem Header="이름 바꾸기" InputGestureText="F2" Click="Rename_Click" />
+                        <MenuItem Header="태그…" Click="Tag_Click" />
+                        <MenuItem Header="휴지통으로" InputGestureText="Del" Click="Trash_Click" />
+                    </MenuItem>
+                    <MenuItem Header="폴더">
+                        <MenuItem Header="새 폴더…" Click="NewFolder_Click" />
+                        <MenuItem Header="링크 폴더 추가…" Click="NewLinkFolder_Click" />
+                        <MenuItem Header="폴더 이름 바꾸기…" Click="RenameFolder_Click" />
+                        <MenuItem Header="폴더 삭제" Click="DeleteFolder_Click" />
+                        <Separator />
+                        <MenuItem Header="휴지통 비우기" Click="EmptyTrash_Click" />
+                    </MenuItem>
+                    <MenuItem Header="보기">
+                        <MenuItem Header="전체 보기" Click="ZoomFit_Click" />
+                        <MenuItem Header="확대" Click="ZoomIn_Click" />
+                        <MenuItem Header="축소" Click="ZoomOut_Click" />
+                    </MenuItem>
+                </Menu>
+                <TextBlock x:Name="CurrentFolderLabel" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="18,0,0,0"
+                           FontSize="17" FontWeight="SemiBold" />
+
+                <!-- right: search field + quick actions -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <Button Style="{StaticResource ToolButton}" ToolTip="실행취소 (Ctrl+Z)" Click="Undo_Click">
+                        <TextBlock Text="&#xE7A7;" FontFamily="{StaticResource IconFont}" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" ToolTip="다시실행 (Ctrl+Y)" Click="Redo_Click">
+                        <TextBlock Text="&#xE7A6;" FontFamily="{StaticResource IconFont}" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" ToolTip="가져오기" Click="Import_Click">
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="15" />
+                    </Button>
+                    <Grid Width="300" Margin="10,0,0,0">
+                        <TextBox x:Name="SearchBox" Padding="30,6,8,6" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"
+                                 ToolTip="파일명 · 태그 · OCR 본문 검색 (Ctrl+F)" />
+                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{StaticResource TextSecondary}"
+                                   VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" />
+                        <TextBlock x:Name="SearchPlaceholder" Text="검색" Foreground="{StaticResource TextSecondary}"
+                                   VerticalAlignment="Center" Margin="32,0,0,0" IsHitTestVisible="False" />
+                    </Grid>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <StatusBar DockPanel.Dock="Bottom" Padding="10,0">
+            <StatusBarItem><TextBlock x:Name="StatusText" /></StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right"><TextBlock x:Name="EngineText" /></StatusBarItem>
+        </StatusBar>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250" MinWidth="180" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- sidebar -->
+            <Border Background="{StaticResource SidebarBg}">
+                <TreeView x:Name="FolderTree" SelectedItemChanged="FolderTree_SelectedItemChanged" />
+            </Border>
+            <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{StaticResource Hairline}" />
+
+            <!-- desk + floating dock -->
+            <Grid Grid.Column="2" ClipToBounds="True">
+                <c:DeskCanvas x:Name="Desk" />
+
+                <Border x:Name="DockBar" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8E5;" Content="열기" Click="Open_Click" />
+                        <Border Style="{StaticResource VSep}" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE723;" Content="묶기" Click="Bind_Click"
+                                ToolTip="선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8C6;" Content="풀기" Click="Unbind_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8C8;" Content="합치기" Click="Merge_Click" ToolTip="하나의 문서로 병합" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8A5;" Content="분할" Click="SplitEvery_Click" ToolTip="N쪽씩 분할" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE7AD;" Content="회전" Click="RotateR_Click" ToolTip="오른쪽으로 90° (우클릭 메뉴: 왼쪽)" />
+                        <Border Style="{StaticResource VSep}" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8A9;" Content="격자" Click="ArrangeGrid_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE81E;" Content="겹치기" Click="ArrangeStack_Click" />
+                        <ComboBox x:Name="SortBox" Width="104" SelectedIndex="0" ToolTip="정렬 기준">
+                            <ComboBoxItem Tag="name">이름순</ComboBoxItem>
+                            <ComboBoxItem Tag="created">만든 날짜순</ComboBoxItem>
+                            <ComboBoxItem Tag="modified">수정 날짜순</ComboBoxItem>
+                            <ComboBoxItem Tag="pages">페이지 수순</ComboBoxItem>
+                            <ComboBoxItem Tag="none">현재 위치</ComboBoxItem>
+                        </ComboBox>
+                        <Border Style="{StaticResource VSep}" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8EC;" Content="태그" Click="Tag_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8D2;" Content="OCR" Click="Ocr_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE72D;" Content="PDF" Click="ExportPdf_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8B9;" Content="이미지" Click="ExportImages_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE74E;" Content=".fdesk" Click="SavePackage_Click" />
+                        <Border Style="{StaticResource VSep}" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE74D;" Content="휴지통" Click="Trash_Click" />
+                    </StackPanel>
+                </Border>
+
+                <!-- zoom pill -->
+                <Border Style="{StaticResource FloatingPanel}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,26" Padding="2">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource ToolButton}" Click="ZoomOut_Click"><TextBlock Text="&#xE71F;" FontFamily="{StaticResource IconFont}" /></Button>
+                        <Button Style="{StaticResource ToolButton}" Click="ZoomFit_Click" ToolTip="전체 보기"><TextBlock Text="&#xE9A6;" FontFamily="{StaticResource IconFont}" /></Button>
+                        <Button Style="{StaticResource ToolButton}" Click="ZoomIn_Click"><TextBlock Text="&#xE8A3;" FontFamily="{StaticResource IconFont}" /></Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- link-folder file list -->
+                <DockPanel x:Name="LinkPanel" Visibility="Collapsed" Background="{StaticResource Surface}">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,10">
+                        <TextBlock x:Name="LinkPath" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextSecondary}" />
+                        <Button Content="선택 파일을 데스크로 가져오기" IsDefault="False" Click="ImportLinked_Click" />
+                    </StackPanel>
+                    <ListView x:Name="LinkList" SelectionMode="Extended" MouseDoubleClick="ImportLinked_Click" BorderThickness="0" Margin="8,0">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="이름" Width="460" DisplayMemberBinding="{Binding Name}" />
+                                <GridViewColumn Header="크기" Width="110" DisplayMemberBinding="{Binding Size}" />
+                                <GridViewColumn Header="지원" Width="60" DisplayMemberBinding="{Binding Supported}" />
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </DockPanel>
+            </Grid>
+
+            <!-- search results inspector -->
+            <Border x:Name="ResultsPanel" Grid.Column="3" Width="360" Visibility="Collapsed" Background="{StaticResource Surface}"
+                    BorderBrush="{StaticResource Hairline}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,10,8,6">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Click="CloseResults_Click">
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11" />
+                        </Button>
+                        <TextBlock x:Name="ResultsTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ListBox x:Name="ResultsList" MouseDoubleClick="Result_Open" SelectionChanged="Result_Selected" Margin="4,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="4,2">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" FontSize="12" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

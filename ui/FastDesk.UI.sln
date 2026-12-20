@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FastDesk.Core.Binding", "FastDesk.Core.Binding\FastDesk.Core.Binding.csproj", "{8EE8F8E4-FCA4-444F-A931-A9E1DA6A0544}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FastDesk.UI", "FastDesk.UI\FastDesk.UI.csproj", "{29A22C02-D5E0-4844-B489-33438596996B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8EE8F8E4-FCA4-444F-A931-A9E1DA6A0544}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8EE8F8E4-FCA4-444F-A931-A9E1DA6A0544}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8EE8F8E4-FCA4-444F-A931-A9E1DA6A0544}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8EE8F8E4-FCA4-444F-A931-A9E1DA6A0544}.Release|Any CPU.Build.0 = Release|Any CPU
+		{29A22C02-D5E0-4844-B489-33438596996B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{29A22C02-D5E0-4844-B489-33438596996B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{29A22C02-D5E0-4844-B489-33438596996B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{29A22C02-D5E0-4844-B489-33438596996B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

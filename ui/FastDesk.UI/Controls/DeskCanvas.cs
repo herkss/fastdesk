@@ -1,0 +1,409 @@
+using System.Windows;
+using System.Windows.Input;
+using FastDesk.Core;
+using FastDesk.UI.Services;
+using SkiaSharp;
+using SkiaSharp.Views.Desktop;
+using SkiaSharp.Views.WPF;
+
+namespace FastDesk.UI.Controls;
+
+/// <summary>
+/// DocuWorks-style desk: cards on an infinite zoom/pan plane. Only cards intersecting the
+/// viewport are drawn (culling), thumbnails come from the non-blocking tile cache, and all
+/// edits are committed to the core in one call on mouse-up.
+/// </summary>
+public sealed class DeskCanvas : SKElement
+{
+    public const float CardW = 150, CardH = 200, LabelH = 26;
+
+    private List<DeskDocument> _docs = new();
+    private readonly HashSet<long> _selected = new();
+    private TileImages? _tiles;
+
+    // view transform: screen = world * zoom + pan (in DIPs)
+    private float _zoom = 1f;
+    private SKPoint _pan = new(0, 0);
+
+    private enum Drag { None, Pan, Move, Band }
+    private Drag _drag;
+    private Point _down;
+    private SKPoint _downWorld;
+    private SKPoint _moveDelta;
+    private SKRect _band;
+    private bool _spaceDown;
+
+    public event Action<DeskDocument>? OpenRequested;
+    public event Action<IReadOnlyList<(long Id, double X, double Y)>>? MoveCommitted;
+    /// <summary>(dragged ids, target id) — dropping cards onto another card binds them.</summary>
+    public event Action<IReadOnlyList<long>, long>? BindRequested;
+    public event Action<string[], SKPoint>? FilesDropped;
+    public event Action? SelectionChanged;
+    public event Action<DeskDocument?, Point>? ContextRequested;
+
+    public DeskCanvas()
+    {
+        Focusable = true;
+        AllowDrop = true;
+        Cursor = Cursors.Arrow;
+    }
+
+    public void Attach(TileImages tiles) => _tiles = tiles;
+
+    public IReadOnlyCollection<long> Selected => _selected;
+    public IEnumerable<DeskDocument> SelectedDocs => _docs.Where(d => _selected.Contains(d.Id));
+    public float Zoom => _zoom;
+
+    public void SetDocuments(List<DeskDocument> docs, bool keepSelection = true)
+    {
+        _docs = docs.OrderBy(d => d.Z).ToList();
+        if (!keepSelection) _selected.Clear();
+        _selected.IntersectWith(_docs.Select(d => d.Id));
+        InvalidateVisual();
+        SelectionChanged?.Invoke();
+    }
+
+    public void Select(IEnumerable<long> ids)
+    {
+        _selected.Clear();
+        _selected.UnionWith(ids);
+        InvalidateVisual();
+        SelectionChanged?.Invoke();
+    }
+
+    public void SelectAll() => Select(_docs.Select(d => d.Id));
+
+    public void Reveal(long id)
+    {
+        var d = _docs.FirstOrDefault(x => x.Id == id);
+        if (d is null) return;
+        _pan = new SKPoint((float)(ActualWidth / 2 - (d.X + CardW / 2) * _zoom), (float)(ActualHeight / 2 - (d.Y + CardH / 2) * _zoom));
+        Select(new[] { id });
+    }
+
+    public void ZoomBy(float factor, Point? around = null)
+    {
+        var c = around ?? new Point(ActualWidth / 2, ActualHeight / 2);
+        var w = ToWorld(c);
+        _zoom = Math.Clamp(_zoom * factor, 0.05f, 8f);
+        _pan = new SKPoint((float)c.X - w.X * _zoom, (float)c.Y - w.Y * _zoom);
+        InvalidateVisual();
+    }
+
+    public void ZoomToFit()
+    {
+        if (_docs.Count == 0 || ActualWidth < 10) return;
+        float x0 = (float)_docs.Min(d => d.X), y0 = (float)_docs.Min(d => d.Y);
+        float x1 = (float)_docs.Max(d => d.X) + CardW, y1 = (float)_docs.Max(d => d.Y) + CardH;
+        _zoom = Math.Clamp(Math.Min((float)ActualWidth / (x1 - x0 + 60), (float)ActualHeight / (y1 - y0 + 60)), 0.05f, 2f);
+        _pan = new SKPoint(-x0 * _zoom + 30, -y0 * _zoom + 30);
+        InvalidateVisual();
+    }
+
+    private SKPoint ToWorld(Point p) => new((float)((p.X - _pan.X) / _zoom), (float)((p.Y - _pan.Y) / _zoom));
+
+    private SKRect CardRect(DeskDocument d)
+    {
+        var off = _drag == Drag.Move && _selected.Contains(d.Id) ? _moveDelta : SKPoint.Empty;
+        return SKRect.Create((float)d.X + off.X, (float)d.Y + off.Y, CardW, CardH);
+    }
+
+    private DeskDocument? HitTest(SKPoint w, bool skipSelected = false)
+    {
+        for (int i = _docs.Count - 1; i >= 0; i--)
+        {
+            var d = _docs[i];
+            if (skipSelected && _selected.Contains(d.Id)) continue;
+            if (SKRect.Create((float)d.X, (float)d.Y, CardW, CardH).Contains(w)) return d;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ painting
+
+    protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
+    {
+        var c = e.Surface.Canvas;
+        float dpi = ActualWidth > 0 ? e.Info.Width / (float)ActualWidth : 1f;
+        c.Clear(new SKColor(0xf5, 0xf5, 0xf7));
+        c.Scale(dpi);
+        c.Translate(_pan.X, _pan.Y);
+        c.Scale(_zoom);
+
+        var view = SKRect.Create(-_pan.X / _zoom, -_pan.Y / _zoom, (float)ActualWidth / _zoom, (float)ActualHeight / _zoom);
+        DrawGrid(c, view);
+
+        var accent = new SKColor(0x0a, 0x84, 0xff);
+        using var cardFill = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var shadow = new SKPaint { Color = new SKColor(0, 0, 0, 34), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 6), IsAntialias = true };
+        using var border = new SKPaint { Color = new SKColor(0, 0, 0, 26), IsStroke = true, StrokeWidth = 1 / _zoom, IsAntialias = true };
+        using var selPaint = new SKPaint { Color = accent, IsStroke = true, StrokeWidth = 2.5f / _zoom, IsAntialias = true };
+        using var selHalo = new SKPaint { Color = accent.WithAlpha(40), IsAntialias = true };
+        using var binderPaint = new SKPaint { Color = new SKColor(0x34, 0xc7, 0x59), IsAntialias = true };
+        using var label = new SKPaint { Color = new SKColor(0x1d, 0x1d, 0x1f), IsAntialias = true };
+        using var labelSel = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var pill = new SKPaint { Color = accent, IsAntialias = true };
+        using var badge = new SKPaint { Color = new SKColor(0x1d, 0x1d, 0x1f, 170), IsAntialias = true };
+        using var badgeText = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        const float radius = 5;
+        bool detailed = _zoom > 0.25f; // skip text at far zoom-out (500+ cards stay fluid)
+
+        foreach (var d in _docs)
+        {
+            var r = CardRect(d);
+            if (!r.IntersectsWith(view)) continue; // viewport culling
+            var thumbArea = new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH);
+
+            var page = d.Cover;
+            var fit = FitPage(page, thumbArea);
+            bool sel = _selected.Contains(d.Id);
+            if (sel) c.DrawRoundRect(SKRect.Inflate(fit, 7, 7), radius + 4, radius + 4, selHalo);
+            if (d.IsBinder)
+            {
+                // stacked sheets behind the cover
+                for (int k = 2; k >= 1; k--)
+                {
+                    var back = fit;
+                    back.Offset(k * 4, -k * 4);
+                    c.DrawRoundRect(back, radius, radius, shadow);
+                    c.DrawRoundRect(back, radius, radius, cardFill);
+                    c.DrawRoundRect(back, radius, radius, border);
+                }
+            }
+            var shadowRect = fit;
+            shadowRect.Offset(0, 2.5f);
+            c.DrawRoundRect(shadowRect, radius, radius, shadow);
+            c.DrawRoundRect(fit, radius, radius, cardFill);
+            if (page is not null && _tiles?.Get(page.Blob, page.SrcIndex, 0) is { } img)
+            {
+                c.Save();
+                c.ClipRoundRect(new SKRoundRect(fit, radius, radius), antialias: true);
+                var (m, w, h) = Paint.PageMatrix(page, 1f);
+                float s = fit.Width / w;
+                c.Translate(fit.Left, fit.Top);
+                c.Scale(s);
+                c.Concat(m);
+                c.DrawImage(img, SKRect.Create(0, 0, (float)page.Width, (float)page.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                c.Restore();
+            }
+            c.DrawRoundRect(fit, radius, radius, border);
+            if (d.IsBinder)
+            {
+                // green binder clip on the spine
+                c.DrawRoundRect(SKRect.Create(fit.Left - 2, fit.Top + fit.Height * 0.12f, 5, fit.Height * 0.76f), 2.5f, 2.5f, binderPaint);
+            }
+            if (sel) c.DrawRoundRect(SKRect.Inflate(fit, 3, 3), radius + 2, radius + 2, selPaint);
+
+            if (detailed)
+            {
+                using var f = new SKFont(Paint.For(d.Name), 11.5f);
+                var name = Ellipsize(d.Name, f, CardW - 12);
+                float baseline = r.Bottom - LabelH + 16;
+                if (sel)
+                {
+                    // Finder-style selected filename pill
+                    float tw = f.MeasureText(name);
+                    c.DrawRoundRect(SKRect.Create(r.MidX - tw / 2 - 7, baseline - 12.5f, tw + 14, 17), 8.5f, 8.5f, pill);
+                }
+                c.DrawText(name, r.MidX, baseline, SKTextAlign.Center, f, sel ? labelSel : label);
+                using var bf = new SKFont(SKTypeface.Default, 9);
+                var pc = d.PageCount.ToString();
+                float bw = bf.MeasureText(pc) + 10;
+                var br = SKRect.Create(fit.Right - bw - 4, fit.Bottom - 16, bw, 12);
+                c.DrawRoundRect(br, 6, 6, badge);
+                c.DrawText(pc, br.MidX, br.Bottom - 3, SKTextAlign.Center, bf, badgeText);
+                if (d.Tags.Count > 0)
+                {
+                    using var tf = new SKFont(Paint.For(string.Join("", d.Tags)), 8.5f);
+                    using var tp = new SKPaint { Color = new SKColor(0x6e, 0x6e, 0x73), IsAntialias = true };
+                    c.DrawText(Ellipsize("#" + string.Join(" #", d.Tags), tf, CardW - 4), r.MidX, r.Bottom - 2, SKTextAlign.Center, tf, tp);
+                }
+            }
+        }
+
+        if (_drag == Drag.Band)
+        {
+            using var bf = new SKPaint { Color = new SKColor(0x0a, 0x84, 0xff, 30), IsAntialias = true };
+            using var bs = new SKPaint { Color = new SKColor(0x0a, 0x84, 0xff, 160), IsStroke = true, StrokeWidth = 1 / _zoom, IsAntialias = true };
+            c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bf);
+            c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bs);
+        }
+    }
+
+    private void DrawGrid(SKCanvas c, SKRect view)
+    {
+        // subtle dot grid (fades out when zoomed far out)
+        if (_zoom < 0.35f) return;
+        using var p = new SKPaint { Color = new SKColor(0, 0, 0, 22), IsAntialias = true };
+        const float step = 30;
+        float r = 1.1f / _zoom;
+        for (float x = MathF.Floor(view.Left / step) * step; x < view.Right; x += step)
+            for (float y = MathF.Floor(view.Top / step) * step; y < view.Bottom; y += step)
+                c.DrawCircle(x, y, r, p);
+    }
+
+    private static SKRect FitPage(Page? p, SKRect area)
+    {
+        var (w, h) = p is null ? (595.0, 842.0) : p.DisplaySize;
+        float s = (float)Math.Min((area.Width - 8) / w, (area.Height - 8) / h);
+        float fw = (float)w * s, fh = (float)h * s;
+        return SKRect.Create(area.MidX - fw / 2, area.Bottom - fh - 2, fw, fh);
+    }
+
+    private static string Ellipsize(string s, SKFont f, float max)
+    {
+        if (f.MeasureText(s) <= max) return s;
+        for (int n = s.Length - 1; n > 0; n--)
+        {
+            var t = s[..n] + "…";
+            if (f.MeasureText(t) <= max) return t;
+        }
+        return "…";
+    }
+
+    // ------------------------------------------------------------------ input
+
+    protected override void OnMouseWheel(MouseWheelEventArgs e)
+    {
+        var pos = e.GetPosition(this);
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            ZoomBy(e.Delta > 0 ? 1.15f : 1 / 1.15f, pos);
+        else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            _pan.X += e.Delta * 0.6f;
+        else
+            _pan.Y += e.Delta * 0.6f;
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        Focus();
+        _down = e.GetPosition(this);
+        _downWorld = ToWorld(_down);
+        if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && _spaceDown))
+        {
+            _drag = Drag.Pan;
+            CaptureMouse();
+            return;
+        }
+        var hit = HitTest(_downWorld);
+        if (e.ChangedButton == MouseButton.Right)
+        {
+            if (hit is not null && !_selected.Contains(hit.Id)) Select(new[] { hit.Id });
+            ContextRequested?.Invoke(hit, _down);
+            return;
+        }
+        if (e.ChangedButton != MouseButton.Left) return;
+        if (e.ClickCount == 2 && hit is not null)
+        {
+            OpenRequested?.Invoke(hit);
+            return;
+        }
+        var mods = Keyboard.Modifiers;
+        if (hit is null)
+        {
+            if (!mods.HasFlag(ModifierKeys.Control) && !mods.HasFlag(ModifierKeys.Shift)) _selected.Clear();
+            _drag = Drag.Band;
+            _band = new SKRect(_downWorld.X, _downWorld.Y, _downWorld.X, _downWorld.Y);
+        }
+        else
+        {
+            if (mods.HasFlag(ModifierKeys.Control))
+            {
+                if (!_selected.Remove(hit.Id)) _selected.Add(hit.Id);
+            }
+            else if (mods.HasFlag(ModifierKeys.Shift)) _selected.Add(hit.Id);
+            else if (!_selected.Contains(hit.Id))
+            {
+                _selected.Clear();
+                _selected.Add(hit.Id);
+            }
+            _drag = _selected.Contains(hit.Id) ? Drag.Move : Drag.None;
+            _moveDelta = SKPoint.Empty;
+        }
+        SelectionChanged?.Invoke();
+        CaptureMouse();
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (_drag == Drag.None) return;
+        var p = e.GetPosition(this);
+        switch (_drag)
+        {
+            case Drag.Pan:
+                _pan.X += (float)(p.X - _down.X);
+                _pan.Y += (float)(p.Y - _down.Y);
+                _down = p;
+                break;
+            case Drag.Move:
+                var w = ToWorld(p);
+                _moveDelta = new SKPoint(w.X - _downWorld.X, w.Y - _downWorld.Y);
+                break;
+            case Drag.Band:
+                var b = ToWorld(p);
+                _band = new SKRect(_downWorld.X, _downWorld.Y, b.X, b.Y);
+                var sr = _band.Standardized;
+                if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) _selected.Clear();
+                foreach (var d in _docs)
+                    if (sr.IntersectsWith(SKRect.Create((float)d.X, (float)d.Y, CardW, CardH))) _selected.Add(d.Id);
+                break;
+        }
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        var drag = _drag;
+        _drag = Drag.None;
+        ReleaseMouseCapture();
+        if (drag == Drag.Move && (Math.Abs(_moveDelta.X) > 2 || Math.Abs(_moveDelta.Y) > 2))
+        {
+            var target = HitTest(ToWorld(e.GetPosition(this)), skipSelected: true);
+            if (target is not null)
+            {
+                BindRequested?.Invoke(_selected.ToList(), target.Id);
+            }
+            else
+            {
+                var moves = _docs.Where(d => _selected.Contains(d.Id))
+                    .Select(d => (d.Id, d.X + _moveDelta.X, d.Y + _moveDelta.Y)).ToList();
+                foreach (var d in _docs.Where(d => _selected.Contains(d.Id)))
+                {
+                    d.X += _moveDelta.X;
+                    d.Y += _moveDelta.Y;
+                }
+                MoveCommitted?.Invoke(moves);
+            }
+        }
+        if (drag == Drag.Band) SelectionChanged?.Invoke();
+        _moveDelta = SKPoint.Empty;
+        InvalidateVisual();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Space) { _spaceDown = true; Cursor = Cursors.Hand; }
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        if (e.Key == Key.Space) { _spaceDown = false; Cursor = Cursors.Arrow; }
+        base.OnKeyUp(e);
+    }
+
+    protected override void OnDragOver(DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    protected override void OnDrop(DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
+            FilesDropped?.Invoke(files, ToWorld(e.GetPosition(this)));
+    }
+}

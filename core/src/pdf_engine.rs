@@ -1,0 +1,1565 @@
+//! PDFium wrapper: probing, page rendering, and standard-PDF export with annotations
+//! flattened into page content or kept as editable PDF annotations.
+//!
+//! PDFium is not thread-safe, so every call goes through one global lock. Rendering work is
+//! still off the UI thread because callers are tile/OCR/export workers.
+
+use crate::error::{FdError, Result};
+use crate::model::*;
+use image::{DynamicImage, RgbaImage};
+use parking_lot::Mutex;
+use pdfium_render::prelude::*;
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+
+static PDFIUM: OnceLock<Option<Pdfium>> = OnceLock::new();
+/// Guards every PDFium call and holds recently opened source documents.
+static PDF_LOCK: Mutex<DocCache> = Mutex::new(DocCache { docs: Vec::new() });
+
+const DOC_CACHE_SIZE: usize = 8;
+/// Renders above this many pixels are split into bands.
+const BAND_PIXELS: i64 = 2_000_000;
+
+/// Zero-copy byte source so cached documents share the blob bytes.
+struct ArcBytes(Arc<Vec<u8>>);
+impl AsRef<[u8]> for ArcBytes {
+    fn as_ref(&self) -> &[u8] {
+        self.0.as_slice()
+    }
+}
+
+struct DocCache {
+    /// Most recently used last.
+    docs: Vec<(String, PdfDocument<'static>)>,
+}
+
+impl DocCache {
+    fn get(&mut self, key: &str, bytes: &Arc<Vec<u8>>) -> Result<&PdfDocument<'static>> {
+        if let Some(i) = self.docs.iter().position(|(k, _)| k == key) {
+            let e = self.docs.remove(i);
+            self.docs.push(e);
+        } else {
+            let doc = pdfium()?.load_pdf_from_reader(Cursor::new(ArcBytes(bytes.clone())), None)?;
+            if self.docs.len() >= DOC_CACHE_SIZE {
+                self.docs.remove(0);
+            }
+            self.docs.push((key.to_string(), doc));
+        }
+        Ok(&self.docs.last().unwrap().1)
+    }
+}
+static EXTRA_DIRS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+static FONT_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Points per inch.
+pub const PT_PER_IN: f64 = 72.0;
+
+/// Add a directory to search for the PDFium shared library (call before first use).
+pub fn add_library_dir(dir: impl Into<PathBuf>) {
+    EXTRA_DIRS.lock().push(dir.into());
+}
+
+/// Override the TrueType font used for text in exports (must cover CJK for Korean/Japanese).
+pub fn set_font_path(p: Option<PathBuf>) {
+    *FONT_PATH.lock() = p;
+}
+
+fn pdfium() -> Result<&'static Pdfium> {
+    PDFIUM
+        .get_or_init(|| {
+            let mut dirs: Vec<PathBuf> = vec![];
+            if let Ok(d) = std::env::var("FASTDESK_PDFIUM_DIR") {
+                dirs.push(d.into());
+            }
+            dirs.extend(EXTRA_DIRS.lock().iter().cloned());
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(d) = exe.parent() {
+                    dirs.push(d.to_path_buf());
+                    dirs.push(d.join("pdfium"));
+                }
+            }
+            dirs.push(PathBuf::from("."));
+            for d in dirs {
+                for cand in [d.clone(), d.join("lib"), d.join("bin")] {
+                    let path = Pdfium::pdfium_platform_library_name_at_path(&cand);
+                    if path.is_file() {
+                        if let Ok(b) = Pdfium::bind_to_library(&path) {
+                            return Some(Pdfium::new(b));
+                        }
+                    }
+                }
+            }
+            Pdfium::bind_to_system_library().ok().map(Pdfium::new)
+        })
+        .as_ref()
+        .ok_or_else(|| {
+            FdError::Unsupported("PDFium library not found (set FASTDESK_PDFIUM_DIR)".into())
+        })
+}
+
+/// True when a PDFium library could be loaded.
+pub fn available() -> bool {
+    pdfium().is_ok()
+}
+
+pub fn is_pdf(bytes: &[u8]) -> bool {
+    bytes.len() > 5
+        && bytes[..1024.min(bytes.len())]
+            .windows(5)
+            .any(|w| w == b"%PDF-")
+}
+
+#[derive(Debug, Clone)]
+pub struct ProbeResult {
+    pub kind: SourceKind,
+    /// Source display size per page (points).
+    pub pages: Vec<(f64, f64)>,
+    /// Embedded text per page (PDF text layer), empty for images.
+    pub text: Vec<String>,
+}
+
+/// Inspect a file's bytes: kind, page sizes, and (for PDFs) the text layer.
+pub fn probe(bytes: &[u8], extract_text: bool) -> Result<ProbeResult> {
+    if is_pdf(bytes) {
+        let _g = PDF_LOCK.lock();
+        let doc = pdfium()?.load_pdf_from_byte_slice(bytes, None)?;
+        let mut pages = vec![];
+        let mut text = vec![];
+        for page in doc.pages().iter() {
+            pages.push((page.width().value as f64, page.height().value as f64));
+            if extract_text {
+                text.push(page.text().map(|t| t.all()).unwrap_or_default());
+            }
+        }
+        if pages.is_empty() {
+            return Err(FdError::Invalid("PDF has no pages".into()));
+        }
+        Ok(ProbeResult {
+            kind: SourceKind::Pdf,
+            pages,
+            text,
+        })
+    } else {
+        let pages = image_page_dims(bytes)?
+            .into_iter()
+            .map(|(w, h)| image_points(w, h))
+            .collect();
+        Ok(ProbeResult {
+            kind: SourceKind::Image,
+            pages,
+            text: vec![],
+        })
+    }
+}
+
+/// Pixel → point size heuristic for images without reliable DPI: large scans are mapped so
+/// their long side is A4 (11.69in); small images keep 72 dpi (1px = 1pt).
+pub fn image_points(w: u32, h: u32) -> (f64, f64) {
+    let long = w.max(h) as f64;
+    let dpi = if long > 1190.0 { long / 11.69 } else { 72.0 };
+    (w as f64 * PT_PER_IN / dpi, h as f64 * PT_PER_IN / dpi)
+}
+
+fn is_tiff(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*")
+}
+
+/// Pixel dimensions of every page of an image file (multi-page TIFF supported).
+pub fn image_page_dims(bytes: &[u8]) -> Result<Vec<(u32, u32)>> {
+    if is_tiff(bytes) {
+        let mut dec = tiff::decoder::Decoder::new(Cursor::new(bytes))
+            .map_err(|e| FdError::Invalid(format!("tiff: {e}")))?;
+        let mut v = vec![];
+        loop {
+            v.push(
+                dec.dimensions()
+                    .map_err(|e| FdError::Invalid(format!("tiff: {e}")))?,
+            );
+            if !dec.more_images() {
+                break;
+            }
+            dec.next_image()
+                .map_err(|e| FdError::Invalid(format!("tiff: {e}")))?;
+        }
+        return Ok(v);
+    }
+    let r = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+    Ok(vec![r.into_dimensions()?])
+}
+
+/// Decode one page of an image file.
+pub fn decode_image_page(bytes: &[u8], index: u32) -> Result<DynamicImage> {
+    if is_tiff(bytes) && index > 0 {
+        return decode_tiff_page(bytes, index);
+    }
+    Ok(image::load_from_memory(bytes)?)
+}
+
+fn decode_tiff_page(bytes: &[u8], index: u32) -> Result<DynamicImage> {
+    use tiff::decoder::{Decoder, DecodingResult};
+    use tiff::ColorType;
+    let terr = |e: tiff::TiffError| FdError::Invalid(format!("tiff: {e}"));
+    let mut dec = Decoder::new(Cursor::new(bytes)).map_err(terr)?;
+    dec.seek_to_image(index as usize).map_err(terr)?;
+    let (w, h) = dec.dimensions().map_err(terr)?;
+    let ct = dec.colortype().map_err(terr)?;
+    let data = match dec.read_image().map_err(terr)? {
+        DecodingResult::U8(v) => v,
+        DecodingResult::U16(v) => v.into_iter().map(|x| (x >> 8) as u8).collect(),
+        _ => return Err(FdError::Unsupported("tiff sample format".into())),
+    };
+    let bad = || FdError::Invalid("tiff buffer size".into());
+    Ok(match ct {
+        ColorType::Gray(1) => {
+            // Bilevel scans: 1 bit per pixel, rows padded to bytes, 0 = black (BlackIsZero).
+            let stride = (w as usize).div_ceil(8);
+            let mut g = image::GrayImage::new(w, h);
+            for y in 0..h as usize {
+                for x in 0..w as usize {
+                    let bit = data
+                        .get(y * stride + x / 8)
+                        .map(|b| (b >> (7 - (x % 8))) & 1)
+                        .unwrap_or(1);
+                    g.put_pixel(
+                        x as u32,
+                        y as u32,
+                        image::Luma([if bit == 1 { 255 } else { 0 }]),
+                    );
+                }
+            }
+            DynamicImage::ImageLuma8(g)
+        }
+        ColorType::Gray(_) => {
+            DynamicImage::ImageLuma8(image::GrayImage::from_raw(w, h, data).ok_or_else(bad)?)
+        }
+        ColorType::RGB(_) => {
+            DynamicImage::ImageRgb8(image::RgbImage::from_raw(w, h, data).ok_or_else(bad)?)
+        }
+        ColorType::RGBA(_) => {
+            DynamicImage::ImageRgba8(RgbaImage::from_raw(w, h, data).ok_or_else(bad)?)
+        }
+        other => return Err(FdError::Unsupported(format!("tiff color type {other:?}"))),
+    })
+}
+
+/// Render one source page at `scale` pixels per point (source display orientation,
+/// no user rotation/crop — the UI applies those as a transform).
+pub fn render_page(
+    bytes: &[u8],
+    kind: SourceKind,
+    src_index: u32,
+    scale: f64,
+) -> Result<RgbaImage> {
+    match kind {
+        SourceKind::Pdf => {
+            let _g = PDF_LOCK.lock();
+            let doc = pdfium()?.load_pdf_from_byte_slice(bytes, None)?;
+            let page = doc.pages().get(src_index as PdfPageIndex)?;
+            let w = ((page.width().value as f64) * scale).round().max(1.0) as i32;
+            let h = ((page.height().value as f64) * scale).round().max(1.0) as i32;
+            let cfg = PdfRenderConfig::new()
+                .set_target_width(w)
+                .set_maximum_height(h)
+                .render_form_data(true)
+                .render_annotations(true);
+            let bitmap = page.render_with_config(&cfg)?;
+            let img = bitmap.as_image()?.to_rgba8();
+            Ok(img)
+        }
+        SourceKind::Image => {
+            let img = decode_image_page(bytes, src_index)?;
+            let (wp, hp) = image_points(img.width(), img.height());
+            let w = (wp * scale).round().max(1.0) as u32;
+            let h = (hp * scale).round().max(1.0) as u32;
+            if w == img.width() && h == img.height() {
+                return Ok(img.to_rgba8());
+            }
+            let filter = if w * 4 < img.width() {
+                image::imageops::FilterType::Triangle
+            } else {
+                image::imageops::FilterType::CatmullRom
+            };
+            Ok(img.resize_exact(w, h, filter).to_rgba8())
+        }
+    }
+}
+
+/// Like [`render_page`] but keeps the parsed PDF open across calls (keyed by blob hash).
+pub fn render_page_keyed(
+    key: &str,
+    bytes: &Arc<Vec<u8>>,
+    kind: SourceKind,
+    src_index: u32,
+    scale: f64,
+) -> Result<RgbaImage> {
+    if kind == SourceKind::Image {
+        return render_page(bytes, kind, src_index, scale);
+    }
+    let (w, h) = {
+        let mut cache = PDF_LOCK.lock();
+        let doc = cache.get(key, bytes)?;
+        let page = doc.pages().get(src_index as PdfPageIndex)?;
+        (
+            ((page.width().value as f64) * scale).round().max(1.0) as i32,
+            ((page.height().value as f64) * scale).round().max(1.0) as i32,
+        )
+    };
+    if (w as i64) * (h as i64) <= BAND_PIXELS {
+        let mut cache = PDF_LOCK.lock();
+        let doc = cache.get(key, bytes)?;
+        let page = doc.pages().get(src_index as PdfPageIndex)?;
+        let cfg = PdfRenderConfig::new()
+            .set_target_width(w)
+            .set_maximum_height(h)
+            .render_form_data(true)
+            .render_annotations(true);
+        let bitmap = page.render_with_config(&cfg)?;
+        let img = bitmap.as_image()?.to_rgba8();
+        return Ok(img);
+    }
+    // Large raster: render horizontal bands and hand the PDFium lock to waiters between
+    // bands, so a fresh thumbnail (e.g. a new print job) never waits for a whole page.
+    let band = ((BAND_PIXELS / w as i64).max(64)) as i32;
+    let mut out = RgbaImage::new(w as u32, h as u32);
+    let mut y0 = 0;
+    while y0 < h {
+        let bh = band.min(h - y0);
+        let mut cache = PDF_LOCK.lock();
+        let doc = cache.get(key, bytes)?;
+        let page = doc.pages().get(src_index as PdfPageIndex)?;
+        // The matrix maps display points (y down, /Rotate applied) to device pixels:
+        // scale, then shift the page up by y0; the band-sized bitmap + clip keep rows y0..y0+bh.
+        let sx = w as f32 / page.width().value;
+        let sy = h as f32 / page.height().value;
+        let cfg = PdfRenderConfig::new()
+            .set_fixed_size(w, h)
+            .clip(0, 0, w, bh)
+            .render_form_data(false)
+            .render_annotations(true)
+            .reset_matrix(PdfMatrix::new(sx, 0.0, 0.0, sy, 0.0, -(y0 as f32)))?;
+        let mut bitmap = PdfBitmap::empty(w, bh, PdfBitmapFormat::BGRA)?;
+        page.render_into_bitmap_with_config(&mut bitmap, &cfg)?;
+        let strip = bitmap.as_image()?.to_rgba8();
+        drop(page);
+        parking_lot::MutexGuard::unlock_fair(cache);
+        image::imageops::replace(&mut out, &strip, 0, y0 as i64);
+        y0 += bh;
+    }
+    Ok(out)
+}
+
+/// Extract the text layer of PDF pages (used for search before/without OCR).
+pub fn extract_text(bytes: &[u8], src_index: u32) -> Result<String> {
+    let _g = PDF_LOCK.lock();
+    let doc = pdfium()?.load_pdf_from_byte_slice(bytes, None)?;
+    let page = doc.pages().get(src_index as PdfPageIndex)?;
+    Ok(page.text().map(|t| t.all()).unwrap_or_default())
+}
+
+// --------------------------------------------------------------------------- export
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnnotationMode {
+    /// Burn annotations into page content (what you see is what everyone gets).
+    Flatten,
+    /// Keep them as standard PDF annotations editable in Acrobat (masks are always flattened).
+    Editable,
+}
+
+pub struct ExportPage<'a> {
+    pub page: &'a Page,
+    pub kind: SourceKind,
+    pub bytes: &'a [u8],
+    pub annotations: &'a [Annotation],
+    /// Page number label (already formatted) and its settings.
+    pub number: Option<(String, &'a PageNumbering)>,
+    /// Resolver for image-stamp blobs.
+    pub stamp_image: &'a dyn Fn(&str) -> Option<Vec<u8>>,
+}
+
+/// Affine map from a top-left/y-down display space to PDF user space.
+#[derive(Debug, Clone, Copy)]
+struct Affine {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+    e: f64,
+    f: f64,
+}
+
+impl Affine {
+    /// `bx` = (left, bottom, right, top) in user space, `rot` = clockwise display rotation.
+    fn display_to_user(bx: (f64, f64, f64, f64), rot: i32) -> Self {
+        let (l, b, r, t) = bx;
+        match rot.rem_euclid(360) {
+            90 => Affine {
+                a: 0.0,
+                b: 1.0,
+                c: 1.0,
+                d: 0.0,
+                e: l,
+                f: b,
+            },
+            180 => Affine {
+                a: -1.0,
+                b: 0.0,
+                c: 0.0,
+                d: 1.0,
+                e: r,
+                f: b,
+            },
+            270 => Affine {
+                a: 0.0,
+                b: -1.0,
+                c: -1.0,
+                d: 0.0,
+                e: r,
+                f: t,
+            },
+            _ => Affine {
+                a: 1.0,
+                b: 0.0,
+                c: 0.0,
+                d: -1.0,
+                e: l,
+                f: t,
+            },
+        }
+    }
+    fn map(&self, x: f64, y: f64) -> (f64, f64) {
+        (
+            self.a * x + self.c * y + self.e,
+            self.b * x + self.d * y + self.f,
+        )
+    }
+    /// Matrix for an object whose local space is y-up, placed with local origin at display (x, y)
+    /// and local axes scaled by (sx, sy).
+    fn local_matrix(&self, x: f64, y: f64, sx: f64, sy: f64) -> [f32; 6] {
+        // display = (x + sx*lx, y - sy*ly) → user = A·(sx*lx, -sy*ly) + map(x, y)
+        let (e, f) = self.map(x, y);
+        [
+            (self.a * sx) as f32,
+            (self.b * sx) as f32,
+            (-self.c * sy) as f32,
+            (-self.d * sy) as f32,
+            e as f32,
+            f as f32,
+        ]
+    }
+    fn map_rect(&self, r: &Rect) -> PdfRect {
+        let (x0, y0) = self.map(r.x, r.y);
+        let (x1, y1) = self.map(r.x + r.w, r.y + r.h);
+        PdfRect::new_from_values(
+            y0.min(y1) as f32,
+            x0.min(x1) as f32,
+            y0.max(y1) as f32,
+            x0.max(x1) as f32,
+        )
+    }
+}
+
+/// Backend-neutral drawing primitive in display space.
+enum Prim {
+    Path {
+        subpaths: Vec<Sub>,
+        stroke: Option<(String, f64)>,
+        fill: Option<String>,
+        multiply: bool,
+        round: bool,
+    },
+    Text {
+        x: f64,
+        baseline: f64,
+        text: String,
+        size: f64,
+        color: String,
+    },
+    Image {
+        rect: Rect,
+        image: DynamicImage,
+    },
+}
+
+struct Sub {
+    start: (f64, f64),
+    segs: Vec<Seg>,
+    close: bool,
+}
+
+enum Seg {
+    Line(f64, f64),
+    Bezier(f64, f64, f64, f64, f64, f64),
+}
+
+fn rect_sub(r: &Rect) -> Sub {
+    Sub {
+        start: (r.x, r.y),
+        segs: vec![
+            Seg::Line(r.x + r.w, r.y),
+            Seg::Line(r.x + r.w, r.y + r.h),
+            Seg::Line(r.x, r.y + r.h),
+        ],
+        close: true,
+    }
+}
+
+fn ellipse_sub(r: &Rect) -> Sub {
+    const K: f64 = 0.552_284_75;
+    let (cx, cy, rx, ry) = (r.x + r.w / 2.0, r.y + r.h / 2.0, r.w / 2.0, r.h / 2.0);
+    let (ox, oy) = (rx * K, ry * K);
+    Sub {
+        start: (cx + rx, cy),
+        segs: vec![
+            Seg::Bezier(cx + rx, cy + oy, cx + ox, cy + ry, cx, cy + ry),
+            Seg::Bezier(cx - ox, cy + ry, cx - rx, cy + oy, cx - rx, cy),
+            Seg::Bezier(cx - rx, cy - oy, cx - ox, cy - ry, cx, cy - ry),
+            Seg::Bezier(cx + ox, cy - ry, cx + rx, cy - oy, cx + rx, cy),
+        ],
+        close: true,
+    }
+}
+
+fn arrow_head(tip: (f64, f64), from: (f64, f64), width: f64) -> Sub {
+    let (dx, dy) = (tip.0 - from.0, tip.1 - from.1);
+    let len = (dx * dx + dy * dy).sqrt().max(1e-6);
+    let (ux, uy) = (dx / len, dy / len);
+    let l = (width * 4.0).max(8.0);
+    let hw = l * 0.45;
+    let base = (tip.0 - ux * l, tip.1 - uy * l);
+    Sub {
+        start: tip,
+        segs: vec![
+            Seg::Line(base.0 - uy * hw, base.1 + ux * hw),
+            Seg::Line(base.0 + uy * hw, base.1 - ux * hw),
+        ],
+        close: true,
+    }
+}
+
+/// Rough glyph advance for wrapping (CJK full-width, Latin ~0.55em).
+pub fn estimate_width(s: &str, size: f64) -> f64 {
+    // Helvetica-like averages: capitals are wider than lower case.
+    s.chars()
+        .map(|c| {
+            size * if (c as u32) >= 0x1100 && !c.is_whitespace() {
+                1.0
+            } else if c == ' ' {
+                0.278
+            } else if c.is_ascii_uppercase() || c == 'm' || c == 'w' {
+                0.72
+            } else if c.is_ascii_digit() {
+                0.556
+            } else if "iljtf.,:;'!|".contains(c) {
+                0.3
+            } else {
+                0.53
+            }
+        })
+        .sum()
+}
+
+/// Greedy line wrapping by estimated width; honours explicit newlines.
+pub fn wrap_text(text: &str, size: f64, max_w: f64) -> Vec<String> {
+    let mut lines = vec![];
+    for para in text.split('\n') {
+        let mut cur = String::new();
+        for ch in para.chars() {
+            cur.push(ch);
+            if estimate_width(&cur, size) > max_w && cur.chars().count() > 1 {
+                let last = cur.pop().unwrap();
+                // break at last space when possible
+                if let Some(sp) = cur.rfind(' ') {
+                    let rest = cur[sp + 1..].to_string();
+                    cur.truncate(sp);
+                    lines.push(std::mem::take(&mut cur));
+                    cur = rest;
+                } else {
+                    lines.push(std::mem::take(&mut cur));
+                }
+                cur.push(last);
+            }
+        }
+        lines.push(cur);
+    }
+    lines
+}
+
+fn text_block(prims: &mut Vec<Prim>, r: &Rect, text: &str, size: f64, color: &str, pad: f64) {
+    let lh = size * 1.25;
+    for (i, line) in wrap_text(text, size, (r.w - 2.0 * pad).max(size))
+        .into_iter()
+        .enumerate()
+    {
+        let baseline = r.y + pad + size * 0.88 + i as f64 * lh;
+        if baseline > r.y + r.h + size * 0.2 {
+            break;
+        }
+        if !line.trim().is_empty() {
+            prims.push(Prim::Text {
+                x: r.x + pad,
+                baseline,
+                text: line,
+                size,
+                color: color.into(),
+            });
+        }
+    }
+}
+
+pub fn stamp_label(style: StampStyle, text: &str) -> String {
+    if !text.is_empty() {
+        return text.to_string();
+    }
+    match style {
+        StampStyle::Approved => "APPROVED",
+        StampStyle::Rejected => "REJECTED",
+        StampStyle::Received => "RECEIVED",
+        StampStyle::Confidential => "CONFIDENTIAL",
+        StampStyle::Date | StampStyle::Custom | StampStyle::Image => "",
+    }
+    .to_string()
+}
+
+fn annotation_prims(
+    a: &AnnotationKind,
+    stamp_image: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Vec<Prim> {
+    let mut p = vec![];
+    match a {
+        AnnotationKind::Sticky {
+            x,
+            y,
+            w,
+            h,
+            color,
+            text,
+            collapsed,
+        } => {
+            let r = if *collapsed {
+                Rect {
+                    x: *x,
+                    y: *y,
+                    w: 18.0,
+                    h: 18.0,
+                }
+            } else {
+                Rect {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                }
+            };
+            p.push(Prim::Path {
+                subpaths: vec![rect_sub(&r)],
+                stroke: Some(("#9e9d24ff".into(), 0.5)),
+                fill: Some(color.clone()),
+                multiply: false,
+                round: false,
+            });
+            if !*collapsed {
+                text_block(&mut p, &r, text, 9.0, "#212121ff", 4.0);
+            }
+        }
+        AnnotationKind::Highlight {
+            points,
+            color,
+            width,
+        } => {
+            if let Some(first) = points.first() {
+                let segs = points[1..].iter().map(|q| Seg::Line(q[0], q[1])).collect();
+                p.push(Prim::Path {
+                    subpaths: vec![Sub {
+                        start: (first[0], first[1]),
+                        segs,
+                        close: false,
+                    }],
+                    stroke: Some((color.clone(), *width)),
+                    fill: None,
+                    multiply: true,
+                    round: true,
+                });
+            }
+        }
+        AnnotationKind::Text {
+            x,
+            y,
+            w,
+            h,
+            text,
+            size,
+            color,
+            background,
+            ..
+        } => {
+            let r = Rect {
+                x: *x,
+                y: *y,
+                w: *w,
+                h: *h,
+            };
+            if let Some(bg) = background {
+                p.push(Prim::Path {
+                    subpaths: vec![rect_sub(&r)],
+                    stroke: None,
+                    fill: Some(bg.clone()),
+                    multiply: false,
+                    round: false,
+                });
+            }
+            text_block(&mut p, &r, text, *size, color, 2.0);
+        }
+        AnnotationKind::Rect {
+            x,
+            y,
+            w,
+            h,
+            stroke,
+            width,
+            fill,
+        } => {
+            p.push(Prim::Path {
+                subpaths: vec![rect_sub(&Rect {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                })],
+                stroke: Some((stroke.clone(), *width)),
+                fill: fill.clone(),
+                multiply: false,
+                round: false,
+            });
+        }
+        AnnotationKind::Ellipse {
+            x,
+            y,
+            w,
+            h,
+            stroke,
+            width,
+            fill,
+        } => {
+            p.push(Prim::Path {
+                subpaths: vec![ellipse_sub(&Rect {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                })],
+                stroke: Some((stroke.clone(), *width)),
+                fill: fill.clone(),
+                multiply: false,
+                round: false,
+            });
+        }
+        AnnotationKind::Line {
+            x1,
+            y1,
+            x2,
+            y2,
+            stroke,
+            width,
+            arrow_start,
+            arrow_end,
+        } => {
+            p.push(Prim::Path {
+                subpaths: vec![Sub {
+                    start: (*x1, *y1),
+                    segs: vec![Seg::Line(*x2, *y2)],
+                    close: false,
+                }],
+                stroke: Some((stroke.clone(), *width)),
+                fill: None,
+                multiply: false,
+                round: true,
+            });
+            let mut heads = vec![];
+            if *arrow_end {
+                heads.push(arrow_head((*x2, *y2), (*x1, *y1), *width));
+            }
+            if *arrow_start {
+                heads.push(arrow_head((*x1, *y1), (*x2, *y2), *width));
+            }
+            if !heads.is_empty() {
+                p.push(Prim::Path {
+                    subpaths: heads,
+                    stroke: None,
+                    fill: Some(stroke.clone()),
+                    multiply: false,
+                    round: false,
+                });
+            }
+        }
+        AnnotationKind::Stamp {
+            x,
+            y,
+            w,
+            h,
+            style,
+            text,
+            date,
+            color,
+            image_blob,
+        } => {
+            let r = Rect {
+                x: *x,
+                y: *y,
+                w: *w,
+                h: *h,
+            };
+            if *style == StampStyle::Image {
+                if let Some(img) = image_blob
+                    .as_deref()
+                    .and_then(stamp_image)
+                    .and_then(|b| image::load_from_memory(&b).ok())
+                {
+                    p.push(Prim::Image {
+                        rect: r,
+                        image: img,
+                    });
+                }
+                return p;
+            }
+            let inner = Rect {
+                x: r.x + 3.0,
+                y: r.y + 3.0,
+                w: r.w - 6.0,
+                h: r.h - 6.0,
+            };
+            p.push(Prim::Path {
+                subpaths: vec![rect_sub(&r), rect_sub(&inner)],
+                stroke: Some((color.clone(), 1.5)),
+                fill: None,
+                multiply: false,
+                round: false,
+            });
+            let label = stamp_label(*style, text);
+            let date_s = date.clone().unwrap_or_default();
+            let lines: Vec<&str> = [label.as_str(), date_s.as_str()]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !lines.is_empty() {
+                let size = (r.h * 0.8 / (lines.len() as f64 * 1.2)).min(
+                    r.w * 0.9
+                        / lines
+                            .iter()
+                            .map(|l| estimate_width(l, 1.0))
+                            .fold(0.1, f64::max),
+                );
+                let total_h = lines.len() as f64 * size * 1.2;
+                for (i, l) in lines.iter().enumerate() {
+                    let tw = estimate_width(l, size);
+                    let baseline = r.y + (r.h - total_h) / 2.0 + size * (0.95 + 1.2 * i as f64);
+                    p.push(Prim::Text {
+                        x: r.x + (r.w - tw) / 2.0,
+                        baseline,
+                        text: l.to_string(),
+                        size,
+                        color: color.clone(),
+                    });
+                }
+            }
+        }
+        AnnotationKind::Mask { x, y, w, h, color } => {
+            p.push(Prim::Path {
+                subpaths: vec![rect_sub(&Rect {
+                    x: *x,
+                    y: *y,
+                    w: *w,
+                    h: *h,
+                })],
+                stroke: None,
+                fill: Some(color.clone()),
+                multiply: false,
+                round: false,
+            });
+        }
+    }
+    p
+}
+
+fn pdf_color(s: &str) -> PdfColor {
+    let (r, g, b, a) = parse_color(s);
+    PdfColor::new(r, g, b, a)
+}
+
+fn pts(v: f64) -> PdfPoints {
+    PdfPoints::new(v as f32)
+}
+
+/// TrueType fonts for non-ASCII text, in fallback order (max 3 loaded per export).
+fn load_font_candidates() -> Vec<Vec<u8>> {
+    let mut cands: Vec<PathBuf> = vec![];
+    if let Some(p) = FONT_PATH.lock().clone() {
+        cands.push(p);
+    }
+    if let Ok(p) = std::env::var("FASTDESK_FONT") {
+        cands.push(p.into());
+    }
+    if let Ok(windir) = std::env::var("WINDIR") {
+        let f = Path::new(&windir).join("Fonts");
+        // TrueType collections (.ttc) cannot be embedded as-is; Malgun Gothic covers
+        // Hangul, Kana, Hanja and Latin.
+        cands.extend(
+            [
+                "malgun.ttf",
+                "malgunsl.ttf",
+                "batang.ttf",
+                "gulim.ttf",
+                "simsun.ttf",
+            ]
+            .iter()
+            .map(|n| f.join(n)),
+        );
+    }
+    cands.extend(
+        [
+            "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+            "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+            "/usr/share/fonts/truetype/unfonts-core/UnDotum.ttf",
+            "/usr/share/fonts/truetype/baekmuk/gulim.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ]
+        .iter()
+        .map(PathBuf::from),
+    );
+    let mut seen = std::collections::HashSet::new();
+    cands
+        .into_iter()
+        .filter(|p| {
+            p.extension()
+                .map(|e| e.eq_ignore_ascii_case("ttf"))
+                .unwrap_or(false)
+                && seen.insert(p.clone())
+        })
+        .filter_map(|p| std::fs::read(p).ok())
+        .take(3)
+        .collect()
+}
+
+/// CID font maps with CID = Unicode code point (BMP): a CIDToGIDMap built from the font's
+/// cmap and an identity ToUnicode CMap. PDFium's generic `FPDFText_LoadFont` drops most
+/// glyphs of large CJK fonts; this path keeps every Hangul/Kana/Han glyph addressable.
+fn cid_maps(font: &[u8]) -> Option<(String, Vec<u8>)> {
+    let face = ttf_parser::Face::parse(font, 0).ok()?;
+    let mut map = vec![0u8; 0x10000 * 2];
+    let mut found = 0usize;
+    for cp in 0..=0xFFFFu32 {
+        if let Some(g) = char::from_u32(cp).and_then(|c| face.glyph_index(c)) {
+            map[cp as usize * 2] = (g.0 >> 8) as u8;
+            map[cp as usize * 2 + 1] = g.0 as u8;
+            found += 1;
+        }
+    }
+    if found == 0 {
+        return None;
+    }
+    let mut cmap = String::from(
+        "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n\
+         /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n\
+         /CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n\
+         1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n",
+    );
+    for chunk in (0..256u32).collect::<Vec<_>>().chunks(100) {
+        cmap += &format!("{} beginbfrange\n", chunk.len());
+        for hi in chunk {
+            cmap += &format!("<{hi:02X}00> <{hi:02X}FF> <{hi:02X}00>\n");
+        }
+        cmap += "endbfrange\n";
+    }
+    cmap += "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n";
+    Some((cmap, map))
+}
+
+fn load_unicode_font(
+    doc: &mut PdfDocument<'static>,
+    bytes: &[u8],
+) -> Option<(PdfFontToken, Vec<u8>)> {
+    let (cmap, map) = cid_maps(bytes)?;
+    let token = doc
+        .fonts_mut()
+        .load_cid_type2_from_bytes(bytes, &cmap, &map)
+        .ok()?;
+    Some((token, map))
+}
+
+/// Helvetica for ASCII plus embedded Unicode TrueType fonts for everything else.
+struct FontSet {
+    helvetica: PdfFontToken,
+    /// (font, CID→GID map) in fallback order.
+    unicode: Vec<(PdfFontToken, Vec<u8>)>,
+}
+
+impl FontSet {
+    fn load(doc: &mut PdfDocument<'static>, need_unicode: bool) -> Self {
+        let helvetica = doc.fonts_mut().helvetica();
+        let unicode = if need_unicode {
+            load_font_candidates()
+                .iter()
+                .filter_map(|b| load_unicode_font(doc, b))
+                .collect()
+        } else {
+            vec![]
+        };
+        Self { helvetica, unicode }
+    }
+
+    fn font_index(&self, c: char) -> usize {
+        if c.is_ascii() || self.unicode.is_empty() {
+            return 0;
+        }
+        let cp = c as usize;
+        let has = |m: &Vec<u8>| cp < 0x10000 && (m[cp * 2] != 0 || m[cp * 2 + 1] != 0);
+        self.unicode
+            .iter()
+            .position(|(_, m)| has(m))
+            .map(|i| i + 1)
+            .unwrap_or(1)
+    }
+
+    fn token(&self, i: usize) -> PdfFontToken {
+        if i == 0 {
+            self.helvetica
+        } else {
+            self.unicode[i - 1].0
+        }
+    }
+
+    /// Split text into runs that share a font.
+    fn runs(&self, text: &str) -> Vec<(PdfFontToken, String)> {
+        let mut out: Vec<(usize, String)> = vec![];
+        for c in text.chars() {
+            let i = if c == ' ' {
+                out.last().map(|r| r.0).unwrap_or(0)
+            } else {
+                self.font_index(c)
+            };
+            match out.last_mut() {
+                Some((li, s)) if *li == i => s.push(c),
+                _ => out.push((i, c.to_string())),
+            }
+        }
+        out.into_iter().map(|(i, s)| (self.token(i), s)).collect()
+    }
+}
+
+fn prims_need_unicode(p: &[Prim]) -> bool {
+    p.iter()
+        .any(|x| matches!(x, Prim::Text { text, .. } if !text.is_ascii()))
+}
+
+struct Emitter<'d> {
+    doc: &'d PdfDocument<'static>,
+    fonts: &'d FontSet,
+}
+
+impl<'d> Emitter<'d> {
+    fn build(&self, prim: &Prim, m: &Affine) -> Result<Vec<PdfPageObject<'static>>> {
+        Ok(vec![match prim {
+            Prim::Path {
+                subpaths,
+                stroke,
+                fill,
+                multiply,
+                round,
+            } => {
+                let first = subpaths
+                    .first()
+                    .map(|s| m.map(s.start.0, s.start.1))
+                    .unwrap_or((0.0, 0.0));
+                let mut path = PdfPagePathObject::new(
+                    self.doc,
+                    pts(first.0),
+                    pts(first.1),
+                    stroke.as_ref().map(|(c, _)| pdf_color(c)),
+                    stroke.as_ref().map(|(_, w)| pts(*w)),
+                    fill.as_ref().map(|c| pdf_color(c)),
+                )?;
+                for (i, s) in subpaths.iter().enumerate() {
+                    if i > 0 {
+                        let (x, y) = m.map(s.start.0, s.start.1);
+                        path.move_to(pts(x), pts(y))?;
+                    }
+                    for seg in &s.segs {
+                        match *seg {
+                            Seg::Line(x, y) => {
+                                let (x, y) = m.map(x, y);
+                                path.line_to(pts(x), pts(y))?;
+                            }
+                            Seg::Bezier(x1, y1, x2, y2, x, y) => {
+                                let (x1, y1) = m.map(x1, y1);
+                                let (x2, y2) = m.map(x2, y2);
+                                let (x, y) = m.map(x, y);
+                                path.bezier_to(pts(x), pts(y), pts(x1), pts(y1), pts(x2), pts(y2))?;
+                            }
+                        }
+                    }
+                    if s.close {
+                        path.close_path()?;
+                    }
+                }
+                let fill_mode = if fill.is_some() {
+                    PdfPathFillMode::Winding
+                } else {
+                    PdfPathFillMode::None
+                };
+                path.set_fill_and_stroke_mode(fill_mode, stroke.is_some())?;
+                let mut obj = PdfPageObject::Path(path);
+                if *round {
+                    obj.set_line_cap(PdfPageObjectLineCap::Round)?;
+                    obj.set_line_join(PdfPageObjectLineJoin::Round)?;
+                }
+                if *multiply {
+                    obj.set_blend_mode(PdfPageObjectBlendMode::Multiply)?;
+                }
+                obj
+            }
+            Prim::Text {
+                x,
+                baseline,
+                text,
+                size,
+                color,
+            } => {
+                let mut objs = vec![];
+                let mut adv = 0.0;
+                for (font, run) in self.fonts.runs(text) {
+                    let trailing = run.len() - run.trim_end_matches(' ').len();
+                    if run.trim().is_empty() {
+                        adv += trailing as f64 * size * 0.278;
+                        continue;
+                    }
+                    let mut t = PdfPageTextObject::new(self.doc, &run, font, pts(*size))?;
+                    t.set_fill_color(pdf_color(color))?;
+                    let width = t
+                        .bounds()
+                        .map(|b| (b.right().value - b.left().value) as f64)
+                        .unwrap_or_else(|_| estimate_width(&run, *size));
+                    let mx = m.local_matrix(*x + adv, *baseline, 1.0, 1.0);
+                    t.transform(mx[0], mx[1], mx[2], mx[3], mx[4], mx[5])?;
+                    objs.push(PdfPageObject::Text(t));
+                    adv += width + trailing as f64 * size * 0.278;
+                }
+                return Ok(objs);
+            }
+            Prim::Image { rect, image } => {
+                let mut o = PdfPageImageObject::new(self.doc, image)?;
+                let mx = m.local_matrix(rect.x, rect.y + rect.h, rect.w, rect.h);
+                o.transform(mx[0], mx[1], mx[2], mx[3], mx[4], mx[5])?;
+                PdfPageObject::Image(o)
+            }
+        }])
+    }
+}
+
+fn rotation_enum(r: i32) -> PdfPageRenderRotation {
+    match r.rem_euclid(360) {
+        90 => PdfPageRenderRotation::Degrees90,
+        180 => PdfPageRenderRotation::Degrees180,
+        270 => PdfPageRenderRotation::Degrees270,
+        _ => PdfPageRenderRotation::None,
+    }
+}
+
+fn rotation_deg(r: PdfPageRenderRotation) -> i32 {
+    match r {
+        PdfPageRenderRotation::Degrees90 => 90,
+        PdfPageRenderRotation::Degrees180 => 180,
+        PdfPageRenderRotation::Degrees270 => 270,
+        PdfPageRenderRotation::None => 0,
+    }
+}
+
+fn number_rect(n: &PageNumbering, label: &str, dw: f64, dh: f64) -> (f64, f64) {
+    let tw = estimate_width(label, n.font_size);
+    let x = match n.position {
+        NumberPosition::TopLeft | NumberPosition::BottomLeft => n.margin,
+        NumberPosition::TopCenter | NumberPosition::BottomCenter => (dw - tw) / 2.0,
+        NumberPosition::TopRight | NumberPosition::BottomRight => dw - n.margin - tw,
+    };
+    let baseline = match n.position {
+        NumberPosition::TopLeft | NumberPosition::TopCenter | NumberPosition::TopRight => {
+            n.margin + n.font_size
+        }
+        _ => dh - n.margin,
+    };
+    (x, baseline)
+}
+
+/// Build a standard PDF from recipe pages. Source bytes are only read.
+pub fn export_pdf(pages: &[ExportPage], mode: AnnotationMode) -> Result<Vec<u8>> {
+    let mut guard = PDF_LOCK.lock();
+    let pdfium = pdfium()?;
+    let mut out = pdfium.create_new_pdf()?;
+    // Only embed CJK fonts when some text actually needs them.
+    let need_unicode = pages.iter().any(|ep| {
+        ep.number
+            .as_ref()
+            .map(|(l, _)| !l.is_ascii())
+            .unwrap_or(false)
+            || ep
+                .annotations
+                .iter()
+                .any(|a| prims_need_unicode(&annotation_prims(&a.kind, &|_| None)))
+    });
+    let fonts = FontSet::load(&mut out, need_unicode);
+    // Keep loaded sources alive for the whole export (PDFium copies objects lazily).
+    let mut sources: Vec<(usize, PdfDocument<'static>)> = vec![];
+
+    for (i, ep) in pages.iter().enumerate() {
+        // Let short jobs (probes, thumbnails) interleave with long ones.
+        parking_lot::MutexGuard::bump(&mut guard);
+        let idx = i as PdfPageIndex;
+        match ep.kind {
+            SourceKind::Pdf => {
+                let key = ep.bytes.as_ptr() as usize;
+                if !sources.iter().any(|(k, _)| *k == key) {
+                    sources.push((key, pdfium.load_pdf_from_byte_vec(ep.bytes.to_vec(), None)?));
+                }
+                let src = &sources.iter().find(|(k, _)| *k == key).unwrap().1;
+                out.pages_mut().copy_page_from_document(
+                    src,
+                    ep.page.src_index as PdfPageIndex,
+                    idx,
+                )?;
+            }
+            SourceKind::Image => {
+                let (w, h) = (ep.page.width, ep.page.height);
+                let mut page = out
+                    .pages_mut()
+                    .create_page_at_index(PdfPagePaperSize::Custom(pts(w), pts(h)), idx)?;
+                let img = decode_image_page(ep.bytes, ep.page.src_index)?;
+                let mut o = PdfPageImageObject::new(&out, &img)?;
+                o.transform(w as f32, 0.0, 0.0, h as f32, 0.0, 0.0)?;
+                page.objects_mut().add_image_object(o)?;
+            }
+        }
+        let emitter = Emitter {
+            doc: &out,
+            fonts: &fonts,
+        };
+        let mut page = out.pages().get(idx)?;
+        let r0 = page.rotation().map(rotation_deg).unwrap_or(0);
+        let bb = page
+            .boundaries()
+            .crop()
+            .or_else(|_| page.boundaries().media())?
+            .bounds;
+        let full_box = (
+            bb.left().value as f64,
+            bb.bottom().value as f64,
+            bb.right().value as f64,
+            bb.top().value as f64,
+        );
+        let src_map = Affine::display_to_user(full_box, r0);
+
+        // Annotations live in source display space.
+        for an in ep.annotations {
+            let prims = annotation_prims(&an.kind, ep.stamp_image);
+            let flatten =
+                mode == AnnotationMode::Flatten || matches!(an.kind, AnnotationKind::Mask { .. });
+            if flatten {
+                for pr in &prims {
+                    for obj in emitter.build(pr, &src_map)? {
+                        page.objects_mut().add_object(obj)?;
+                    }
+                }
+            } else {
+                add_editable_annotation(&mut page, &emitter, &an.kind, &prims, &src_map)?;
+            }
+        }
+
+        // User crop → crop box (in user space).
+        let crop_box = match &ep.page.crop {
+            Some(c) => {
+                let r = src_map.map_rect(c);
+                page.boundaries_mut().set_crop(r)?;
+                (
+                    r.left().value as f64,
+                    r.bottom().value as f64,
+                    r.right().value as f64,
+                    r.top().value as f64,
+                )
+            }
+            None => full_box,
+        };
+        let total_rot = r0 + ep.page.rotation;
+
+        // Page numbers are positioned in the final (cropped, rotated) view.
+        if let Some((label, n)) = &ep.number {
+            let (bw, bh) = (crop_box.2 - crop_box.0, crop_box.3 - crop_box.1);
+            let (dw, dh) = if total_rot % 180 == 0 {
+                (bw, bh)
+            } else {
+                (bh, bw)
+            };
+            let (x, baseline) = number_rect(n, label, dw, dh);
+            let final_map = Affine::display_to_user(crop_box, total_rot);
+            for obj in emitter.build(
+                &Prim::Text {
+                    x,
+                    baseline,
+                    text: label.clone(),
+                    size: n.font_size,
+                    color: n.color.clone(),
+                },
+                &final_map,
+            )? {
+                page.objects_mut().add_object(obj)?;
+            }
+        }
+        page.set_rotation(rotation_enum(total_rot));
+        page.regenerate_content()?;
+    }
+    Ok(out.save_to_bytes()?)
+}
+
+fn add_editable_annotation(
+    page: &mut PdfPage<'static>,
+    em: &Emitter,
+    a: &AnnotationKind,
+    prims: &[Prim],
+    m: &Affine,
+) -> Result<()> {
+    let bounds = m.map_rect(&a.bounds());
+    match a {
+        AnnotationKind::Sticky { text, color, .. } => {
+            let mut an = page.annotations_mut().create_text_annotation(text)?;
+            an.set_bounds(bounds)?;
+            an.set_fill_color(pdf_color(color))?;
+            an.set_creator("FastDesk")?;
+        }
+        AnnotationKind::Highlight { .. } => {
+            let mut an = page.annotations_mut().create_ink_annotation()?;
+            an.set_bounds(bounds)?;
+            an.set_creator("FastDesk")?;
+            for pr in prims {
+                for o in em.build(pr, m)? {
+                    an.objects_mut().add_object(o)?;
+                }
+            }
+        }
+        _ => {
+            let mut an = page.annotations_mut().create_stamp_annotation()?;
+            an.set_bounds(bounds)?;
+            an.set_creator("FastDesk")?;
+            let contents = match a {
+                AnnotationKind::Text { text, .. } => text.clone(),
+                AnnotationKind::Stamp {
+                    style, text, date, ..
+                } => format!(
+                    "{} {}",
+                    stamp_label(*style, text),
+                    date.clone().unwrap_or_default()
+                )
+                .trim()
+                .to_string(),
+                other => other.kind_name().to_string(),
+            };
+            an.set_contents(&contents)?;
+            for pr in prims {
+                for o in em.build(pr, m)? {
+                    an.objects_mut().add_object(o)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageFormat {
+    Png,
+    Jpeg,
+    Tiff,
+}
+
+impl ImageFormat {
+    pub fn ext(self) -> &'static str {
+        match self {
+            ImageFormat::Png => "png",
+            ImageFormat::Jpeg => "jpg",
+            ImageFormat::Tiff => "tif",
+        }
+    }
+}
+
+/// Render every page of a (flattened) exported PDF to images.
+pub fn render_pdf_pages(pdf: &[u8], dpi: f64) -> Result<Vec<RgbaImage>> {
+    let mut guard = PDF_LOCK.lock();
+    let doc = pdfium()?.load_pdf_from_byte_slice(pdf, None)?;
+    let mut out = vec![];
+    for page in doc.pages().iter() {
+        // Let short jobs (probes, thumbnails) interleave with long ones.
+        parking_lot::MutexGuard::bump(&mut guard);
+        let w = (page.width().value as f64 * dpi / PT_PER_IN)
+            .round()
+            .max(1.0) as i32;
+        let h = (page.height().value as f64 * dpi / PT_PER_IN)
+            .round()
+            .max(1.0) as i32;
+        let cfg = PdfRenderConfig::new()
+            .set_target_width(w)
+            .set_maximum_height(h)
+            .render_annotations(true)
+            .render_form_data(true);
+        let bitmap = page.render_with_config(&cfg)?;
+        out.push(bitmap.as_image()?.to_rgba8());
+    }
+    Ok(out)
+}
+
+pub fn encode_image(img: &RgbaImage, fmt: ImageFormat) -> Result<Vec<u8>> {
+    let mut buf = Cursor::new(Vec::new());
+    match fmt {
+        ImageFormat::Png => img.write_to(&mut buf, image::ImageFormat::Png)?,
+        ImageFormat::Tiff => DynamicImage::ImageRgba8(img.clone())
+            .to_rgb8()
+            .write_to(&mut buf, image::ImageFormat::Tiff)?,
+        ImageFormat::Jpeg => {
+            let rgb = DynamicImage::ImageRgba8(img.clone()).to_rgb8();
+            let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 90);
+            enc.encode_image(&rgb)?;
+        }
+    }
+    Ok(buf.into_inner())
+}
+
+/// Fixture generator used by tests/benchmarks: each page gets a black box over its top
+/// half, a text label, and optionally a large embedded raster (to mimic scanned drawings).
+#[doc(hidden)]
+pub fn sample_pdf(
+    pages: &[(f64, f64)],
+    label: &str,
+    big_image: Option<(u32, u32)>,
+    rotate_first: i32,
+) -> Result<Vec<u8>> {
+    let mut guard = PDF_LOCK.lock();
+    let pdfium = pdfium()?;
+    let mut doc = pdfium.create_new_pdf()?;
+    let fonts = FontSet::load(&mut doc, !label.is_ascii());
+    let img = big_image.map(|(w, h)| {
+        let mut im = RgbaImage::new(w, h);
+        let mut seed = 0x1234_5678u32;
+        for p in im.pixels_mut() {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            let v = (seed & 0xff) as u8;
+            *p = image::Rgba([v, v / 2 + 64, 255 - v, 255]);
+        }
+        DynamicImage::ImageRgba8(im)
+    });
+    for (i, (w, h)) in pages.iter().enumerate() {
+        // Let short jobs (probes, thumbnails) interleave with long ones.
+        parking_lot::MutexGuard::bump(&mut guard);
+        let mut page = doc
+            .pages_mut()
+            .create_page_at_end(PdfPagePaperSize::Custom(pts(*w), pts(*h)))?;
+        if let Some(im) = &img {
+            let mut o = PdfPageImageObject::new(&doc, im)?;
+            o.transform(*w as f32, 0.0, 0.0, (*h / 2.0) as f32, 0.0, 0.0)?;
+            page.objects_mut().add_image_object(o)?;
+        }
+        page.objects_mut().create_path_object_rect(
+            PdfRect::new_from_values((*h / 2.0) as f32, 0.0, *h as f32, *w as f32),
+            None,
+            None,
+            Some(PdfColor::new(0, 0, 0, 255)),
+        )?;
+        let txt = format!("{label} {}", i + 1);
+        let m = Affine::display_to_user((0.0, 0.0, *w, *h), 0);
+        for o in (Emitter {
+            doc: &doc,
+            fonts: &fonts,
+        })
+        .build(
+            &Prim::Text {
+                x: 40.0,
+                baseline: *h * 0.75,
+                text: txt,
+                size: 24.0,
+                color: "#000000ff".into(),
+            },
+            &m,
+        )? {
+            page.objects_mut().add_object(o)?;
+        }
+        if i == 0 && rotate_first != 0 {
+            page.set_rotation(rotation_enum(rotate_first));
+        }
+        page.regenerate_content()?;
+    }
+    Ok(doc.save_to_bytes()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn banded_render_matches_full_render() {
+        if !available() {
+            return;
+        }
+        for rot in [0, 90] {
+            let pdf =
+                Arc::new(sample_pdf(&[(595.0, 842.0)], "Band", Some((800, 600)), rot).unwrap());
+            let scale = 400.0 / 72.0; // ~10 MP → banded
+            let banded =
+                render_page_keyed(&format!("band-test-{rot}"), &pdf, SourceKind::Pdf, 0, scale)
+                    .unwrap();
+            let full = render_page(&pdf, SourceKind::Pdf, 0, scale).unwrap();
+            if let Ok(d) = std::env::var("FD_DEBUG_DIR") {
+                banded.save(format!("{d}/banded.png")).unwrap();
+                full.save(format!("{d}/full.png")).unwrap();
+            }
+            assert_eq!(banded.dimensions(), full.dimensions());
+            let diff: u64 = banded
+                .as_raw()
+                .iter()
+                .zip(full.as_raw())
+                .map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs() as u64)
+                .sum();
+            let mean = diff as f64 / full.as_raw().len() as f64;
+            assert!(mean < 1.0, "rotation {rot}: mean abs diff {mean}");
+        }
+    }
+
+    #[test]
+    fn affine_maps_corners() {
+        let bx = (0.0, 0.0, 100.0, 200.0);
+        let m = Affine::display_to_user(bx, 0);
+        assert_eq!(m.map(0.0, 0.0), (0.0, 200.0));
+        // r=90: displayed size 200x100; displayed top-left = user bottom-left
+        let m = Affine::display_to_user(bx, 90);
+        assert_eq!(m.map(0.0, 0.0), (0.0, 0.0));
+        assert_eq!(m.map(200.0, 100.0), (100.0, 200.0));
+        let m = Affine::display_to_user(bx, 180);
+        assert_eq!(m.map(0.0, 0.0), (100.0, 0.0));
+        let m = Affine::display_to_user(bx, 270);
+        assert_eq!(m.map(0.0, 0.0), (100.0, 200.0));
+        assert_eq!(m.map(200.0, 100.0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn wrapping() {
+        let lines = wrap_text("hello world foo bar", 10.0, 40.0);
+        assert!(lines.len() > 1);
+        assert!(lines.iter().all(|l| estimate_width(l, 10.0) <= 45.0));
+        assert_eq!(wrap_text("가나\n다", 10.0, 100.0), vec!["가나", "다"]);
+    }
+
+    #[test]
+    fn image_point_heuristic() {
+        let (w, h) = image_points(2480, 3508);
+        assert!((w - 595.0).abs() < 2.0 && (h - 842.0).abs() < 2.0);
+        assert_eq!(image_points(800, 600), (800.0, 600.0));
+    }
+}

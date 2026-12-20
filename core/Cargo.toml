@@ -1,0 +1,46 @@
+[package]
+name = "fastdesk-core"
+version = "0.1.0"
+edition = "2021"
+description = "FastDesk core engine: immutable blob store, SQLite recipe DB, tile cache, PDF engine (C ABI)"
+license = "MIT"
+
+[lib]
+name = "fastdesk_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
+pdfium-render = { version = "0.9.8" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "webp", "bmp", "gif"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+hex = "0.4"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+notify = "9"
+parking_lot = "0.13"
+crossbeam-channel = "0.5"
+thiserror = "2"
+lru = "0.19"
+tiff = "0.11"
+ttf-parser = "0.25"
+log = "0.4"
+
+[dev-dependencies]
+tempfile = "3"
+criterion = "0.8"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+parking_lot = "0.13"
+
+[[bench]]
+name = "recipe_bench"
+harness = false
+
+[[test]]
+name = "recipe_tests"
+path = "../tests/recipe_tests.rs"
+
+[[test]]
+name = "engine_tests"
+path = "../tests/engine_tests.rs"

@@ -1,0 +1,8 @@
+/target
+**/bin/
+**/obj/
+/dist
+/pdfium
+ui/native/
+*.user
+.vs/

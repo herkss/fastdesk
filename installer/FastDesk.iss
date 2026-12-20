@@ -1,0 +1,51 @@
+; Inno Setup script — built by CI on version tags.
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
+#ifndef SourceDir
+  #define SourceDir "..\dist\FastDesk"
+#endif
+
+[Setup]
+AppId={{6C1F0E9A-7D4B-4C55-9B1E-FA57DE5C0001}
+AppName=FastDesk
+AppVersion={#AppVersion}
+AppPublisher=FastDesk
+DefaultDirName={autopf}\FastDesk
+DefaultGroupName=FastDesk
+OutputBaseFilename=FastDesk-Setup-{#AppVersion}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequired=admin
+ChangesAssociations=yes
+
+[Languages]
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "printer"; Description: "FastDesk 가상 프린터 설치 / Install the FastDesk virtual printer"
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[Icons]
+Name: "{group}\FastDesk"; Filename: "{app}\FastDesk.exe"
+Name: "{autodesktop}\FastDesk"; Filename: "{app}\FastDesk.exe"; Tasks: desktopicon
+
+[Registry]
+Root: HKA; Subkey: "Software\Classes\.fdesk"; ValueType: string; ValueData: "FastDesk.Package"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\FastDesk.Package"; ValueType: string; ValueData: "FastDesk Package"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\FastDesk.Package\shell\open\command"; ValueType: string; ValueData: """{app}\FastDesk.exe"" ""%1"""
+
+[Run]
+Filename: "{app}\FastDeskPrinter.exe"; Parameters: "install"; Tasks: printer; Flags: runhidden waituntilterminated
+Filename: "{app}\FastDesk.exe"; Description: "FastDesk 실행"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\FastDeskPrinter.exe"; Parameters: "uninstall"; Flags: runhidden; RunOnceId: "RemovePrinter"

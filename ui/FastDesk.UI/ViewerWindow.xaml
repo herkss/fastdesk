@@ -1,0 +1,188 @@
+<Window x:Class="FastDesk.UI.ViewerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:FastDesk.UI.Controls"
+        Style="{StaticResource {x:Type Window}}"
+        Title="FastDesk Viewer" Width="1280" Height="900" WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <Style x:Key="IconText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ToolLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <!-- unified top bar: navigation · page operations · history/export -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource ToolbarBg}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1">
+            <DockPanel Height="50" Margin="8,0">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolButton}" Click="Prev_Click" ToolTip="이전 페이지 (PageUp)"><TextBlock Style="{StaticResource IconText}" Text="&#xE76B;" /></Button>
+                    <TextBlock x:Name="PageLabel" VerticalAlignment="Center" MinWidth="64" TextAlignment="Center" FontWeight="SemiBold" />
+                    <Button Style="{StaticResource ToolButton}" Click="Next_Click" ToolTip="다음 페이지 (PageDown)"><TextBlock Style="{StaticResource IconText}" Text="&#xE76C;" /></Button>
+                    <Border Style="{StaticResource VSep}" />
+                    <Button Style="{StaticResource ToolButton}" Click="ZoomOut_Click"><TextBlock Style="{StaticResource IconText}" Text="&#xE71F;" /></Button>
+                    <TextBlock x:Name="ZoomLabel" VerticalAlignment="Center" MinWidth="46" TextAlignment="Center" Foreground="{StaticResource TextSecondary}" />
+                    <Button Style="{StaticResource ToolButton}" Click="ZoomIn_Click"><TextBlock Style="{StaticResource IconText}" Text="&#xE8A3;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Content="쪽 맞춤" Click="FitPage_Click" />
+                    <Button Style="{StaticResource ToolButton}" Content="폭 맞춤" Click="FitWidth_Click" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolButton}" Click="Undo_Click" ToolTip="실행취소 (Ctrl+Z)"><TextBlock Style="{StaticResource IconText}" Text="&#xE7A7;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Click="Redo_Click" ToolTip="다시실행 (Ctrl+Y)"><TextBlock Style="{StaticResource IconText}" Text="&#xE7A6;" /></Button>
+                    <Button Content="PDF 내보내기" IsDefault="True" Margin="8,0,0,0" Click="ExportPdf_Click" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ToolButton}" Click="RotL_Click" ToolTip="왼쪽으로 90°">
+                        <TextBlock Style="{StaticResource IconText}" Text="&#xE7AD;" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><ScaleTransform ScaleX="-1" /></TextBlock.RenderTransform></TextBlock>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" Click="RotR_Click" ToolTip="오른쪽으로 90°"><TextBlock Style="{StaticResource IconText}" Text="&#xE7AD;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Content="180°" Click="Rot180_Click" />
+                    <Button Style="{StaticResource ToolButton}" Click="ResetCrop_Click" ToolTip="크롭 해제"><TextBlock Style="{StaticResource IconText}" Text="&#xE7A8;" /></Button>
+                    <Border Style="{StaticResource VSep}" />
+                    <Button Style="{StaticResource ToolButton}" Click="Insert_Click" ToolTip="현재 페이지 뒤에 파일 삽입"><TextBlock Style="{StaticResource IconText}" Text="&#xE710;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Click="Replace_Click" ToolTip="페이지 교체"><TextBlock Style="{StaticResource IconText}" Text="&#xE8AB;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Click="DeletePages_Click" ToolTip="선택 페이지 삭제"><TextBlock Style="{StaticResource IconText}" Text="&#xE74D;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Click="Extract_Click" ToolTip="선택 페이지를 새 문서로 추출 (Shift: 잘라내기)"><TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Click="SplitHere_Click" ToolTip="현재 페이지부터 분할"><TextBlock Style="{StaticResource IconText}" Text="&#xE8C6;" /></Button>
+                    <Border Style="{StaticResource VSep}" />
+                    <Button Style="{StaticResource ToolButton}" Content="#  번호" Click="Numbering_Click" ToolTip="페이지 번호" />
+                    <Button Style="{StaticResource ToolButton}" Content="OCR" Click="Ocr_Click" ToolTip="텍스트 인식" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="180" MinWidth="120" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- page strip (drag to reorder) -->
+            <Border Background="{StaticResource SidebarBg}">
+                <ListBox x:Name="PageList" SelectionMode="Extended" Padding="0,8"
+                         SelectionChanged="PageList_SelectionChanged" AllowDrop="True"
+                         PreviewMouseLeftButtonDown="PageList_PreviewMouseDown" PreviewMouseMove="PageList_PreviewMouseMove"
+                         Drop="PageList_Drop" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="2" HorizontalAlignment="Center">
+                                <Border Background="White" CornerRadius="3" Effect="{StaticResource CardShadow}" HorizontalAlignment="Center">
+                                    <Image Source="{Binding Thumb}" Width="{Binding ThumbW}" Height="{Binding ThumbH}" Stretch="Fill">
+                                        <Image.LayoutTransform>
+                                            <RotateTransform Angle="{Binding Rotation}" />
+                                        </Image.LayoutTransform>
+                                    </Image>
+                                </Border>
+                                <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" FontSize="11" Margin="0,4,0,0"
+                                           Foreground="{StaticResource TextSecondary}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+            <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{StaticResource Hairline}" />
+
+            <Grid Grid.Column="2" ClipToBounds="True">
+                <c:PageCanvas x:Name="Canvas" />
+
+                <!-- contextual hint -->
+                <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0" CornerRadius="10" Padding="12,4"
+                        Background="#B3000000" IsHitTestVisible="False">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=Hint}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock x:Name="Hint" Foreground="White" FontSize="12" Text="" />
+                </Border>
+
+                <!-- floating annotation palette -->
+                <Border Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+                    <StackPanel>
+                        <StackPanel x:Name="ToolBar" Orientation="Horizontal" HorizontalAlignment="Center">
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Select" IsChecked="True" Click="Tool_Click" ToolTip="선택 / 이동 (Esc)">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8B0;" /><TextBlock Style="{StaticResource ToolLabel}" Text="선택" /></StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Sticky" Click="Tool_Click">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE70B;" /><TextBlock Style="{StaticResource ToolLabel}" Text="포스트잇" /></StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Highlight" Click="Tool_Click" ToolTip="Shift: 직선">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE7E6;" /><TextBlock Style="{StaticResource ToolLabel}" Text="형광펜" /></StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Text" Click="Tool_Click">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8D2;" /><TextBlock Style="{StaticResource ToolLabel}" Text="텍스트" /></StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Rect" Click="Tool_Click" ToolTip="사각형">
+                                <TextBlock Text="▢" FontSize="16" VerticalAlignment="Center" />
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Ellipse" Click="Tool_Click" ToolTip="원">
+                                <TextBlock Text="◯" FontSize="15" VerticalAlignment="Center" />
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Line" Click="Tool_Click" ToolTip="직선">
+                                <TextBlock Text="╱" FontSize="15" VerticalAlignment="Center" />
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Arrow" Click="Tool_Click" ToolTip="화살표 / 지시선">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE72A;" />
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Stamp" Click="Tool_Click" ToolTip="결재/날짜 도장">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="印" FontSize="14" VerticalAlignment="Center" /><TextBlock Style="{StaticResource ToolLabel}" Text="도장" /></StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="ImageStamp" Click="Tool_Click" ToolTip="이미지 도장 (먼저 이미지 선택)">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE8B9;" />
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Mask" Click="Tool_Click" ToolTip="화이트 마스킹 (원본 보존)">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE75C;" /><TextBlock Style="{StaticResource ToolLabel}" Text="마스킹" /></StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Crop" Click="Tool_Click" ToolTip="영역 크롭">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE7A8;" />
+                            </ToggleButton>
+                        </StackPanel>
+                        <!-- tool properties -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                            <ComboBox x:Name="ColorBox" Width="104" SelectedIndex="0" SelectionChanged="Color_Changed" ToolTip="색">
+                                <ComboBoxItem Tag="#ff3b30">● 빨강</ComboBoxItem>
+                                <ComboBoxItem Tag="#0a84ff">● 파랑</ComboBoxItem>
+                                <ComboBoxItem Tag="#34c759">● 초록</ComboBoxItem>
+                                <ComboBoxItem Tag="#ffcc00">● 노랑</ComboBoxItem>
+                                <ComboBoxItem Tag="#ff9500">● 주황</ComboBoxItem>
+                                <ComboBoxItem Tag="#af52de">● 보라</ComboBoxItem>
+                                <ComboBoxItem Tag="#1d1d1f">● 검정</ComboBoxItem>
+                                <ComboBoxItem Tag="#8fd3ff">● 하늘 메모</ComboBoxItem>
+                                <ComboBoxItem Tag="#fff176">● 노랑 메모</ComboBoxItem>
+                            </ComboBox>
+                            <TextBlock Text="굵기" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{StaticResource TextSecondary}" FontSize="12" />
+                            <Slider x:Name="WidthSlider" Width="90" Minimum="0.5" Maximum="12" Value="2" VerticalAlignment="Center" ValueChanged="Width_Changed" />
+                            <TextBlock Text="글자" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{StaticResource TextSecondary}" FontSize="12" />
+                            <ComboBox x:Name="TextSizeBox" Width="58" IsEditable="True" Text="12" SelectionChanged="TextSize_Changed" LostFocus="TextSize_Changed">
+                                <ComboBoxItem>9</ComboBoxItem><ComboBoxItem>10</ComboBoxItem><ComboBoxItem>12</ComboBoxItem>
+                                <ComboBoxItem>14</ComboBoxItem><ComboBoxItem>18</ComboBoxItem><ComboBoxItem>24</ComboBoxItem><ComboBoxItem>36</ComboBoxItem>
+                            </ComboBox>
+                            <TextBlock Text="도장" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{StaticResource TextSecondary}" FontSize="12" />
+                            <ComboBox x:Name="StampStyle" Width="120" SelectedIndex="0" SelectionChanged="StampStyle_Changed">
+                                <ComboBoxItem Tag="approved">승인 APPROVED</ComboBoxItem>
+                                <ComboBoxItem Tag="rejected">반려 REJECTED</ComboBoxItem>
+                                <ComboBoxItem Tag="received">접수 RECEIVED</ComboBoxItem>
+                                <ComboBoxItem Tag="confidential">대외비</ComboBoxItem>
+                                <ComboBoxItem Tag="date">날짜</ComboBoxItem>
+                                <ComboBoxItem Tag="custom">사용자 문구…</ComboBoxItem>
+                            </ComboBox>
+                            <Button Style="{StaticResource ToolButton}" Content="도장 이미지…" Click="PickStampImage_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

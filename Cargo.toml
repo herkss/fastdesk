@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["core"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+
+# Optimize dependencies (notably the bundled SQLite C code) even in debug builds so
+# latency acceptance tests are meaningful under `cargo test`.
+[profile.dev.package."*"]
+opt-level = 3

@@ -1,0 +1,243 @@
+using System.Text.Json.Serialization;
+
+namespace FastDesk.Core;
+
+// Mirrors core/src/model.rs. JSON uses snake_case (see FastDeskCore.Json).
+
+public sealed class Folder
+{
+    public long Id { get; set; }
+    public long? ParentId { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "user"; // workspace|user|inbox|link|tags|trash
+    public string? LinkPath { get; set; }
+}
+
+public sealed class SystemFolders
+{
+    public long Workspace { get; set; }
+    public long Inbox { get; set; }
+    public long Links { get; set; }
+    public long Tags { get; set; }
+    public long Trash { get; set; }
+}
+
+public sealed class CropRect
+{
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double W { get; set; }
+    public double H { get; set; }
+}
+
+public sealed class Page
+{
+    public long Id { get; set; }
+    public long DocId { get; set; }
+    public long Ord { get; set; }
+    public string Blob { get; set; } = "";
+    public uint SrcIndex { get; set; }
+    /// <summary>Source display size in points (before user rotation/crop).</summary>
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public int Rotation { get; set; }
+    public CropRect? Crop { get; set; }
+
+    [JsonIgnore]
+    public (double W, double H) DisplaySize
+    {
+        get
+        {
+            var (w, h) = Crop is { } c ? (c.W, c.H) : (Width, Height);
+            return Rotation % 180 == 0 ? (w, h) : (h, w);
+        }
+    }
+}
+
+public sealed class PageNumbering
+{
+    public string Position { get; set; } = "bottom_center";
+    public long Start { get; set; } = 1;
+    public string Format { get; set; } = "{n}";
+    public double FontSize { get; set; } = 10;
+    public double Margin { get; set; } = 24;
+    public long SkipFirst { get; set; }
+    public string Color { get; set; } = "#000000ff";
+
+    public string? Label(long index, long total)
+    {
+        if (index < SkipFirst) return null;
+        long n = Start + index - SkipFirst;
+        long t = Start + total - 1 - SkipFirst;
+        return Format.Replace("{n}", n.ToString()).Replace("{total}", t.ToString());
+    }
+}
+
+public sealed class DeskDocument
+{
+    public long Id { get; set; }
+    public long? FolderId { get; set; }
+    public string Kind { get; set; } = "doc"; // doc|binder
+    public string Name { get; set; } = "";
+    public double X { get; set; }
+    public double Y { get; set; }
+    public long Z { get; set; }
+    public long Created { get; set; }
+    public long Modified { get; set; }
+    public long PageCount { get; set; }
+    public Page? Cover { get; set; }
+    public List<string> Tags { get; set; } = new();
+    public PageNumbering? PageNumbering { get; set; }
+
+    [JsonIgnore] public bool IsBinder => Kind == "binder";
+}
+
+/// <summary>Union of all annotation kinds (core/src/model.rs AnnotationKind). Null fields are omitted.</summary>
+public sealed class Annotation
+{
+    public long Id { get; set; }
+    public long PageId { get; set; }
+    public long Z { get; set; }
+    public string Kind { get; set; } = "rect"; // sticky|highlight|text|rect|ellipse|line|stamp|mask
+
+    public double? X { get; set; }
+    public double? Y { get; set; }
+    public double? W { get; set; }
+    public double? H { get; set; }
+    public string? Color { get; set; }
+    public string? Text { get; set; }
+    public bool? Collapsed { get; set; }
+    public List<double[]>? Points { get; set; }
+    public double? Width { get; set; }
+    public string? Font { get; set; }
+    public double? Size { get; set; }
+    public string? Background { get; set; }
+    public string? Stroke { get; set; }
+    public string? Fill { get; set; }
+    public double? X1 { get; set; }
+    public double? Y1 { get; set; }
+    public double? X2 { get; set; }
+    public double? Y2 { get; set; }
+    public bool? ArrowStart { get; set; }
+    public bool? ArrowEnd { get; set; }
+    public string? Style { get; set; } // approved|rejected|received|confidential|date|custom|image
+    public string? Date { get; set; }
+    public string? ImageBlob { get; set; }
+
+    /// <summary>Payload for annots.add/update (no id/page/z).</summary>
+    public Annotation ToPayload()
+    {
+        var c = (Annotation)MemberwiseClone();
+        return c;
+    }
+
+    public (double X, double Y, double W, double H) Bounds()
+    {
+        switch (Kind)
+        {
+            case "line":
+            {
+                double pad = (Width ?? 2) * 4;
+                double x1 = X1 ?? 0, y1 = Y1 ?? 0, x2 = X2 ?? 0, y2 = Y2 ?? 0;
+                return (Math.Min(x1, x2) - pad, Math.Min(y1, y2) - pad, Math.Abs(x1 - x2) + 2 * pad, Math.Abs(y1 - y2) + 2 * pad);
+            }
+            case "highlight":
+            {
+                if (Points is not { Count: > 0 }) return (0, 0, 0, 0);
+                double p = (Width ?? 12) / 2;
+                double minX = Points.Min(q => q[0]), minY = Points.Min(q => q[1]);
+                double maxX = Points.Max(q => q[0]), maxY = Points.Max(q => q[1]);
+                return (minX - p, minY - p, maxX - minX + 2 * p, maxY - minY + 2 * p);
+            }
+            case "sticky" when Collapsed == true:
+                return (X ?? 0, Y ?? 0, 18, 18);
+            default:
+                return (X ?? 0, Y ?? 0, W ?? 0, H ?? 0);
+        }
+    }
+}
+
+public sealed class SearchHit
+{
+    public long DocId { get; set; }
+    public long DeskDocId { get; set; }
+    public string DocName { get; set; } = "";
+    public long? PageId { get; set; }
+    public long? PageIndex { get; set; }
+    public string Field { get; set; } = "";
+    public string Snippet { get; set; } = "";
+}
+
+public sealed class WatchedFolder
+{
+    public long Id { get; set; }
+    public string Path { get; set; } = "";
+    public long TargetFolderId { get; set; }
+    public List<string> Tags { get; set; } = new();
+    public bool AutoOcr { get; set; }
+}
+
+public sealed class LinkEntry
+{
+    public string Path { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool IsDir { get; set; }
+    public ulong Size { get; set; }
+    public long Modified { get; set; }
+    public bool Supported { get; set; }
+}
+
+public sealed class CacheStats
+{
+    public long L1Bytes { get; set; }
+    public long L1Tiles { get; set; }
+    public long L1Capacity { get; set; }
+    public long Queued { get; set; }
+    public long PagesRendered { get; set; }
+}
+
+public sealed class CoreStatus
+{
+    public string Root { get; set; } = "";
+    public bool Pdfium { get; set; }
+    public bool Ocr { get; set; }
+    public string OcrLangs { get; set; } = "";
+    public string InboxDir { get; set; } = "";
+    public long TextPending { get; set; }
+    public CacheStats Tiles { get; set; } = new();
+}
+
+/// <summary>Core → UI event (core/src/events.rs).</summary>
+public sealed class CoreEvent
+{
+    public string Type { get; set; } = "";
+    public string? Blob { get; set; }
+    public uint? Page { get; set; }
+    public byte? Level { get; set; }
+    public long? DocId { get; set; }
+    public long? FolderId { get; set; }
+    public string? Name { get; set; }
+    public string? Source { get; set; }
+    public double? ElapsedMs { get; set; }
+    public long? PageId { get; set; }
+    public string? What { get; set; }
+    public string? Message { get; set; }
+}
+
+public sealed class ImportResult
+{
+    public List<long> Ids { get; set; } = new();
+    public List<string> Errors { get; set; } = new();
+}
+
+public sealed class History
+{
+    public List<string> Undo { get; set; } = new();
+    public List<string> Redo { get; set; } = new();
+}
+
+public sealed class TagCount
+{
+    public string Name { get; set; } = "";
+    public long Count { get; set; }
+}
