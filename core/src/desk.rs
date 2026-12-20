@@ -601,30 +601,24 @@ impl Desk {
             v
         };
         let tags = vec!["print".to_string()];
-        let recipe = if children.is_empty() {
-            RestoreDoc {
+        // Printed documents: one per source document (a binder prints all of its documents).
+        let docs: Vec<RestoreDoc> = if children.is_empty() {
+            vec![RestoreDoc {
                 name: doc.name.clone(),
-                pos: Some((doc.x + 40.0, doc.y + 40.0)),
-                tags,
+                tags: tags.clone(),
                 pages: take(probe.pages.len()),
                 ..Default::default()
-            }
+            }]
         } else {
-            let kids = children
+            children
                 .iter()
                 .map(|(name, n)| RestoreDoc {
                     name: name.clone(),
+                    tags: tags.clone(),
                     pages: take(*n),
                     ..Default::default()
                 })
-                .collect();
-            RestoreDoc {
-                name: doc.name.clone(),
-                pos: Some((doc.x + 40.0, doc.y + 40.0)),
-                tags,
-                children: kids,
-                ..Default::default()
-            }
+                .collect()
         };
         let (ids, page_ids) = {
             let mut db = self.db.lock();
@@ -636,7 +630,37 @@ impl Desk {
                 probe.pages.len() as u32,
             )?;
             db.register_blob_pages(&put.sha256, &probe.pages)?;
-            db.restore_documents(folder, &[recipe])?
+            let auto_bind = db.setting("printer.auto_bind")?.as_deref() != Some("false");
+            if auto_bind {
+                // Same as printing from any other app: into today's print binder on this desk.
+                let offset: i64 = db
+                    .setting("tz_offset_minutes")?
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(0);
+                let name =
+                    crate::ingest::print_binder_name(crate::model::now_millis() + offset * 60_000);
+                let (binder, pages) = db.restore_into_binder(
+                    folder,
+                    &name,
+                    (doc.x + 40.0, doc.y + 40.0),
+                    &docs,
+                    "Print to FastDesk",
+                )?;
+                (vec![binder], pages)
+            } else if children.is_empty() {
+                let mut d = docs.into_iter().next().unwrap();
+                d.pos = Some((doc.x + 40.0, doc.y + 40.0));
+                db.restore_documents(folder, &[d])?
+            } else {
+                let b = RestoreDoc {
+                    name: doc.name.clone(),
+                    pos: Some((doc.x + 40.0, doc.y + 40.0)),
+                    tags,
+                    children: docs,
+                    ..Default::default()
+                };
+                db.restore_documents(folder, &[b])?
+            }
         };
         let keys: Vec<(String, u32)> = (0..probe.pages.len() as u32)
             .map(|i| (put.sha256.clone(), i))

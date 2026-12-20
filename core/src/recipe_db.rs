@@ -16,6 +16,10 @@ pub const CARD_W: f64 = 150.0;
 pub const CARD_H: f64 = 200.0;
 pub const CARD_GAP: f64 = 30.0;
 const STACK_OFFSET: f64 = 14.0;
+/// DocuWorks-style "spread" after unbinding: each document steps down-right, slightly
+/// overlapping the previous one so every title stays readable.
+pub const SPREAD_DX: f64 = 34.0;
+pub const SPREAD_DY: f64 = 30.0;
 const DEFAULT_MAX_UNDO: i64 = 500;
 
 /// Tables whose changes are captured by undo triggers.
@@ -889,11 +893,20 @@ impl RecipeDb {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )?;
             let members = binder_member_ids(tx, binder)?;
+            // Fan out diagonally from the binder's spot, later documents on top.
+            let top: i64 =
+                tx.query_row("SELECT COALESCE(MAX(z),0) FROM documents", [], |r| r.get(0))?;
             for (i, m) in members.iter().enumerate() {
-                let off = i as f64 * (CARD_W + CARD_GAP);
+                let k = i as f64;
                 tx.execute(
-                    "UPDATE documents SET folder_id=?, x=?, y=? WHERE id=?",
-                    params![folder, x + off, y, m],
+                    "UPDATE documents SET folder_id=?, x=?, y=?, z=? WHERE id=?",
+                    params![
+                        folder,
+                        x + k * SPREAD_DX,
+                        y + k * SPREAD_DY,
+                        top + 1 + i as i64,
+                        m
+                    ],
                 )?;
             }
             tx.execute("DELETE FROM binders WHERE binder_id=?", [binder])?;
@@ -1659,6 +1672,41 @@ impl RecipeDb {
                 top.push(id);
             }
             Ok((top, page_ids))
+        })
+    }
+
+    /// Add documents to the folder's binder called `binder_name` (created at `pos` if missing),
+    /// all in one undoable step. Returns (binder id, page ids in input order).
+    pub fn restore_into_binder(
+        &mut self,
+        folder: Id,
+        binder_name: &str,
+        pos: (f64, f64),
+        docs: &[RestoreDoc],
+        label: &str,
+    ) -> Result<(Id, Vec<Id>)> {
+        self.step(label, |tx| {
+            let existing: Option<Id> = tx
+                .query_row(
+                    "SELECT id FROM documents WHERE folder_id=? AND kind='binder' AND name=? ORDER BY id DESC LIMIT 1",
+                    params![folder, binder_name],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let binder = match existing {
+                Some(b) => b,
+                None => insert_document(tx, Some(folder), DocKind::Binder, binder_name, pos)?,
+            };
+            let mut ord: i64 =
+                tx.query_row("SELECT COALESCE(MAX(ord),-1)+1 FROM binders WHERE binder_id=?", [binder], |r| r.get(0))?;
+            let mut page_ids = vec![];
+            for d in docs {
+                let id = restore_one(tx, None, d, (0.0, 0.0), &mut page_ids)?;
+                tx.execute("INSERT INTO binders(binder_id, doc_id, ord) VALUES(?,?,?)", params![binder, id, ord])?;
+                ord += 1;
+            }
+            touch(tx, binder)?;
+            Ok((binder, page_ids))
         })
     }
 

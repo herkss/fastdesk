@@ -47,7 +47,8 @@ public partial class MainWindow : Window
             ReloadDocs();
             Status($"{ids.Count + 1}개 문서를 묶었습니다.");
         };
-        Desk.FilesDropped += (files, at) => ImportFiles(files, new[] { (double)at.X, at.Y });
+        Desk.FilesDropped += (files, at, binder) => ImportFiles(files, new[] { (double)at.X, at.Y }, binder);
+        Desk.DragOutRequested += DragCardsOut;
         Desk.SelectionChanged += () => Status(Desk.Selected.Count > 0 ? $"{Desk.Selected.Count}개 선택" : "");
         Desk.ContextRequested += (doc, pt) => ShowCardMenu(doc);
         Desk.KeyDown += Desk_KeyDown;
@@ -396,7 +397,7 @@ public partial class MainWindow : Window
             Item("이름 바꾸기", Rename_Click);
             m.Items.Add(new Separator());
             var print = new MenuItem { Header = "인쇄", IsEnabled = !inTrash };
-            var toDesk = new MenuItem { Header = doc.IsBinder ? "FastDesk로 인쇄 (데스크에 묶음으로)" : "FastDesk로 인쇄 (데스크에)" };
+            var toDesk = new MenuItem { Header = "FastDesk로 인쇄 (데스크에 묶음으로)" };
             toDesk.Click += PrintToDesk_Click;
             var toPrinter = new MenuItem { Header = "기본 프린터로 인쇄…" };
             toPrinter.Click += PrintToPrinter_Click;
@@ -445,7 +446,7 @@ public partial class MainWindow : Window
         foreach (var id in SelectedIds().Take(5)) OpenViewer(id, 0);
     }
 
-    private async void ImportFiles(string[] files, double[]? pos)
+    private async void ImportFiles(string[] files, double[]? pos, long? intoBinder = null)
     {
         var packages = files.Where(f => f.EndsWith(".fdesk", StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (var p in packages) await RestorePackage(p);
@@ -454,9 +455,65 @@ public partial class MainWindow : Window
         ImportResult? r = null;
         await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = docs, folder = TargetFolder(), pos }), $"{docs.Length}개 파일 가져오는 중…");
         if (r is null) return;
+        if (intoBinder is { } b && r.Ids.Count > 0 && Try(() => _core.Do("docs.add_to_binder", new { binder = b, ids = r.Ids })))
+        {
+            ReloadDocs();
+            Desk.Select(new[] { b });
+            Status($"{r.Ids.Count}개 문서를 묶음에 추가했습니다.");
+            return;
+        }
         ReloadDocs();
         Desk.Select(r.Ids);
         Status(r.Errors.Count == 0 ? $"{r.Ids.Count}개 문서를 가져왔습니다." : $"가져오기 오류: {string.Join("; ", r.Errors)}", r.Errors.Count > 0);
+    }
+
+    /// <summary>
+    /// Cards dragged out of the desk onto Explorer/the desktop/a mail become files: each
+    /// document or binder is written as one standard PDF (exactly as displayed). Hold Shift
+    /// to drag out .fdesk packages instead (editable in FastDesk).
+    /// </summary>
+    private async void DragCardsOut(IReadOnlyList<long> ids)
+    {
+        if (ids.Count == 0) return;
+        bool package = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        var dir = Path.Combine(Path.GetTempPath(), "FastDeskDrag", Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        var docs = ids.Select(id => _core.Document(id)).ToList();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new List<string>();
+        Cursor = Cursors.Wait;
+        Status("끌어서 내보낼 파일 만드는 중…");
+        try
+        {
+            foreach (var d in docs)
+            {
+                var stem = ViewerWindow.DeskFileName(d.Name);
+                var name = stem;
+                for (int n = 2; !used.Add(name); n++) name = $"{stem} ({n})";
+                var path = Path.Combine(dir, name + (package ? ".fdesk" : ".pdf"));
+                if (package) await _core.DoAsync("package.save", new { ids = new[] { d.Id }, path });
+                else await _core.DoAsync("export.pdf", new { ids = new[] { d.Id }, path, mode = "flatten" });
+                files.Add(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            Status(ex.Message, error: true);
+            return;
+        }
+        finally { Cursor = null; }
+        if (Mouse.LeftButton != MouseButtonState.Pressed)
+        {
+            // Button released while the files were being made: offer them instead of dropping nowhere.
+            Status($"파일을 만들었습니다: {dir}");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true });
+            return;
+        }
+        var data = new DataObject();
+        data.SetData(DataFormats.FileDrop, files.ToArray());
+        data.SetData("FastDesk.Cards", ids.ToArray());
+        var result = DragDrop.DoDragDrop(Desk, data, DragDropEffects.Copy);
+        Status(result == DragDropEffects.Copy ? $"{files.Count}개 파일을 복사했습니다 ({(package ? ".fdesk" : "PDF")})." : "");
     }
 
     private void Import_Click(object s, RoutedEventArgs e)
@@ -631,7 +688,7 @@ public partial class MainWindow : Window
         if (_view == ViewKind.Folder) ReloadDocs();
         Desk.Select(printed);
         BuildTree();
-        Status($"FastDesk로 인쇄 완료: {printed.Count}개 ({sw.ElapsedMilliseconds} ms) — Ctrl+Z로 취소");
+        Status($"FastDesk로 인쇄 완료: 인쇄 묶음에 {ids.Length}개 추가 ({sw.ElapsedMilliseconds} ms) — Ctrl+Z로 취소");
     }
 
     /// <summary>Print to a physical/system printer via a flattened temp PDF and the shell "print" verb.</summary>

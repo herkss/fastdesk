@@ -943,10 +943,19 @@ fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
     let db = desk.db.lock();
     let p = db.document(printed).unwrap();
     assert_eq!(
-        (p.kind, p.name.as_str(), p.folder_id, p.page_count),
-        (DocKind::Binder, "묶음", Some(ws), 3)
+        (p.kind, p.folder_id, p.page_count),
+        (DocKind::Binder, Some(ws), 3)
     );
-    assert_eq!(p.tags, vec!["print".to_string()]);
+    assert!(
+        p.name.starts_with("인쇄 묶음 "),
+        "today's print binder: {}",
+        p.name
+    );
+    assert!(db
+        .binder_children(printed)
+        .unwrap()
+        .iter()
+        .all(|c| c.tags == vec!["print".to_string()]));
     assert_eq!(
         db.list_documents(ws).unwrap().len(),
         before + 1,
@@ -1001,7 +1010,29 @@ fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
         a_pdf
     );
 
-    // Printing is a single undo step.
+    // Printing a single document joins the same binder.
+    let c_pdf = pdf_engine::sample_pdf(&[A4], "C", None, 0).unwrap();
+    let c = desk
+        .import_bytes(&c_pdf, "메모.pdf", &ImportOptions::default())
+        .unwrap();
+    assert_eq!(
+        desk.print_to_desk(c, None).unwrap(),
+        printed,
+        "same daily binder"
+    );
+    let names: Vec<String> = desk
+        .db
+        .lock()
+        .binder_children(printed)
+        .unwrap()
+        .into_iter()
+        .map(|d| d.name)
+        .collect();
+    assert_eq!(names, vec!["견적서", "도면", "메모"]);
+    desk.db.lock().undo().unwrap(); // removes only the last print
+    assert_eq!(desk.db.lock().binder_children(printed).unwrap().len(), 2);
+    desk.db.lock().undo().unwrap(); // import of 메모
+                                    // Printing is a single undo step.
     desk.db.lock().undo().unwrap();
     assert!(
         desk.db.lock().document(printed).is_err(),
@@ -1091,7 +1122,15 @@ fn mixed_paper_sizes_survive_bind_merge_print_and_export() {
         "merged export"
     );
     let pm = desk.print_to_desk(merged, None).unwrap();
-    let blob = desk.db.lock().pages(pm).unwrap()[0].blob.clone();
+    let blob = desk
+        .db
+        .lock()
+        .pages(pm)
+        .unwrap()
+        .last()
+        .unwrap()
+        .blob
+        .clone();
     assert_eq!(
         sizes(&desk.blobs.read(&blob).unwrap()),
         expected,

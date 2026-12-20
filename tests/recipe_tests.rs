@@ -87,8 +87,37 @@ fn bind_unbind_roundtrip() {
     db.reorder_binder(binder2, &[c, a, b]).unwrap();
     assert_eq!(db.pages(binder2).unwrap()[0].blob, blob('c'));
 
+    let (bx, by) = {
+        let d = db.document(binder2).unwrap();
+        (d.x, d.y)
+    };
     let released = db.unbind(binder2).unwrap();
     assert_eq!(released, vec![c, a, b]);
+    // DocuWorks-style spread: diagonal, slightly overlapping, later ones on top.
+    let spread: Vec<(f64, f64, i64)> = released
+        .iter()
+        .map(|id| {
+            let d = db.document(*id).unwrap();
+            (d.x, d.y, d.z)
+        })
+        .collect();
+    for (i, (x, y, _)) in spread.iter().enumerate() {
+        assert_eq!(
+            (*x, *y),
+            (
+                bx + i as f64 * fastdesk_core::recipe_db::SPREAD_DX,
+                by + i as f64 * fastdesk_core::recipe_db::SPREAD_DY
+            )
+        );
+    }
+    assert!(
+        fastdesk_core::recipe_db::SPREAD_DX < fastdesk_core::recipe_db::CARD_W,
+        "cards overlap"
+    );
+    assert!(
+        spread[0].2 < spread[1].2 && spread[1].2 < spread[2].2,
+        "z rises along the spread"
+    );
     assert_eq!(db.list_documents(ws).unwrap().len(), 3);
     assert!(db.document(binder2).is_err());
 

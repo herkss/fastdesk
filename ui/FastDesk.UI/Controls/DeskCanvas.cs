@@ -37,7 +37,11 @@ public sealed class DeskCanvas : SKElement
     public event Action<IReadOnlyList<(long Id, double X, double Y)>>? MoveCommitted;
     /// <summary>(dragged ids, target id) — dropping cards onto another card binds them.</summary>
     public event Action<IReadOnlyList<long>, long>? BindRequested;
-    public event Action<string[], SKPoint>? FilesDropped;
+    /// <summary>(files, drop point, binder under the cursor or null).</summary>
+    public event Action<string[], SKPoint, long?>? FilesDropped;
+    /// <summary>Selected cards were dragged out of the desk (to Explorer, the desktop, a mail…).</summary>
+    public event Action<IReadOnlyList<long>>? DragOutRequested;
+    private long? _dropTarget;
     public event Action? SelectionChanged;
     public event Action<DeskDocument?, Point>? ContextRequested;
 
@@ -212,6 +216,13 @@ public sealed class DeskCanvas : SKElement
                 c.DrawRoundRect(SKRect.Create(fit.Left - 2, fit.Top + fit.Height * 0.12f, 5, fit.Height * 0.76f), 2.5f, 2.5f, binderPaint);
             }
             if (sel) c.DrawRoundRect(SKRect.Inflate(fit, 3, 3), radius + 2, radius + 2, selPaint);
+            if (_dropTarget == d.Id)
+            {
+                // "drop here to add to this binder"
+                using var dropFill = new SKPaint { Color = accent.WithAlpha(60), IsAntialias = true };
+                c.DrawRoundRect(SKRect.Inflate(fit, 6, 6), radius + 5, radius + 5, dropFill);
+                c.DrawRoundRect(SKRect.Inflate(fit, 6, 6), radius + 5, radius + 5, selPaint);
+            }
 
             if (detailed)
             {
@@ -377,6 +388,17 @@ public sealed class DeskCanvas : SKElement
                 break;
             case Drag.Move:
             {
+                // Leaving the desk area turns the move into an OLE drag (copy files out).
+                if (p.X < -4 || p.Y < -4 || p.X > ActualWidth + 4 || p.Y > ActualHeight + 4)
+                {
+                    var ids = _selected.ToList();
+                    _drag = Drag.None;
+                    _moveDelta = SKPoint.Empty;
+                    ReleaseMouseCapture();
+                    InvalidateVisual();
+                    DragOutRequested?.Invoke(ids);
+                    return;
+                }
                 var w = ToWorld(p);
                 // Cards stop at the closed left/top edges.
                 var sel = _docs.Where(d => _selected.Contains(d.Id)).ToList();
@@ -438,15 +460,39 @@ public sealed class DeskCanvas : SKElement
         base.OnKeyUp(e);
     }
 
+    private bool IsOwnDrag(DragEventArgs e) => e.Data.GetDataPresent("FastDesk.Cards");
+
     protected override void OnDragOver(DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        bool files = e.Data.GetDataPresent(DataFormats.FileDrop) && !IsOwnDrag(e);
+        e.Effects = files ? DragDropEffects.Copy : DragDropEffects.None;
+        var target = files ? HitTest(ToWorld(e.GetPosition(this))) : null;
+        long? t = target is { IsBinder: true } ? target.Id : null;
+        if (t != _dropTarget)
+        {
+            _dropTarget = t;
+            InvalidateVisual();
+        }
         e.Handled = true;
+    }
+
+    protected override void OnDragLeave(DragEventArgs e)
+    {
+        if (_dropTarget is not null)
+        {
+            _dropTarget = null;
+            InvalidateVisual();
+        }
     }
 
     protected override void OnDrop(DragEventArgs e)
     {
+        var target = _dropTarget;
+        _dropTarget = null;
+        InvalidateVisual();
+        // Our own cards dragged back in: nothing to import.
+        if (IsOwnDrag(e)) return;
         if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
-            FilesDropped?.Invoke(files, ToWorld(e.GetPosition(this)));
+            FilesDropped?.Invoke(files, ToWorld(e.GetPosition(this)), target);
     }
 }
