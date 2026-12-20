@@ -228,6 +228,7 @@ impl RecipeDb {
         };
         db.install_undo_triggers()?;
         db.ensure_system_folders()?;
+        db.clamp_positions()?;
         Ok(db)
     }
 
@@ -295,6 +296,20 @@ impl RecipeDb {
             tx.execute("DELETE FROM undo_log", [])?;
             tx.commit()?;
         }
+        Ok(())
+    }
+
+    /// One-time fix-up for desks created before the left/top edges were closed.
+    /// Not an undoable user action, so its log rows are discarded.
+    fn clamp_positions(&mut self) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        let before = max_seq(&tx)?;
+        tx.execute(
+            "UPDATE documents SET x = MAX(x, 0), y = MAX(y, 0) WHERE x < 0 OR y < 0",
+            [],
+        )?;
+        tx.execute("DELETE FROM undo_log WHERE seq > ?", [before])?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -727,7 +742,8 @@ impl RecipeDb {
                 tx.query_row("SELECT COALESCE(MAX(z),0) FROM documents", [], |r| r.get(0))?;
             let mut st = tx.prepare_cached("UPDATE documents SET x=?, y=?, z=? WHERE id=?")?;
             for (i, (id, x, y)) in moves.iter().enumerate() {
-                st.execute(params![x, y, top + 1 + i as i64, id])?;
+                // The desk is closed on the left/top: no negative coordinates.
+                st.execute(params![x.max(0.0), y.max(0.0), top + 1 + i as i64, id])?;
             }
             Ok(())
         })
@@ -1926,7 +1942,7 @@ fn insert_document(
     })?;
     tx.execute(
         "INSERT INTO documents(folder_id, kind, name, x, y, z, created, modified) VALUES(?,?,?,?,?,?,?,?)",
-        params![folder, if kind == DocKind::Binder { "binder" } else { "doc" }, name, pos.0, pos.1, z, now, now],
+        params![folder, if kind == DocKind::Binder { "binder" } else { "doc" }, name, pos.0.max(0.0), pos.1.max(0.0), z, now, now],
     )?;
     Ok(tx.last_insert_rowid())
 }

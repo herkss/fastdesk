@@ -945,3 +945,92 @@ fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
     );
     assert_eq!(desk.db.lock().list_documents(ws).unwrap().len(), before);
 }
+
+#[test]
+fn mixed_paper_sizes_survive_bind_merge_print_and_export() {
+    require_pdfium!();
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    const A3_LANDSCAPE: (f64, f64) = (1191.0, 842.0);
+    const LETTER: (f64, f64) = (612.0, 792.0);
+    const B5: (f64, f64) = (516.0, 729.0);
+    // One source PDF already mixes sizes; a second document adds another size.
+    let mixed = pdf_engine::sample_pdf(&[A4, A3_LANDSCAPE, LETTER], "Mixed", None, 0).unwrap();
+    let small = pdf_engine::sample_pdf(&[B5], "Small", None, 0).unwrap();
+    let a = desk
+        .import_bytes(&mixed, "mixed.pdf", &ImportOptions::default())
+        .unwrap();
+    let b = desk
+        .import_bytes(&small, "b5.pdf", &ImportOptions::default())
+        .unwrap();
+    let expected = vec![A4, A3_LANDSCAPE, LETTER, B5];
+    let sizes = |pdf: &[u8]| -> Vec<(f64, f64)> {
+        pdf_engine::render_pdf_pages(pdf, 72.0)
+            .unwrap()
+            .iter()
+            .map(|i| (i.width() as f64, i.height() as f64))
+            .collect()
+    };
+    let round = |v: Vec<(f64, f64)>| -> Vec<(f64, f64)> {
+        v.into_iter().map(|(w, h)| (w.round(), h.round())).collect()
+    };
+
+    // Bind (binder) → each page keeps its own paper size.
+    let binder = desk.db.lock().bind(&[a, b], Some("혼합 용지")).unwrap();
+    let recipe: Vec<(f64, f64)> = desk
+        .db
+        .lock()
+        .pages(binder)
+        .unwrap()
+        .iter()
+        .map(|p| (p.width, p.height))
+        .collect();
+    assert_eq!(round(recipe), expected);
+
+    // Export PDF and Print to FastDesk → same sizes page by page.
+    assert_eq!(
+        sizes(
+            &desk
+                .export_pdf_bytes(&[binder], AnnotationMode::Flatten)
+                .unwrap()
+        ),
+        expected,
+        "export"
+    );
+    let printed = desk.print_to_desk(binder, None).unwrap();
+    let blob = desk.db.lock().pages(printed).unwrap()[0].blob.clone();
+    assert_eq!(
+        sizes(&desk.blobs.read(&blob).unwrap()),
+        expected,
+        "print to FastDesk"
+    );
+    let printed_recipe: Vec<(f64, f64)> = desk
+        .db
+        .lock()
+        .pages(printed)
+        .unwrap()
+        .iter()
+        .map(|p| (p.width, p.height))
+        .collect();
+    assert_eq!(round(printed_recipe), expected);
+
+    // Merge into one document → still mixed, then print/export again.
+    desk.db.lock().unbind(binder).unwrap();
+    let merged = desk.db.lock().merge(&[a, b], Some("합침")).unwrap();
+    assert_eq!(
+        sizes(
+            &desk
+                .export_pdf_bytes(&[merged], AnnotationMode::Flatten)
+                .unwrap()
+        ),
+        expected,
+        "merged export"
+    );
+    let pm = desk.print_to_desk(merged, None).unwrap();
+    let blob = desk.db.lock().pages(pm).unwrap()[0].blob.clone();
+    assert_eq!(
+        sizes(&desk.blobs.read(&blob).unwrap()),
+        expected,
+        "merged print"
+    );
+}

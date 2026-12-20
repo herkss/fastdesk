@@ -78,6 +78,7 @@ public sealed class DeskCanvas : SKElement
         var d = _docs.FirstOrDefault(x => x.Id == id);
         if (d is null) return;
         _pan = new SKPoint((float)(ActualWidth / 2 - (d.X + CardW / 2) * _zoom), (float)(ActualHeight / 2 - (d.Y + CardH / 2) * _zoom));
+        ClampPan();
         Select(new[] { id });
     }
 
@@ -87,16 +88,33 @@ public sealed class DeskCanvas : SKElement
         var w = ToWorld(c);
         _zoom = Math.Clamp(_zoom * factor, 0.05f, 8f);
         _pan = new SKPoint((float)c.X - w.X * _zoom, (float)c.Y - w.Y * _zoom);
+        ClampPan();
         InvalidateVisual();
+    }
+
+    /// <summary>
+    /// The desk is closed on the left and top (DocuWorks style): world x ≥ 0 and y ≥ 0 only,
+    /// so the view may never show anything left of or above the origin.
+    /// </summary>
+    private void ClampPan()
+    {
+        _pan.X = Math.Min(_pan.X, 0);
+        _pan.Y = Math.Min(_pan.Y, 0);
+    }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo info)
+    {
+        base.OnRenderSizeChanged(info);
+        ClampPan();
     }
 
     public void ZoomToFit()
     {
         if (_docs.Count == 0 || ActualWidth < 10) return;
-        float x0 = (float)_docs.Min(d => d.X), y0 = (float)_docs.Min(d => d.Y);
+        // Fit from the desk corner (0,0) — the closed edges stay at the top-left of the view.
         float x1 = (float)_docs.Max(d => d.X) + CardW, y1 = (float)_docs.Max(d => d.Y) + CardH;
-        _zoom = Math.Clamp(Math.Min((float)ActualWidth / (x1 - x0 + 60), (float)ActualHeight / (y1 - y0 + 60)), 0.05f, 2f);
-        _pan = new SKPoint(-x0 * _zoom + 30, -y0 * _zoom + 30);
+        _zoom = Math.Clamp(Math.Min((float)ActualWidth / (x1 + 30), (float)ActualHeight / (y1 + 30)), 0.05f, 2f);
+        _pan = new SKPoint(0, 0);
         InvalidateVisual();
     }
 
@@ -127,6 +145,7 @@ public sealed class DeskCanvas : SKElement
         float dpi = ActualWidth > 0 ? e.Info.Width / (float)ActualWidth : 1f;
         c.Clear(new SKColor(0xf5, 0xf5, 0xf7));
         c.Scale(dpi);
+        c.Save();
         c.Translate(_pan.X, _pan.Y);
         c.Scale(_zoom);
 
@@ -228,6 +247,28 @@ public sealed class DeskCanvas : SKElement
             c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bf);
             c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bs);
         }
+        c.Restore();
+        DrawWalls(c);
+    }
+
+    /// <summary>Inner shadow along the closed left/top desk edges (screen space).</summary>
+    private void DrawWalls(SKCanvas c)
+    {
+        const float depth = 10;
+        float w = (float)ActualWidth, h = (float)ActualHeight;
+        var dark = new SKColor(0, 0, 0, 46);
+        if (_pan.X > -depth)
+        {
+            using var sh = SKShader.CreateLinearGradient(new SKPoint(_pan.X, 0), new SKPoint(_pan.X + depth, 0), new[] { dark, SKColors.Transparent }, SKShaderTileMode.Clamp);
+            using var p = new SKPaint { Shader = sh };
+            c.DrawRect(SKRect.Create(_pan.X, 0, depth, h), p);
+        }
+        if (_pan.Y > -depth)
+        {
+            using var sh = SKShader.CreateLinearGradient(new SKPoint(0, _pan.Y), new SKPoint(0, _pan.Y + depth), new[] { dark, SKColors.Transparent }, SKShaderTileMode.Clamp);
+            using var p = new SKPaint { Shader = sh };
+            c.DrawRect(SKRect.Create(0, _pan.Y, w, depth), p);
+        }
     }
 
     private void DrawGrid(SKCanvas c, SKRect view)
@@ -265,14 +306,8 @@ public sealed class DeskCanvas : SKElement
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        var pos = e.GetPosition(this);
-        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
-            ZoomBy(e.Delta > 0 ? 1.15f : 1 / 1.15f, pos);
-        else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-            _pan.X += e.Delta * 0.6f;
-        else
-            _pan.Y += e.Delta * 0.6f;
-        InvalidateVisual();
+        // Wheel = zoom around the cursor (one notch ≈ 12%; smooth for high-resolution wheels).
+        ZoomBy(MathF.Pow(1.12f, e.Delta / 120f), e.GetPosition(this));
         e.Handled = true;
     }
 
@@ -284,6 +319,7 @@ public sealed class DeskCanvas : SKElement
         if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && _spaceDown))
         {
             _drag = Drag.Pan;
+            Cursor = Cursors.SizeAll;
             CaptureMouse();
             return;
         }
@@ -337,11 +373,17 @@ public sealed class DeskCanvas : SKElement
                 _pan.X += (float)(p.X - _down.X);
                 _pan.Y += (float)(p.Y - _down.Y);
                 _down = p;
+                ClampPan();
                 break;
             case Drag.Move:
+            {
                 var w = ToWorld(p);
-                _moveDelta = new SKPoint(w.X - _downWorld.X, w.Y - _downWorld.Y);
+                // Cards stop at the closed left/top edges.
+                var sel = _docs.Where(d => _selected.Contains(d.Id)).ToList();
+                float minX = sel.Count > 0 ? (float)sel.Min(d => d.X) : 0, minY = sel.Count > 0 ? (float)sel.Min(d => d.Y) : 0;
+                _moveDelta = new SKPoint(Math.Max(w.X - _downWorld.X, -minX), Math.Max(w.Y - _downWorld.Y, -minY));
                 break;
+            }
             case Drag.Band:
                 var b = ToWorld(p);
                 _band = new SKRect(_downWorld.X, _downWorld.Y, b.X, b.Y);
@@ -359,6 +401,7 @@ public sealed class DeskCanvas : SKElement
         var drag = _drag;
         _drag = Drag.None;
         ReleaseMouseCapture();
+        if (drag == Drag.Pan) Cursor = _spaceDown ? Cursors.Hand : Cursors.Arrow;
         if (drag == Drag.Move && (Math.Abs(_moveDelta.X) > 2 || Math.Abs(_moveDelta.Y) > 2))
         {
             var target = HitTest(ToWorld(e.GetPosition(this)), skipSelected: true);
