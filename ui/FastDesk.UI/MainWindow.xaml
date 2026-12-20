@@ -28,6 +28,7 @@
                         <MenuItem Header="선택 항목 이미지 내보내기…" Click="ExportImages_Click" />
                         <MenuItem Header="선택 항목 .fdesk 저장…" Click="SavePackage_Click" />
                         <Separator />
+                        <MenuItem Header="FastDesk 프린터 설치…" Click="InstallPrinter_Click" />
                         <MenuItem Header="설정…" Click="Settings_Click" />
                         <MenuItem Header="종료" Click="Exit_Click" />
                     </MenuItem>

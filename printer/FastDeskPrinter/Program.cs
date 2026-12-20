@@ -76,15 +76,26 @@ internal static class Program
         Log($"listening on {PortName} → {InboxDir}");
         while (true)
         {
+            NamedPipeServerStream? pipe = null;
             try
             {
-                using var pipe = CreatePipe();
+                pipe = CreatePipe();
                 pipe.WaitForConnection();
-                ReceiveJob(pipe);
+                // Receive on a worker so a new pipe instance is listening again immediately
+                // (back-to-back jobs from the spooler never find the port busy).
+                var connected = pipe;
+                pipe = null;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try { ReceiveJob(connected); }
+                    catch (Exception ex) { Log("job failed: " + ex.Message); }
+                    finally { connected.Dispose(); }
+                });
             }
             catch (Exception ex)
             {
-                Log("job failed: " + ex.Message);
+                pipe?.Dispose();
+                Log("listen failed: " + ex.Message);
                 Thread.Sleep(200);
             }
         }
@@ -97,14 +108,15 @@ internal static class Program
         sec.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
         sec.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.FullControl, AccessControlType.Allow));
         sec.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
-        return NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.None, 1 << 20, 1 << 20, sec);
+        return NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
+            PipeTransmissionMode.Byte, PipeOptions.None, 1 << 20, 1 << 20, sec);
     }
 
     private static void ReceiveJob(NamedPipeServerStream pipe)
     {
         var stamp = DateTime.Now;
         var title = CurrentJobTitle() ?? $"Print {stamp:yyyy-MM-dd HH-mm-ss}";
-        var baseName = $"print-{stamp:yyyyMMdd-HHmmss-fff}";
+        var baseName = $"print-{stamp:yyyyMMdd-HHmmss-fff}-{Environment.CurrentManagedThreadId}";
         var tmp = Path.Combine(InboxDir, baseName + ".pdf.part");
         long size;
         using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
@@ -162,15 +174,22 @@ internal static class Program
         if (!IsAdmin())
         {
             int rc = Elevate("install");
-            if (rc == 0) EnableAutostart();
-            if (rc == 0) Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "run") { UseShellExecute = true });
+            if (rc == 0)
+            {
+                EnableAutostart();
+                // Start the receiver in this (non-elevated) user session.
+                Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "run") { UseShellExecute = false, CreateNoWindow = true });
+            }
             return rc;
         }
         int r = PowerShell(
+            "$ErrorActionPreference = 'Stop'; " +
+            // The driver ships with Windows 10/11 but the optional feature can be switched off.
+            $"if (-not (Get-PrinterDriver -Name '{DriverName}' -ErrorAction SilentlyContinue)) {{ " +
+            "Enable-WindowsOptionalFeature -Online -FeatureName Printing-PrintToPDFServices-Features -All -NoRestart | Out-Null }; " +
             $"if (-not (Get-PrinterPort -Name '{PortName}' -ErrorAction SilentlyContinue)) {{ Add-PrinterPort -Name '{PortName}' }}; " +
             $"if (-not (Get-Printer -Name '{PrinterName}' -ErrorAction SilentlyContinue)) {{ Add-Printer -Name '{PrinterName}' -DriverName '{DriverName}' -PortName '{PortName}' }}");
         Log(r == 0 ? "printer installed" : $"printer install failed ({r})");
-        EnableAutostart();
         return r;
     }
 

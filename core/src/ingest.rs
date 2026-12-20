@@ -217,7 +217,9 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
-    let inbox = d.db.lock().system_folders()?.inbox;
+    // Printed jobs land on the desk the user is looking at (the UI records it in
+    // `printer.target_folder`); without one, or if it's gone/trash, they go to the Inbox.
+    let folder = print_target_folder(d)?;
     let mut tags = info.tags.clone();
     if p.extension()
         .map(|e| e.eq_ignore_ascii_case("pdf"))
@@ -227,7 +229,7 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         tags.push("print".into());
     }
     let opts = ImportOptions {
-        folder: Some(inbox),
+        folder: Some(folder),
         name: info.title.clone(),
         tags,
         auto_ocr: false,
@@ -235,13 +237,14 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         source: Some("printer".into()),
     };
     let doc = d.import_file(p, &opts)?;
+    // Default ON: print jobs are collected into the day's binder (묶음) on that desk.
     let auto_bind = info.auto_bind.unwrap_or_else(|| {
         d.db.lock()
             .setting("printer.auto_bind")
             .ok()
             .flatten()
             .as_deref()
-            == Some("true")
+            != Some("false")
     });
     if auto_bind {
         let mut db = d.db.lock();
@@ -251,23 +254,55 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
             .flatten()
             .and_then(|s| s.parse().ok())
             .unwrap_or(0);
-        let name = format!(
-            "Print {}",
-            date_string(crate::model::now_millis() + offset * 60_000)
-        );
-        let binder = match db.find_binder_by_name(inbox, &name)? {
+        let name = print_binder_name(crate::model::now_millis() + offset * 60_000);
+        let binder = match db.find_binder_by_name(folder, &name)? {
             Some(b) => b,
-            None => db.create_empty_binder(inbox, &name)?,
+            None => {
+                // The binder takes the printed document's spot on the desk.
+                let (x, y) = {
+                    let doc = db.document(doc)?;
+                    (doc.x, doc.y)
+                };
+                let b = db.create_empty_binder(folder, &name)?;
+                db.set_positions(&[(b, x, y)])?;
+                b
+            }
         };
         db.append_to_binder(binder, doc)?;
         d.events.emit(Event::Changed {
-            what: "inbox".into(),
+            what: "desk".into(),
         });
     }
     // Originals now live in the blob store; the spool copy is no longer needed.
     let _ = std::fs::remove_file(p);
     let _ = std::fs::remove_file(sidecar);
     Ok(())
+}
+
+pub fn print_binder_name(local_ms: i64) -> String {
+    format!("인쇄 묶음 {}", date_string(local_ms))
+}
+
+fn print_target_folder(d: &Desk) -> Result<crate::model::Id> {
+    let db = d.db.lock();
+    let sys = db.system_folders()?;
+    let chosen = db
+        .setting("printer.target_folder")?
+        .and_then(|s| s.parse::<crate::model::Id>().ok())
+        .filter(|f| *f != sys.trash && *f != sys.tags && *f != sys.links);
+    Ok(match chosen {
+        Some(f)
+            if matches!(
+                db.folder_kind(f),
+                Ok(crate::model::FolderKind::Workspace
+                    | crate::model::FolderKind::User
+                    | crate::model::FolderKind::Inbox)
+            ) =>
+        {
+            f
+        }
+        _ => sys.inbox,
+    })
 }
 
 fn import_watched(d: &Desk, p: &Path, cfg: &WatchCfg, size: u64, mtime: i64) -> Result<()> {

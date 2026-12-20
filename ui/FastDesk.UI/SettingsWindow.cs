@@ -34,21 +34,52 @@ public sealed class SettingsWindow : Window
         wb.Children.Add(Btn("제거", RemoveWatch));
         root.Children.Add(wb);
 
-        root.Children.Add(Header("가상 프린터"));
+        root.Children.Add(Header("FastDesk 가상 프린터"));
+        root.Children.Add(new TextBlock
+        {
+            Text = "브라우저·엑셀 등 어떤 프로그램에서든 인쇄 대화상자에서 \"FastDesk\"를 고르면, " +
+                   "지금 FastDesk에서 보고 있는 데스크에 오늘 날짜의 인쇄 묶음(바인더)으로 들어옵니다.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 6),
+        });
+        var printerStatus = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+        void RefreshPrinter() => printerStatus.Text = "상태: " + Services.PrinterSetup.StatusText;
+        RefreshPrinter();
+        root.Children.Add(printerStatus);
+        var pb = new StackPanel { Orientation = Orientation.Horizontal };
+        var install = Btn("설치 / 복구", async () =>
+        {
+            try
+            {
+                printerStatus.Text = "설치 중… (관리자 확인 창에서 '예'를 눌러 주세요)";
+                bool ok = await Services.PrinterSetup.InstallAsync(status.InboxDir);
+                RefreshPrinter();
+                if (!ok) MessageBox.Show(this, "설치하지 못했습니다. 관리자 권한을 허용했는지 확인하세요.\n로그: %TEMP%\\FastDeskPrinter.log", "FastDesk");
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "FastDesk"); RefreshPrinter(); }
+        });
+        install.IsDefault = false;
+        pb.Children.Add(install);
+        pb.Children.Add(Btn("테스트 인쇄", () =>
+        {
+            Services.PrinterSetup.EnsureAgent(status.InboxDir);
+            Services.PrinterSetup.PrintTestPage();
+        }));
+        pb.Children.Add(Btn("제거", async () =>
+        {
+            if (MessageBox.Show(this, "FastDesk 프린터를 제거할까요?", "FastDesk", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+            await Services.PrinterSetup.UninstallAsync();
+            RefreshPrinter();
+        }));
+        root.Children.Add(pb);
         var autoBind = new CheckBox
         {
-            Content = "인쇄한 문서를 날짜별 바인더로 자동 묶기",
-            IsChecked = core.Call<string?>("settings.get", new { key = "printer.auto_bind" }) == "true",
+            Content = "인쇄한 문서를 날짜별 인쇄 묶음(바인더)으로 모으기",
+            IsChecked = core.Call<string?>("settings.get", new { key = "printer.auto_bind" }) != "false",
+            Margin = new Thickness(0, 8, 0, 0),
         };
         autoBind.Click += (_, _) => core.Do("settings.set", new { key = "printer.auto_bind", value = autoBind.IsChecked == true ? "true" : "false" });
         root.Children.Add(autoBind);
-        root.Children.Add(new TextBlock
-        {
-            Text = $"수신 폴더: {status.InboxDir}\n프린터 설치: FastDeskPrinter.exe install (관리자 권한)",
-            Foreground = System.Windows.Media.Brushes.DimGray,
-            Margin = new Thickness(0, 4, 0, 0),
-            TextWrapping = TextWrapping.Wrap,
-        });
 
         root.Children.Add(Header("OCR"));
         root.Children.Add(new TextBlock { Text = status.Ocr ? "엔진: Tesseract (로컬)" : "엔진: Windows OCR (Tesseract 미설치)" });

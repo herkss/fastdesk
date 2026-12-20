@@ -65,6 +65,7 @@ public partial class MainWindow : Window
             _poll.Start();
             _statusTimer.Start();
             RefreshEngineStatus();
+            Dispatcher.BeginInvoke(SetUpPrinter, DispatcherPriority.ApplicationIdle);
         };
     }
 
@@ -123,14 +124,16 @@ public partial class MainWindow : Window
                     if (e.Source == "print") break; // FastDesk로 인쇄: handled by PrintToDesk_Click
                     if (e.Source == "printer")
                     {
-                        Status($"인쇄 문서 도착: {e.Name} ({e.ElapsedMs:0} ms)");
+                        var where = _folders.FirstOrDefault(f => f.Id == e.FolderId) is { } tf
+                            ? tf.Kind switch { "workspace" => "작업 공간", "inbox" => "수신함", _ => tf.Name } : "";
+                        Status($"인쇄 도착: {e.Name} → {where} 인쇄 묶음 ({e.ElapsedMs:0} ms)");
                         FlashTaskbar();
                     }
                     else Status($"가져옴: {e.Name} ({e.ElapsedMs:0} ms)");
                     break;
                 case "changed":
                     reload = true;
-                    if (e.What == "inbox") BuildTree();
+                    if (e.What is "inbox" or "desk") BuildTree();
                     break;
                 case "error":
                     Status(e.Message ?? "error", error: true);
@@ -268,8 +271,53 @@ public partial class MainWindow : Window
         ReloadDocs(keepSelection: false);
     }
 
+    private long? _printTarget;
+
+    /// <summary>Jobs printed to the FastDesk printer land on the desk currently shown.</summary>
+    private void RememberPrintTarget()
+    {
+        if (_view != ViewKind.Folder || _folderId == _sys.Trash || _printTarget == _folderId) return;
+        _printTarget = _folderId;
+        try { _core.Do("settings.set", new { key = "printer.target_folder", value = _folderId.ToString() }); }
+        catch (CoreException) { }
+    }
+
+    private async void SetUpPrinter()
+    {
+        var inbox = _core.Status().InboxDir;
+        try
+        {
+            if (PrinterSetup.IsInstalled)
+            {
+                PrinterSetup.EnsureAgent(inbox);
+                return;
+            }
+            if (!PrinterSetup.AgentAvailable || _core.Call<string?>("settings.get", new { key = "printer.prompted" }) == "1") return;
+            _core.Do("settings.set", new { key = "printer.prompted", value = "1" });
+            if (MessageBox.Show(this,
+                    "FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, " +
+                    "인쇄한 문서가 지금 보고 있는 데스크에 인쇄 묶음으로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)",
+                    "FastDesk 프린터", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            await InstallPrinter();
+        }
+        catch (Exception ex) { Status("프린터 설정: " + ex.Message, error: true); }
+    }
+
+    private async Task InstallPrinter()
+    {
+        Status("FastDesk 프린터 설치 중… (관리자 확인 창에서 '예'를 눌러 주세요)");
+        bool ok = false;
+        try { ok = await PrinterSetup.InstallAsync(_core.Status().InboxDir); }
+        catch (Exception ex) { Status(ex.Message, error: true); }
+        if (ok) Status("FastDesk 프린터 설치 완료 — 다른 프로그램의 인쇄 창에서 \"FastDesk\"를 선택하세요.");
+        else MessageBox.Show(this, "프린터를 설치하지 못했습니다.\n관리자 권한을 허용했는지 확인하세요. (로그: %TEMP%\\FastDeskPrinter.log)", "FastDesk");
+    }
+
+    private async void InstallPrinter_Click(object s, RoutedEventArgs e) => await InstallPrinter();
+
     private void ReloadDocs(bool keepSelection = true)
     {
+        RememberPrintTarget();
         LinkPanel.Visibility = _view == ViewKind.Link ? Visibility.Visible : Visibility.Collapsed;
         try
         {

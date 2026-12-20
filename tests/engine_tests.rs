@@ -615,9 +615,15 @@ fn inbox_and_watched_folder_cards_under_half_second() {
     .unwrap();
     std::thread::sleep(Duration::from_millis(200)); // watcher up
     let sys = desk.db.lock().system_folders().unwrap();
+    // The user is looking at this desk; the UI records it as the print target.
+    let current = desk
+        .db
+        .lock()
+        .create_folder(Some(sys.workspace), "현장 업무", FolderKind::User, None)
+        .unwrap();
     desk.db
         .lock()
-        .set_setting("printer.auto_bind", "true")
+        .set_setting("printer.target_folder", &current.to_string())
         .unwrap();
 
     // "Print" a 20-page job into the spool with a sidecar title.
@@ -647,7 +653,7 @@ fn inbox_and_watched_folder_cards_under_half_second() {
     };
     assert_eq!(
         (folder_id, name.as_str(), source.as_str()),
-        (sys.inbox, "견적서 인쇄", "printer")
+        (current, "견적서 인쇄", "printer")
     );
     let blob = desk.db.lock().pages(doc_id).unwrap()[0].blob.clone();
     desk.events
@@ -657,7 +663,7 @@ fn inbox_and_watched_folder_cards_under_half_second() {
         )
         .expect("thumb");
     let thumb = t0.elapsed();
-    println!("print → inbox card record {card:?}, low-res thumbnail {thumb:?}");
+    println!("print → desk card record {card:?}, low-res thumbnail {thumb:?}");
     assert!(card < Duration::from_millis(500), "card took {card:?}");
     assert!(
         thumb < Duration::from_millis(500),
@@ -668,11 +674,69 @@ fn inbox_and_watched_folder_cards_under_half_second() {
         "spool file consumed"
     );
 
-    // Auto-bind: the job sits in today's print binder in the inbox.
-    let inbox_items = desk.db.lock().list_documents(sys.inbox).unwrap();
-    assert_eq!(inbox_items.len(), 1);
-    assert_eq!(inbox_items[0].kind, DocKind::Binder);
-    assert!(inbox_items[0].name.starts_with("Print "));
+    // Default auto-bind: the job sits in today's print binder (묶음) on the current desk.
+    let wait_bound = |n: usize| {
+        let t = Instant::now();
+        loop {
+            let items = desk.db.lock().list_documents(current).unwrap();
+            if items.len() == 1
+                && items[0].kind == DocKind::Binder
+                && desk.db.lock().binder_children(items[0].id).unwrap().len() == n
+            {
+                return items[0].clone();
+            }
+            assert!(
+                t.elapsed() < Duration::from_secs(5),
+                "binder with {n} jobs never appeared: {items:?}"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    let binder = wait_bound(1);
+    assert!(binder.name.starts_with("인쇄 묶음 "), "{}", binder.name);
+    assert!(
+        desk.db.lock().list_documents(sys.inbox).unwrap().is_empty(),
+        "not in the inbox"
+    );
+
+    // A second print job joins the same binder.
+    std::fs::write(
+        desk.inbox_dir().join("job2.json"),
+        r#"{"title":"웹 페이지"}"#,
+    )
+    .unwrap();
+    drop_file(
+        desk.inbox_dir(),
+        "job2.pdf",
+        &pdf_engine::sample_pdf(&[A4; 2], "Web", None, 0).unwrap(),
+    );
+    let binder = wait_bound(2);
+    let names: Vec<String> = desk
+        .db
+        .lock()
+        .binder_children(binder.id)
+        .unwrap()
+        .into_iter()
+        .map(|d| d.name)
+        .collect();
+    assert_eq!(names, vec!["견적서 인쇄", "웹 페이지"]);
+    assert_eq!(binder.page_count, 22);
+
+    // Target unusable (trash) → falls back to the inbox.
+    desk.db
+        .lock()
+        .set_setting("printer.target_folder", &sys.trash.to_string())
+        .unwrap();
+    drop_file(
+        desk.inbox_dir(),
+        "job3.pdf",
+        &pdf_engine::sample_pdf(&[A4], "X", None, 0).unwrap(),
+    );
+    let t = Instant::now();
+    while desk.db.lock().list_documents(sys.inbox).unwrap().is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(5), "fallback to inbox");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 
     // Watched folder with initial tags.
     let watch = dir.path().join("scans");
