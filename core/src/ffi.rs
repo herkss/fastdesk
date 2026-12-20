@@ -364,6 +364,16 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: A = args(a)?;
             ok(with_db(d, |db| db.reorder_binder(x.id, &x.order))?)
         }
+        "docs.print_to_desk" => {
+            #[derive(Deserialize)]
+            struct A {
+                id: Id,
+                #[serde(default)]
+                folder: Option<Id>,
+            }
+            let x: A = args(a)?;
+            ok(d.print_to_desk(x.id, x.folder)?)
+        }
         "docs.merge" => {
             #[derive(Deserialize)]
             struct A {

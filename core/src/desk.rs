@@ -8,7 +8,7 @@ use crate::model::*;
 use crate::ocr_engine::{OcrEngine, TesseractCli, TextJob, TextWorker};
 use crate::package;
 use crate::pdf_engine::{self, AnnotationMode, ExportPage, ImageFormat};
-use crate::recipe_db::RecipeDb;
+use crate::recipe_db::{RecipeDb, RestoreDoc, RestorePage};
 use crate::tile_cache::{L2Format, Priority, SourceProvider, Tile, TileCache, TileKey};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -559,6 +559,108 @@ impl Desk {
         };
         self.tiles.prefetch(&pages, self.pyramid);
         Ok(ids)
+    }
+
+    /// "Print to FastDesk": render a desk item exactly as displayed (annotations, masks,
+    /// rotation, crop, page numbers burned in) into a new standard PDF original and place the
+    /// result on the desk next to it. A binder prints as a binder with the same documents.
+    /// The whole operation is one undo step.
+    pub fn print_to_desk(&self, id: Id, folder: Option<Id>) -> Result<Id> {
+        let t0 = Instant::now();
+        let (doc, children, sys) = {
+            let db = self.db.lock();
+            let doc = db.document(id)?;
+            let children: Vec<(String, usize)> = if doc.kind == DocKind::Binder {
+                db.binder_children(id)?
+                    .into_iter()
+                    .map(|c| Ok((c.name.clone(), db.pages(c.id)?.len())))
+                    .collect::<Result<_>>()?
+            } else {
+                vec![]
+            };
+            (doc, children, db.system_folders()?)
+        };
+        let pdf = self.export_pdf_bytes(&[id], AnnotationMode::Flatten)?;
+        let probe = pdf_engine::probe(&pdf, false)?;
+        let put = self.blobs.put_bytes(&pdf)?;
+        let folder = match folder.or(doc.folder_id) {
+            Some(f) if f != sys.trash => f,
+            _ => sys.workspace,
+        };
+        let page = |i: usize| RestorePage {
+            blob: put.sha256.clone(),
+            src_index: i as u32,
+            width: probe.pages[i].0,
+            height: probe.pages[i].1,
+            ..Default::default()
+        };
+        let mut next = 0usize;
+        let mut take = |n: usize| -> Vec<RestorePage> {
+            let v = (next..next + n).map(page).collect();
+            next += n;
+            v
+        };
+        let tags = vec!["print".to_string()];
+        let recipe = if children.is_empty() {
+            RestoreDoc {
+                name: doc.name.clone(),
+                pos: Some((doc.x + 40.0, doc.y + 40.0)),
+                tags,
+                pages: take(probe.pages.len()),
+                ..Default::default()
+            }
+        } else {
+            let kids = children
+                .iter()
+                .map(|(name, n)| RestoreDoc {
+                    name: name.clone(),
+                    pages: take(*n),
+                    ..Default::default()
+                })
+                .collect();
+            RestoreDoc {
+                name: doc.name.clone(),
+                pos: Some((doc.x + 40.0, doc.y + 40.0)),
+                tags,
+                children: kids,
+                ..Default::default()
+            }
+        };
+        let (ids, page_ids) = {
+            let mut db = self.db.lock();
+            db.register_blob(
+                &put.sha256,
+                put.size,
+                SourceKind::Pdf,
+                &format!("{}.pdf", sanitize_file_name(&doc.name)),
+                probe.pages.len() as u32,
+            )?;
+            db.register_blob_pages(&put.sha256, &probe.pages)?;
+            db.restore_documents(folder, &[recipe])?
+        };
+        let keys: Vec<(String, u32)> = (0..probe.pages.len() as u32)
+            .map(|i| (put.sha256.clone(), i))
+            .collect();
+        self.tiles.prefetch(&keys, self.pyramid);
+        for (i, pid) in page_ids.iter().enumerate() {
+            self.text.submit(TextJob {
+                page_id: *pid,
+                blob: put.sha256.clone(),
+                src_index: i as u32,
+                kind: SourceKind::Pdf,
+                force_ocr: false,
+                ocr: false,
+            });
+        }
+        let new_id = ids[0];
+        self.events.emit(Event::DocumentImported {
+            doc_id: new_id,
+            folder_id: folder,
+            name: doc.name,
+            source: "print".into(),
+            elapsed_ms: t0.elapsed().as_secs_f64() * 1000.0,
+        });
+        Ok(new_id)
     }
 
     /// Remove blobs (and their tiles) no page references any more.

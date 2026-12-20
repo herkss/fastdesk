@@ -120,6 +120,7 @@ public partial class MainWindow : Window
                     break;
                 case "document_imported":
                     if (_view == ViewKind.Folder && e.FolderId == _folderId) reload = true;
+                    if (e.Source == "print") break; // FastDesk로 인쇄: handled by PrintToDesk_Click
                     if (e.Source == "printer")
                     {
                         Status($"인쇄 문서 도착: {e.Name} ({e.ElapsedMs:0} ms)");
@@ -346,6 +347,15 @@ public partial class MainWindow : Window
             Item("열기", Open_Click);
             Item("이름 바꾸기", Rename_Click);
             m.Items.Add(new Separator());
+            var print = new MenuItem { Header = "인쇄", IsEnabled = !inTrash };
+            var toDesk = new MenuItem { Header = doc.IsBinder ? "FastDesk로 인쇄 (데스크에 묶음으로)" : "FastDesk로 인쇄 (데스크에)" };
+            toDesk.Click += PrintToDesk_Click;
+            var toPrinter = new MenuItem { Header = "기본 프린터로 인쇄…" };
+            toPrinter.Click += PrintToPrinter_Click;
+            print.Items.Add(toDesk);
+            print.Items.Add(toPrinter);
+            m.Items.Add(print);
+            m.Items.Add(new Separator());
             Item("묶기", Bind_Click, Desk.Selected.Count > 1);
             Item("풀기", Unbind_Click, doc.IsBinder);
             Item("하나로 합치기", Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder);
@@ -549,6 +559,52 @@ public partial class MainWindow : Window
         {
             var pages = ids.SelectMany(id => _core.Pages(id)).ToList();
             await TryAsync(async () => Status($"Windows OCR 완료: {await WindowsOcr.RecognizeAsync(_core, pages)}페이지"), $"Windows OCR: {pages.Count}페이지 처리 중…");
+        }
+    }
+
+    /// <summary>
+    /// "FastDesk로 인쇄": the selected items are printed exactly as displayed (annotations,
+    /// masking, rotation, crop, page numbers burned in) and the printout appears on the current
+    /// desk next to the original — binders come out as a binder of the same documents.
+    /// </summary>
+    private async void PrintToDesk_Click(object s, RoutedEventArgs e)
+    {
+        var ids = SelectedIds();
+        if (ids.Length == 0) return;
+        long? folder = _view == ViewKind.Folder && _folderId != _sys.Trash ? _folderId : null;
+        var printed = new List<long>();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await TryAsync(async () =>
+        {
+            foreach (var id in ids)
+                printed.Add(await _core.CallAsync<long>("docs.print_to_desk", new { id, folder }));
+        }, $"FastDesk로 인쇄 중… ({ids.Length}개)");
+        if (printed.Count == 0) return;
+        if (_view == ViewKind.Folder) ReloadDocs();
+        Desk.Select(printed);
+        BuildTree();
+        Status($"FastDesk로 인쇄 완료: {printed.Count}개 ({sw.ElapsedMilliseconds} ms) — Ctrl+Z로 취소");
+    }
+
+    /// <summary>Print to a physical/system printer via a flattened temp PDF and the shell "print" verb.</summary>
+    private async void PrintToPrinter_Click(object s, RoutedEventArgs e)
+    {
+        var ids = SelectedIds();
+        if (ids.Length == 0) return;
+        var dir = Path.Combine(Path.GetTempPath(), "FastDeskPrint");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, ViewerWindow.DeskFileName(Desk.SelectedDocs.First().Name) + $"-{DateTime.Now:HHmmss}.pdf");
+        if (!await TryAsync(() => _core.DoAsync("export.pdf", new { ids, path, mode = "flatten" }), "인쇄용 PDF 만드는 중…")) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true, Verb = "print" });
+            Status("기본 프린터로 인쇄를 보냈습니다.");
+        }
+        catch (Exception ex)
+        {
+            // No PDF handler registered for "print": open it so the user can print from the viewer.
+            Status("인쇄 동사를 지원하는 PDF 프로그램이 없어 PDF를 엽니다: " + ex.Message, error: true);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
         }
     }
 

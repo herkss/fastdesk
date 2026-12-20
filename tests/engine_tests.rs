@@ -823,3 +823,125 @@ fn real_tesseract_if_installed() {
     let text = t.recognize(&img, "eng").unwrap();
     assert!(text.to_uppercase().contains("HELLO"), "{text:?}");
 }
+
+#[test]
+fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
+    require_pdfium!();
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let ws = desk.db.lock().system_folders().unwrap().workspace;
+    let a_pdf = pdf_engine::sample_pdf(&[A4, A4], "A", None, 0).unwrap();
+    let b_pdf = pdf_engine::sample_pdf(&[A4], "B", None, 0).unwrap();
+    let a = desk
+        .import_bytes(&a_pdf, "견적서.pdf", &ImportOptions::default())
+        .unwrap();
+    let b = desk
+        .import_bytes(&b_pdf, "도면.pdf", &ImportOptions::default())
+        .unwrap();
+    let binder = {
+        let mut db = desk.db.lock();
+        let p = db.pages(a).unwrap();
+        db.add_annotation(
+            p[0].id,
+            &AnnotationKind::Mask {
+                x: 100.0,
+                y: 100.0,
+                w: 100.0,
+                h: 100.0,
+                color: "#ffffffff".into(),
+            },
+        )
+        .unwrap();
+        let bp = db.pages(b).unwrap()[0].id;
+        db.rotate_pages(&[bp], 90).unwrap();
+        let binder = db.bind(&[a, b], Some("묶음")).unwrap();
+        db.set_page_numbering(
+            binder,
+            Some(&PageNumbering {
+                position: NumberPosition::BottomCenter,
+                start: 1,
+                format: "{n}".into(),
+                font_size: 10.0,
+                margin: 20.0,
+                skip_first: 0,
+                color: "#000000ff".into(),
+            }),
+        )
+        .unwrap();
+        binder
+    };
+    let before = desk.db.lock().list_documents(ws).unwrap().len();
+
+    let t = Instant::now();
+    let printed = desk.print_to_desk(binder, None).unwrap();
+    println!("print to FastDesk (binder, 3 pages): {:?}", t.elapsed());
+
+    let db = desk.db.lock();
+    let p = db.document(printed).unwrap();
+    assert_eq!(
+        (p.kind, p.name.as_str(), p.folder_id, p.page_count),
+        (DocKind::Binder, "묶음", Some(ws), 3)
+    );
+    assert_eq!(p.tags, vec!["print".to_string()]);
+    assert_eq!(
+        db.list_documents(ws).unwrap().len(),
+        before + 1,
+        "lands on the current desk"
+    );
+    let kids: Vec<(String, i64)> = db
+        .binder_children(printed)
+        .unwrap()
+        .into_iter()
+        .map(|d| (d.name, d.page_count))
+        .collect();
+    assert_eq!(
+        kids,
+        vec![("견적서".to_string(), 2), ("도면".to_string(), 1)],
+        "same documents, same split"
+    );
+    let pages = db.pages(printed).unwrap();
+    assert!(
+        pages.iter().all(|pg| pg.rotation == 0 && pg.crop.is_none()),
+        "rotation baked into the print"
+    );
+    assert!(
+        pages
+            .iter()
+            .all(|pg| db.annotations(pg.id).unwrap().is_empty()),
+        "overlays are flattened, not copied"
+    );
+    assert_eq!(
+        (pages[2].width.round(), pages[2].height.round()),
+        (842.0, 595.0),
+        "rotated page prints landscape"
+    );
+    let blob = pages[0].blob.clone();
+    drop(db);
+
+    // Burned-in content: mask is white, page number is text.
+    let printed_pdf = desk.blobs.read(&blob).unwrap();
+    let img = &pdf_engine::render_pdf_pages(&printed_pdf, 72.0).unwrap()[0];
+    let px = img.get_pixel(150, 150);
+    assert_eq!([px[0], px[1], px[2]], [255, 255, 255]);
+    assert!(
+        pdf_engine::extract_text(&printed_pdf, 2)
+            .unwrap()
+            .contains('3'),
+        "binder-wide page number printed"
+    );
+    // Originals untouched.
+    assert_eq!(
+        desk.blobs
+            .read(&desk.db.lock().pages(a).unwrap()[0].blob)
+            .unwrap(),
+        a_pdf
+    );
+
+    // Printing is a single undo step.
+    desk.db.lock().undo().unwrap();
+    assert!(
+        desk.db.lock().document(printed).is_err(),
+        "printing is one undo step"
+    );
+    assert_eq!(desk.db.lock().list_documents(ws).unwrap().len(), before);
+}
