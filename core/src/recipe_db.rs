@@ -655,10 +655,13 @@ impl RecipeDb {
         self.query_documents("d.folder_id = ?", params![folder])
     }
 
+    /// Tagged documents, wherever they are (also inside binders) — except in the trash.
     pub fn documents_with_tag(&self, tag: &str) -> Result<Vec<Document>> {
+        let trash = self.system_folders()?.trash;
         self.query_documents(
-            "d.id IN (SELECT dt.doc_id FROM doc_tags dt JOIN tags t ON t.id=dt.tag_id WHERE t.name=?)",
-            params![tag],
+            "d.id IN (SELECT dt.doc_id FROM doc_tags dt JOIN tags t ON t.id=dt.tag_id WHERE t.name=?)
+             AND COALESCE(d.folder_id, (SELECT bd.folder_id FROM binders b JOIN documents bd ON bd.id=b.binder_id WHERE b.doc_id=d.id), -1) <> ?",
+            params![tag, trash],
         )
     }
 
@@ -761,7 +764,10 @@ impl RecipeDb {
         let trash = self.system_folders()?.trash;
         self.step("Move to folder", |tx| {
             for id in ids {
-                ensure_desk_item(tx, *id)?;
+                // A document shown on its own (tag view, search) may sit inside a binder:
+                // take it out of the binder first.
+                doc_kind(tx, *id)?;
+                detach_from_binder(tx, *id)?;
                 let pos = next_free_slot(tx, folder)?;
                 if folder == trash {
                     tx.execute(
@@ -836,10 +842,62 @@ impl RecipeDb {
         })
     }
 
+    /// Permanently delete items that are in the trash.
+    pub fn delete_permanently(&mut self, ids: &[Id]) -> Result<usize> {
+        let trash = self.system_folders()?.trash;
+        self.step("Delete", |tx| {
+            let mut n = 0;
+            for id in ids {
+                let folder: Option<Id> = tx
+                    .query_row("SELECT folder_id FROM documents WHERE id=?", [id], |r| {
+                        r.get(0)
+                    })
+                    .optional()?
+                    .flatten();
+                if folder != Some(trash) {
+                    return invalid(format!("document {id} is not in the trash"));
+                }
+                delete_document_deep(tx, *id)?;
+                n += 1;
+            }
+            Ok(n)
+        })
+    }
+
+    /// Copy desk items (Ctrl+drag). Each copy is placed at the given position in the
+    /// source's folder; pages share the same source blobs (0 bytes copied).
+    pub fn duplicate(&mut self, items: &[(Id, f64, f64)]) -> Result<Vec<Id>> {
+        self.step("Copy", |tx| {
+            let top: i64 =
+                tx.query_row("SELECT COALESCE(MAX(z),0) FROM documents", [], |r| r.get(0))?;
+            let mut out = vec![];
+            for (i, (id, x, y)) in items.iter().enumerate() {
+                ensure_desk_item(tx, *id)?;
+                let folder: Option<Id> =
+                    tx.query_row("SELECT folder_id FROM documents WHERE id=?", [id], |r| {
+                        r.get(0)
+                    })?;
+                let nd = duplicate_document(tx, *id, folder, (*x, *y))?;
+                tx.execute(
+                    "UPDATE documents SET z=? WHERE id=?",
+                    params![top + 1 + i as i64, nd],
+                )?;
+                out.push(nd);
+            }
+            Ok(out)
+        })
+    }
+
     // ------------------------------------------------------------------ bind / unbind / merge / split
 
     /// Bind documents into a binder (nested binders are flattened). Returns the binder id.
     pub fn bind(&mut self, ids: &[Id], name: Option<&str>) -> Result<Id> {
+        self.bind_at(ids, name, None)
+    }
+
+    /// Bind in the given order; the binder takes the place of `at` (the card that was
+    /// dropped onto) or of the first document.
+    pub fn bind_at(&mut self, ids: &[Id], name: Option<&str>, at: Option<Id>) -> Result<Id> {
         if ids.is_empty() {
             return invalid("nothing to bind");
         }
@@ -847,11 +905,11 @@ impl RecipeDb {
             let (folder, x, y): (Option<Id>, f64, f64) = tx
                 .query_row(
                     "SELECT folder_id, x, y FROM documents WHERE id=?",
-                    [ids[0]],
+                    [at.unwrap_or(ids[0])],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                 )
                 .optional()?
-                .ok_or_else(|| FdError::NotFound(format!("document {}", ids[0])))?;
+                .ok_or_else(|| FdError::NotFound(format!("document {}", at.unwrap_or(ids[0]))))?;
             let default_name = first_name(tx, ids[0])?;
             let binder = insert_document(
                 tx,
@@ -1005,8 +1063,15 @@ impl RecipeDb {
             bounds.push(pages.len());
             for (n, w) in bounds.windows(2).enumerate() {
                 let new_name = format!("{name} ({})", n + 2);
-                let off = (n + 1) as f64 * (CARD_W + CARD_GAP);
-                let nd = insert_document(tx, folder, DocKind::Doc, &new_name, (x + off, y))?;
+                // Fan out like unbind: each part steps down-right, overlapping the previous.
+                let k = (n + 1) as f64;
+                let nd = insert_document(
+                    tx,
+                    folder,
+                    DocKind::Doc,
+                    &new_name,
+                    (x + k * SPREAD_DX, y + k * SPREAD_DY),
+                )?;
                 for (o, pid) in pages[w[0]..w[1]].iter().enumerate() {
                     tx.execute(
                         "UPDATE pages SET doc_id=?, ord=? WHERE id=?",
@@ -1823,6 +1888,45 @@ impl RecipeDb {
         })
     }
 
+    /// Add desk items to the end of a binder in one step (dropping cards onto a binder).
+    /// Binders are flattened; the dragged order is kept.
+    pub fn add_to_binder(&mut self, binder: Id, ids: &[Id]) -> Result<()> {
+        self.step("Bind", |tx| {
+            if doc_kind(tx, binder)? != DocKind::Binder {
+                return invalid("not a binder");
+            }
+            let mut n: i64 = tx.query_row(
+                "SELECT COALESCE(MAX(ord),-1)+1 FROM binders WHERE binder_id=?",
+                [binder],
+                |r| r.get(0),
+            )?;
+            for id in ids {
+                if *id == binder {
+                    continue;
+                }
+                ensure_desk_item(tx, *id)?;
+                let members = if doc_kind(tx, *id)? == DocKind::Binder {
+                    let m = binder_member_ids(tx, *id)?;
+                    tx.execute("DELETE FROM binders WHERE binder_id=?", [id])?;
+                    delete_doc_row(tx, *id)?;
+                    m
+                } else {
+                    vec![*id]
+                };
+                for m in members {
+                    tx.execute("UPDATE documents SET folder_id=NULL WHERE id=?", [m])?;
+                    tx.execute(
+                        "INSERT INTO binders(binder_id, doc_id, ord) VALUES(?,?,?)",
+                        params![binder, m, n],
+                    )?;
+                    n += 1;
+                }
+            }
+            touch(tx, binder)?;
+            Ok(())
+        })
+    }
+
     pub fn create_empty_binder(&mut self, folder: Id, name: &str) -> Result<Id> {
         self.step("Create binder", |tx| {
             let pos = next_free_slot(tx, folder)?;
@@ -2167,6 +2271,58 @@ fn cleanup_empty(tx: &Connection, doc: Id) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Take a document out of the binder holding it (if any). A binder left empty is deleted.
+fn detach_from_binder(tx: &Connection, doc: Id) -> Result<Option<Id>> {
+    let binder: Option<Id> = tx
+        .query_row("SELECT binder_id FROM binders WHERE doc_id=?", [doc], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    let Some(b) = binder else { return Ok(None) };
+    tx.execute("DELETE FROM binders WHERE doc_id=?", [doc])?;
+    let left = binder_member_ids(tx, b)?;
+    if left.is_empty() {
+        delete_doc_row(tx, b)?;
+    } else {
+        let mut st =
+            tx.prepare_cached("UPDATE binders SET ord=? WHERE binder_id=? AND doc_id=?")?;
+        for (i, m) in left.iter().enumerate() {
+            st.execute(params![i as i64, b, m])?;
+        }
+        touch(tx, b)?;
+    }
+    Ok(Some(b))
+}
+
+/// Deep copy of a document or binder (pages, annotations, tags, numbering).
+fn duplicate_document(tx: &Connection, id: Id, folder: Option<Id>, pos: (f64, f64)) -> Result<Id> {
+    let kind = doc_kind(tx, id)?;
+    let name = first_name(tx, id)?;
+    let nd = insert_document(tx, folder, kind, &name, pos)?;
+    tx.execute(
+        "UPDATE documents SET numbering=(SELECT numbering FROM documents WHERE id=?) WHERE id=?",
+        params![id, nd],
+    )?;
+    tx.execute(
+        "INSERT INTO doc_tags(doc_id, tag_id) SELECT ?, tag_id FROM doc_tags WHERE doc_id=?",
+        params![nd, id],
+    )?;
+    if kind == DocKind::Binder {
+        for (i, m) in binder_member_ids(tx, id)?.iter().enumerate() {
+            let c = duplicate_document(tx, *m, None, (0.0, 0.0))?;
+            tx.execute(
+                "INSERT INTO binders(binder_id, doc_id, ord) VALUES(?,?,?)",
+                params![nd, c, i as i64],
+            )?;
+        }
+    } else {
+        for (o, p) in page_ids_of(tx, id)?.iter().enumerate() {
+            copy_page(tx, *p, nd, o as i64)?;
+        }
+    }
+    Ok(nd)
 }
 
 fn delete_doc_row(tx: &Connection, id: Id) -> Result<()> {

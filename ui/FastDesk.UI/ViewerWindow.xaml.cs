@@ -47,7 +47,17 @@ public partial class ViewerWindow : Window
         _docId = docId;
         _current = startPage;
         Canvas.Attach(_core, tiles);
+        Canvas.Styles = ToolStyle.Load(_core);
         Canvas.AnnotationsChanged += () => ReloadCurrent();
+        Canvas.PageMenuRequested += _ => ShowPageMenu();
+        Closed += (_, _) => ToolStyle.Save(_core, Canvas.Styles);
+        foreach (var tb in ToolBar.Children.OfType<ToggleButton>())
+        {
+            var t = Enum.Parse<Tool>((string)tb.Tag);
+            tb.ToolTip = $"{tb.ToolTip ?? ToolOptions.ToolName(t)}\n{L.T("우클릭: 옵션")}";
+            tb.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowToolOptions(t, tb); };
+        }
+        BuildPropsBar();
         Canvas.CropRequested += r => Run(() => _core.Do("pages.crop", new { id = CurrentPage.Id, crop = r }), reload: true);
         Canvas.ZoomChanged += z => ZoomLabel.Text = $"{z * 100:0}%";
         EventHub.Received += OnCoreEvent;
@@ -310,7 +320,9 @@ public partial class ViewerWindow : Window
 
     private void SetTool(Tool t)
     {
+        bool changed = Canvas.Tool != t;
         Canvas.Tool = t;
+        if (changed || PropsBar.Children.Count == 0) BuildPropsBar();
         foreach (var tb in ToolBar.Children.OfType<ToggleButton>()) tb.IsChecked = (string)tb.Tag == t.ToString();
         Hint.Text = t switch
         {
@@ -327,28 +339,242 @@ public partial class ViewerWindow : Window
         if (sender is ToggleButton tb && Enum.TryParse<Tool>((string)tb.Tag, out var t)) SetTool(t);
     }
 
-    private void StampStyle_Changed(object s, SelectionChangedEventArgs e)
+    // ------------------------------------------------------------------ tool options
+
+    /// <summary>Right-click on a tool: its full option sheet (Select / Crop get a short menu).</summary>
+    private void ShowToolOptions(Tool t, FrameworkElement anchor)
     {
-        if (StampStyle.SelectedItem is ComboBoxItem ci && Canvas is not null) Canvas.StampStyle = (string)ci.Tag;
+        SetTool(t);
+        if (t is Tool.Select or Tool.Crop)
+        {
+            var m = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Top };
+            void Item(string h, Action a, bool enabled = true)
+            {
+                var mi = new MenuItem { Header = L.T(h), IsEnabled = enabled };
+                mi.Click += (_, _) => a();
+                m.Items.Add(mi);
+            }
+            if (t == Tool.Select)
+            {
+                Item("선택한 주석 속성…", () => { if (Canvas.Selected is { } a) Canvas.EditProperties(a); }, Canvas.Selected is not null);
+                Item("붙여넣기", () => Canvas.Paste(null));
+                Item("모든 도구 옵션 초기화", () =>
+                {
+                    Canvas.Styles = Enum.GetValues<Tool>().ToDictionary(x => x, ToolStyle.DefaultFor);
+                    BuildPropsBar();
+                });
+            }
+            else Item("크롭 해제", () => ResetCrop_Click(this, new RoutedEventArgs()));
+            m.IsOpen = true;
+            return;
+        }
+        var sheet = ToolOptions.Build(t, Canvas.Styles[t], () => { BuildPropsBar(); Canvas.InvalidateVisual(); }, PickStampImage);
+        ToolOptions.Show(anchor, sheet, PlacementMode.Top, () => ToolStyle.Save(_core, Canvas.Styles));
     }
 
-    private void Color_Changed(object s, SelectionChangedEventArgs e)
+    /// <summary>
+    /// The strip under the tools: colour swatches (shown as colour only), a palette button with
+    /// many more colours, opacity, width, text size and stamp kind — whatever the tool uses.
+    /// With the Select tool, a colour click recolours the selected annotation.
+    /// </summary>
+    private void BuildPropsBar()
     {
-        if (ColorBox.SelectedItem is ComboBoxItem ci && Canvas is not null) Canvas.ToolColor = Paint.Color((string)ci.Tag, SKColors.Red);
+        PropsBar.Children.Clear();
+        var t = Canvas.Tool;
+        var st = Canvas.Styles[t];
+        void Changed() { Canvas.InvalidateVisual(); }
+        TextBlock Label(string text)
+        {
+            var l = new TextBlock { Text = L.T(text), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 4, 0), FontSize = 12 };
+            l.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            return l;
+        }
+        bool colours = t is not (Tool.Crop or Tool.ImageStamp);
+        if (colours)
+        {
+            string current = t == Tool.Select ? "" : st.Color;
+            foreach (var hex in t == Tool.Sticky ? new[] { "#fff176", "#ffcc80", "#f8bbd0", "#e1bee7", "#b3e5fc", "#b2dfdb", "#c5e1a5", "#ffffff" }
+                     : t == Tool.Mask ? new[] { "#ffffff", "#000000", "#efefef", "#666666" }
+                     : ColorSwatch.Quick)
+            {
+                var dot = new System.Windows.Shapes.Ellipse { Width = 16, Height = 16, Fill = ColorSwatch.BrushOf(hex), StrokeThickness = hex == current ? 2.5 : 1 };
+                dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, hex == current ? "Accent" : "Hairline");
+                var b = new Button { Style = (Style)FindResource("ToolButton"), Padding = new Thickness(3), Content = dot, ToolTip = hex };
+                b.Click += (_, _) => PickColour(hex);
+                PropsBar.Children.Add(b);
+            }
+            var more = new ColorSwatch(t == Tool.Select ? null : st.Color) { ToolTip = L.T("더 많은 색…") };
+            more.ColorChanged += v => { if (v is not null) PickColour(v); };
+            PropsBar.Children.Add(more);
+        }
+        if (t is Tool.Sticky or Tool.Highlight or Tool.Text or Tool.Rect or Tool.Ellipse or Tool.Line or Tool.Arrow or Tool.Stamp)
+        {
+            PropsBar.Children.Add(Label("투명도"));
+            var op = new Slider { Width = 70, Minimum = 0.05, Maximum = 1, Value = st.Opacity, VerticalAlignment = VerticalAlignment.Center, ToolTip = L.T("투명도") };
+            op.ValueChanged += (_, e) => { st.Opacity = e.NewValue; Changed(); };
+            PropsBar.Children.Add(op);
+        }
+        if (t is Tool.Highlight or Tool.Rect or Tool.Ellipse or Tool.Line or Tool.Arrow)
+        {
+            PropsBar.Children.Add(Label("굵기"));
+            var w = new Slider { Width = 80, Minimum = t == Tool.Highlight ? 2 : 0.5, Maximum = t == Tool.Highlight ? 40 : 20, Value = st.Width, VerticalAlignment = VerticalAlignment.Center };
+            w.ValueChanged += (_, e) => { st.Width = e.NewValue; Changed(); };
+            PropsBar.Children.Add(w);
+        }
+        if (t is Tool.Text or Tool.Sticky)
+        {
+            PropsBar.Children.Add(Label("글자"));
+            var size = new ComboBox { Width = 58, IsEditable = true, Text = st.FontSize.ToString("0.#") };
+            foreach (var v in new[] { 8, 9, 10, 12, 14, 18, 24, 36 }) size.Items.Add(v.ToString());
+            void Apply() { if (double.TryParse(size.Text, out var v)) st.FontSize = Math.Clamp(v, 4, 144); }
+            size.SelectionChanged += (_, _) => { if (size.SelectedItem is string sv) { size.Text = sv; Apply(); } };
+            size.LostFocus += (_, _) => Apply();
+            PropsBar.Children.Add(size);
+        }
+        if (t == Tool.Stamp)
+        {
+            var kind = new ComboBox { Width = 130, Margin = new Thickness(10, 0, 0, 0) };
+            foreach (var (tag, label) in ToolOptions.StampStyles) kind.Items.Add(new ComboBoxItem { Tag = tag, Content = L.T(label), IsSelected = tag == st.StampStyle });
+            kind.SelectionChanged += (_, _) => { if (kind.SelectedItem is ComboBoxItem { Tag: string tag }) st.StampStyle = tag; };
+            PropsBar.Children.Add(kind);
+        }
+        if (t == Tool.ImageStamp)
+        {
+            var pick = new Button { Style = (Style)FindResource("ToolButton"), Content = L.T("도장 이미지…") };
+            pick.Click += (_, _) => PickStampImage();
+            PropsBar.Children.Add(pick);
+        }
+        if (t == Tool.Select)
+        {
+            var props = new Button { Style = (Style)FindResource("ToolButton"), Content = L.T("선택한 주석 속성…"), Margin = new Thickness(8, 0, 0, 0) };
+            props.Click += (_, _) => { if (Canvas.Selected is { } a) Canvas.EditProperties(a); };
+            PropsBar.Children.Add(props);
+        }
+        if (ToolOptions.HasOptions(t))
+        {
+            var opt = new Button
+            {
+                Style = (Style)FindResource("ToolButton"),
+                Margin = new Thickness(6, 0, 0, 0),
+                ToolTip = L.T("옵션…"),
+                Content = new TextBlock { Text = "\uE712", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 14 },
+            };
+            opt.Click += (_, _) => ShowToolOptions(t, opt);
+            PropsBar.Children.Add(opt);
+        }
     }
 
-    private void Width_Changed(object s, RoutedPropertyChangedEventArgs<double> e)
+    private void PickColour(string hex)
     {
-        if (Canvas is not null) Canvas.ToolWidth = (float)e.NewValue;
+        var t = Canvas.Tool;
+        if (t == Tool.Select)
+        {
+            // recolour the selected annotation (one undo step)
+            if (Canvas.Selected is not { } a) return;
+            var st = ToolStyle.FromAnnotation(a);
+            st.Color = hex;
+            Run(() => _core.UpdateAnnotation(a.Id, st.ApplyTo(a)), reload: false);
+            ReloadCurrent();
+            return;
+        }
+        Canvas.Styles[t].Color = hex;
+        BuildPropsBar();
+        ToolStyle.Save(_core, Canvas.Styles);
     }
 
-    private void TextSize_Changed(object s, RoutedEventArgs e)
+    // ------------------------------------------------------------------ page context menu
+
+    private void ShowPageMenu()
     {
-        var txt = (TextSizeBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? TextSizeBox.Text;
-        if (Canvas is not null && float.TryParse(txt, out var v)) Canvas.TextSize = Math.Clamp(v, 4, 144);
+        var m = new ContextMenu();
+        MenuItem Item(ItemsControl parent, string h, Action a, string? gesture = null, bool enabled = true)
+        {
+            var mi = new MenuItem { Header = L.T(h), InputGestureText = gesture ?? "", IsEnabled = enabled };
+            mi.Click += (_, _) => a();
+            parent.Items.Add(mi);
+            return mi;
+        }
+        MenuItem Sub(string h)
+        {
+            var mi = new MenuItem { Header = L.T(h) };
+            m.Items.Add(mi);
+            return mi;
+        }
+        void Sep() => m.Items.Add(new Separator());
+        var e = new RoutedEventArgs();
+
+        Item(m, "붙여넣기", () => Canvas.Paste(null), "Ctrl+V");
+        Sep();
+        var nav = Sub("이동");
+        Item(nav, "이전 페이지", () => GoTo(_current - 1), "PageUp", _current > 0);
+        Item(nav, "다음 페이지", () => GoTo(_current + 1), "PageDown", _current < _pages.Count - 1);
+        Item(nav, "첫 페이지", () => GoTo(0), "Ctrl+Home");
+        Item(nav, "마지막 페이지", () => GoTo(_pages.Count - 1), "Ctrl+End");
+        var zoom = Sub("보기");
+        Item(zoom, "확대", () => ZoomIn_Click(this, e));
+        Item(zoom, "축소", () => ZoomOut_Click(this, e));
+        Item(zoom, "쪽 맞춤", () => FitPage_Click(this, e));
+        Item(zoom, "폭 맞춤", () => FitWidth_Click(this, e));
+        Item(zoom, "100%", () => Canvas.SetZoom(1));
+        var tools = Sub("주석 도구");
+        foreach (var t in Enum.GetValues<Tool>())
+        {
+            var mi = Item(tools, ToolOptions.ToolName(t), () => SetTool(t));
+            mi.IsCheckable = true;
+            mi.IsChecked = Canvas.Tool == t;
+        }
+        Sep();
+        var rot = Sub("회전");
+        Item(rot, "왼쪽으로 90°", () => RotL_Click(this, e));
+        Item(rot, "오른쪽으로 90°", () => RotR_Click(this, e));
+        Item(rot, "180°", () => Rot180_Click(this, e));
+        Item(m, "영역 크롭", () => SetTool(Tool.Crop));
+        Item(m, "크롭 해제", () => ResetCrop_Click(this, e), enabled: CurrentPage.Crop is not null);
+        Sep();
+        var pages = Sub("페이지");
+        Item(pages, "현재 페이지 뒤에 파일 삽입", () => Insert_Click(this, e));
+        Item(pages, "페이지 교체", () => Replace_Click(this, e));
+        Item(pages, "선택 페이지를 새 문서로 추출", () => Extract_Click(this, e));
+        Item(pages, "현재 페이지부터 분할", () => SplitHere_Click(this, e), enabled: _current > 0);
+        Item(pages, "선택 페이지 삭제", () => DeletePages_Click(this, e));
+        Item(m, "페이지 번호", () => Numbering_Click(this, e));
+        Item(m, "텍스트 인식 (OCR)", () => Ocr_Click(this, e));
+        Item(m, "페이지 텍스트 복사", CopyPageText);
+        Item(m, "페이지를 이미지로 저장…", SavePageImage);
+        Sep();
+        Item(m, "실행취소", () => Undo_Click(this, e), "Ctrl+Z");
+        Item(m, "다시실행", () => Redo_Click(this, e), "Ctrl+Y");
+        Sep();
+        Item(m, "PDF 내보내기", () => ExportPdf_Click(this, e));
+        m.IsOpen = true;
     }
 
-    private void PickStampImage_Click(object s, RoutedEventArgs e)
+    private void CopyPageText()
+    {
+        try
+        {
+            var r = _core.CallRaw("pages.text", new { id = CurrentPage.Id }) as System.Text.Json.Nodes.JsonArray;
+            var text = r is { Count: > 0 } ? r[0]?.GetValue<string>() : null;
+            if (string.IsNullOrWhiteSpace(text)) { Hint.Text = L.T("이 페이지에는 인식된 텍스트가 없습니다. 먼저 OCR을 실행하세요."); return; }
+            Clipboard.SetText(text);
+            Hint.Text = L.T("페이지 텍스트를 복사했습니다.");
+        }
+        catch (Exception ex) { Hint.Text = ex.Message; }
+    }
+
+    private async void SavePageImage()
+    {
+        var dlg = new SaveFileDialog { Filter = "PNG|*.png", FileName = $"{DeskFileName(_doc?.Name ?? "page")}_{_current + 1:000}.png" };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            await _core.DoAsync("render.page_png", new { page = CurrentPage.Id, dpi = 200.0, path = dlg.FileName, annotated = true });
+            Hint.Text = L.T("이미지 저장: ") + dlg.FileName;
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "FastDesk"); }
+    }
+
+    private void PickStampImage()
     {
         if (PickFile(L.T("이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif")) is not { } path) return;
         try

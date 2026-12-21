@@ -24,7 +24,11 @@
             <DockPanel>
                 <!-- tab row · current folder · quick actions + search -->
                 <DockPanel DockPanel.Dock="Top" Height="40">
-                    <StackPanel x:Name="RibbonTabs" DockPanel.Dock="Left" Orientation="Horizontal" Margin="8,0,0,0" />
+                    <Button x:Name="SidebarToggle" DockPanel.Dock="Left" Style="{StaticResource ToolButton}" Margin="6,0,0,0" VerticalAlignment="Center"
+                            ToolTip="왼쪽 폴더 창 열기 / 닫기 (Ctrl+B)" Click="ToggleSidebar_Click">
+                        <TextBlock Text="&#xE700;" FontFamily="{StaticResource IconFont}" FontSize="14" />
+                    </Button>
+                    <StackPanel x:Name="RibbonTabs" DockPanel.Dock="Left" Orientation="Horizontal" Margin="2,0,0,0" />
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
                         <StackPanel x:Name="QuickBar" Orientation="Horizontal" />
@@ -63,17 +67,18 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250" MinWidth="180" />
-                <ColumnDefinition Width="1" />
+                <ColumnDefinition x:Name="SidebarColumn" Width="250" MinWidth="180" />
+                <ColumnDefinition x:Name="SplitterColumn" Width="1" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <!-- sidebar -->
-            <Border Background="{DynamicResource SidebarBg}">
-                <TreeView x:Name="FolderTree" SelectedItemChanged="FolderTree_SelectedItemChanged" />
+            <Border x:Name="Sidebar" Background="{DynamicResource SidebarBg}">
+                <TreeView x:Name="FolderTree" SelectedItemChanged="FolderTree_SelectedItemChanged" PreviewMouseRightButtonDown="FolderTree_RightButtonDown" />
             </Border>
-            <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{DynamicResource Hairline}" />
+            <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{DynamicResource Hairline}" />
 
             <!-- desk + floating dock -->
             <Grid Grid.Column="2" ClipToBounds="True">
@@ -82,12 +87,13 @@
                 <Border x:Name="DockBar" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource DockButton}" Tag="&#xE8E5;" Content="열기" Click="Open_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8FF;" Content="미리보기" Click="Preview_Click" ToolTip="선택한 문서를 오른쪽에서 페이지를 넘기며 보기 (Ctrl+P)" />
                         <Border Style="{StaticResource VSep}" />
                         <Button Style="{StaticResource DockButton}" Tag="&#xE723;" Content="묶기" Click="Bind_Click"
                                 ToolTip="선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다" />
-                        <Button Style="{StaticResource DockButton}" Tag="&#xE8C6;" Content="풀기" Click="Unbind_Click" />
+                        <Button x:Name="DockUnbind" Style="{StaticResource DockButton}" Tag="&#xE8C6;" Content="풀기" Click="Unbind_Click" />
                         <Button Style="{StaticResource DockButton}" Tag="&#xE8C8;" Content="합치기" Click="Merge_Click" ToolTip="하나의 문서로 병합" />
-                        <Button Style="{StaticResource DockButton}" Tag="&#xE8A5;" Content="분할" Click="SplitEvery_Click" ToolTip="N쪽씩 분할" />
+                        <Button x:Name="DockSplit" Style="{StaticResource DockButton}" Tag="&#xE8A5;" Content="분할" Click="SplitEvery_Click" ToolTip="N쪽씩 분할" />
                         <Button Style="{StaticResource DockButton}" Tag="&#xE7AD;" Content="회전" Click="RotateR_Click" ToolTip="오른쪽으로 90° (우클릭 메뉴: 왼쪽)" />
                         <Border Style="{StaticResource VSep}" />
                         <Button Style="{StaticResource DockButton}" Tag="&#xE8A9;" Content="격자" Click="ArrangeGrid_Click" />
@@ -157,6 +163,34 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- preview pane: page-by-page view of the selected document / binder -->
+            <Border x:Name="PreviewPanel" Grid.Column="4" Width="460" Visibility="Collapsed" Background="{DynamicResource Surface}"
+                    BorderBrush="{DynamicResource Hairline}" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,8,6,4">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Click="Preview_Click" ToolTip="미리보기 닫기">
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11" />
+                        </Button>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Click="PreviewOpen_Click" ToolTip="뷰어에서 열기 (더블클릭)">
+                            <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="13" />
+                        </Button>
+                        <TextBlock x:Name="PreviewTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,8">
+                        <Button Style="{StaticResource ToolButton}" Click="PreviewFirst_Click" ToolTip="첫 페이지"><TextBlock Text="&#xE892;" FontFamily="{StaticResource IconFont}" /></Button>
+                        <Button Style="{StaticResource ToolButton}" Click="PreviewPrev_Click" ToolTip="이전 페이지 (←, 휠 위)"><TextBlock Text="&#xE76B;" FontFamily="{StaticResource IconFont}" /></Button>
+                        <TextBlock x:Name="PreviewPageLabel" MinWidth="70" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        <Button Style="{StaticResource ToolButton}" Click="PreviewNext_Click" ToolTip="다음 페이지 (→, 휠 아래)"><TextBlock Text="&#xE76C;" FontFamily="{StaticResource IconFont}" /></Button>
+                        <Button Style="{StaticResource ToolButton}" Click="PreviewLast_Click" ToolTip="마지막 페이지"><TextBlock Text="&#xE893;" FontFamily="{StaticResource IconFont}" /></Button>
+                    </StackPanel>
+                    <Grid ClipToBounds="True">
+                        <c:PageCanvas x:Name="PreviewCanvas" />
+                        <TextBlock x:Name="PreviewEmpty" Text="문서나 묶음을 선택하세요" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </Grid>
                 </DockPanel>
             </Border>
         </Grid>

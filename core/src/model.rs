@@ -227,6 +227,14 @@ pub enum AnnotationKind {
         text: String,
         #[serde(default)]
         collapsed: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shape: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text_color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        size: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        border: Option<String>,
     },
     /// Semi-transparent marker; freehand polyline or straight segment.
     Highlight {
@@ -250,6 +258,8 @@ pub enum AnnotationKind {
         color: String,
         #[serde(default)]
         background: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        border: Option<String>,
     },
     Rect {
         x: f64,
@@ -262,6 +272,10 @@ pub enum AnnotationKind {
         width: f64,
         #[serde(default)]
         fill: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        radius: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dash: Option<String>,
     },
     Ellipse {
         x: f64,
@@ -274,6 +288,8 @@ pub enum AnnotationKind {
         width: f64,
         #[serde(default)]
         fill: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dash: Option<String>,
     },
     /// Straight line / arrow / leader line.
     Line {
@@ -289,6 +305,8 @@ pub enum AnnotationKind {
         arrow_start: bool,
         #[serde(default)]
         arrow_end: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dash: Option<String>,
     },
     Stamp {
         x: f64,

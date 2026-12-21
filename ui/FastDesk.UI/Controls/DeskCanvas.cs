@@ -32,6 +32,10 @@ public sealed class DeskCanvas : SKElement
     private SKPoint _moveDelta;
     private SKRect _band;
     private bool _spaceDown;
+    /// <summary>Ctrl+click on a card: toggle its selection on mouse-up unless it was dragged (Ctrl+drag = copy).</summary>
+    private long? _ctrlToggle;
+    /// <summary>Card the dragged cards would be bound into (drawn darkened).</summary>
+    private long? _bindTarget;
 
     public event Action<DeskDocument>? OpenRequested;
     public event Action<IReadOnlyList<(long Id, double X, double Y)>>? MoveCommitted;
@@ -41,6 +45,8 @@ public sealed class DeskCanvas : SKElement
     public event Action<string[], SKPoint, long?>? FilesDropped;
     /// <summary>Selected cards were dragged out of the desk (to Explorer, the desktop, a mail…).</summary>
     public event Action<IReadOnlyList<long>>? DragOutRequested;
+    /// <summary>Ctrl+drag: copies of the given cards at the given positions.</summary>
+    public event Action<IReadOnlyList<(long Id, double X, double Y)>>? CopyRequested;
     private long? _dropTarget;
     public event Action? SelectionChanged;
     public event Action<DeskDocument?, Point>? ContextRequested;
@@ -79,6 +85,8 @@ public sealed class DeskCanvas : SKElement
         SelectionChanged?.Invoke();
     }
 
+    public DeskDocument? Find(long id) => _docs.FirstOrDefault(d => d.Id == id);
+
     public void SelectAll() => Select(_docs.Select(d => d.Id));
 
     public void Reveal(long id)
@@ -90,9 +98,23 @@ public sealed class DeskCanvas : SKElement
         Select(new[] { id });
     }
 
+    /// <summary>
+    /// Screen position of the centre of the selected cards, when it is on screen: zooming keeps
+    /// the selected document where it is (it grows "around" it) instead of drifting away.
+    /// </summary>
+    private Point? SelectionAnchor()
+    {
+        var sel = _docs.Where(d => _selected.Contains(d.Id)).ToList();
+        if (sel.Count == 0) return null;
+        double cx = (sel.Min(d => d.X) + sel.Max(d => d.X) + CardW) / 2;
+        double cy = (sel.Min(d => d.Y) + sel.Max(d => d.Y) + CardH) / 2;
+        var p = new Point(cx * _zoom + _pan.X, cy * _zoom + _pan.Y);
+        return p.X >= 0 && p.Y >= 0 && p.X <= ActualWidth && p.Y <= ActualHeight ? p : null;
+    }
+
     public void ZoomBy(float factor, Point? around = null)
     {
-        var c = around ?? new Point(ActualWidth / 2, ActualHeight / 2);
+        var c = around ?? SelectionAnchor() ?? new Point(ActualWidth / 2, ActualHeight / 2);
         var w = ToWorld(c);
         _zoom = Math.Clamp(_zoom * factor, 0.05f, 8f);
         _pan = new SKPoint((float)c.X - w.X * _zoom, (float)c.Y - w.Y * _zoom);
@@ -128,9 +150,12 @@ public sealed class DeskCanvas : SKElement
 
     private SKPoint ToWorld(Point p) => new((float)((p.X - _pan.X) / _zoom), (float)((p.Y - _pan.Y) / _zoom));
 
-    private SKRect CardRect(DeskDocument d)
+    private bool Copying => _drag == Drag.Move && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && _moved;
+    private bool _moved;
+
+    private SKRect CardRect(DeskDocument d, bool moved = false)
     {
-        var off = _drag == Drag.Move && _selected.Contains(d.Id) ? _moveDelta : SKPoint.Empty;
+        var off = moved ? _moveDelta : SKPoint.Empty;
         return SKRect.Create((float)d.X + off.X, (float)d.Y + off.Y, CardW, CardH);
     }
 
@@ -176,15 +201,14 @@ public sealed class DeskCanvas : SKElement
         float radius = (float)theme.RadiusCard;
         bool detailed = _zoom > 0.25f; // skip text at far zoom-out (500+ cards stay fluid)
 
-        foreach (var d in _docs)
+        bool moving = _drag == Drag.Move && _moved;
+        bool copying = Copying;
+        void DrawCard(DeskDocument d, SKRect r, bool sel)
         {
-            var r = CardRect(d);
-            if (!r.IntersectsWith(view)) continue; // viewport culling
             var thumbArea = new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH);
 
             var page = d.Cover;
             var fit = FitPage(page, thumbArea);
-            bool sel = _selected.Contains(d.Id);
             if (sel) c.DrawRoundRect(SKRect.Inflate(fit, 7, 7), radius + 4, radius + 4, selHalo);
             if (d.IsBinder)
             {
@@ -256,6 +280,48 @@ public sealed class DeskCanvas : SKElement
             }
         }
 
+        // Cards being dragged are drawn last (on top); while Ctrl-copying the originals stay put
+        // and translucent copies follow the cursor.
+        foreach (var d in _docs)
+        {
+            bool sel = _selected.Contains(d.Id);
+            if (moving && sel && !copying) continue;
+            var r = CardRect(d);
+            if (!r.IntersectsWith(view)) continue; // viewport culling
+            DrawCard(d, r, sel);
+            if (_bindTarget == d.Id)
+            {
+                // "drop here to bind": the card underneath darkens
+                var fit = FitPage(d.Cover, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                using var dim = new SKPaint { Color = new SKColor(0, 0, 0, 105), IsAntialias = true };
+                c.DrawRoundRect(SKRect.Inflate(fit, 2, 2), radius + 1, radius + 1, dim);
+                c.DrawRoundRect(SKRect.Inflate(fit, 6, 6), radius + 5, radius + 5, selPaint);
+            }
+        }
+        if (moving)
+        {
+            foreach (var d in _docs.Where(d => _selected.Contains(d.Id)))
+            {
+                var r = CardRect(d, moved: true);
+                if (!r.IntersectsWith(view)) continue;
+                using var layer = new SKPaint { Color = SKColors.White.WithAlpha(170) };
+                if (copying) c.SaveLayer(layer);
+                DrawCard(d, r, true);
+                if (copying)
+                {
+                    c.Restore();
+                    // "+" badge = copy
+                    var fit = FitPage(d.Cover, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                    using var plusBg = new SKPaint { Color = theme.Sk(theme.Accent), IsAntialias = true };
+                    using var plus = new SKPaint { Color = SKColors.White, IsStroke = true, StrokeWidth = 2.2f, StrokeCap = SKStrokeCap.Round, IsAntialias = true };
+                    var pc = new SKPoint(fit.Right - 2, fit.Top + 2);
+                    c.DrawCircle(pc, 10, plusBg);
+                    c.DrawLine(pc.X - 5, pc.Y, pc.X + 5, pc.Y, plus);
+                    c.DrawLine(pc.X, pc.Y - 5, pc.X, pc.Y + 5, plus);
+                }
+            }
+        }
+
         if (_drag == Drag.Band)
         {
             using var bf = new SKPaint { Color = accent.WithAlpha(30), IsAntialias = true };
@@ -322,8 +388,9 @@ public sealed class DeskCanvas : SKElement
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        // Wheel = zoom around the cursor (one notch ≈ 12%; smooth for high-resolution wheels).
-        ZoomBy(MathF.Pow(1.12f, e.Delta / 120f), e.GetPosition(this));
+        // Wheel = zoom (one notch ≈ 12%; smooth for high-resolution wheels) around the selected
+        // document when one is selected and visible, otherwise around the cursor.
+        ZoomBy(MathF.Pow(1.12f, e.Delta / 120f), SelectionAnchor() ?? e.GetPosition(this));
         e.Handled = true;
     }
 
@@ -361,9 +428,12 @@ public sealed class DeskCanvas : SKElement
         }
         else
         {
+            _ctrlToggle = null;
             if (mods.HasFlag(ModifierKeys.Control))
             {
-                if (!_selected.Remove(hit.Id)) _selected.Add(hit.Id);
+                // Ctrl+click toggles (decided on mouse-up); Ctrl+drag copies the selection.
+                if (_selected.Contains(hit.Id)) _ctrlToggle = hit.Id;
+                else _selected.Add(hit.Id);
             }
             else if (mods.HasFlag(ModifierKeys.Shift)) _selected.Add(hit.Id);
             else if (!_selected.Contains(hit.Id))
@@ -373,6 +443,8 @@ public sealed class DeskCanvas : SKElement
             }
             _drag = _selected.Contains(hit.Id) ? Drag.Move : Drag.None;
             _moveDelta = SKPoint.Empty;
+            _moved = false;
+            _bindTarget = null;
         }
         SelectionChanged?.Invoke();
         CaptureMouse();
@@ -409,6 +481,9 @@ public sealed class DeskCanvas : SKElement
                 var sel = _docs.Where(d => _selected.Contains(d.Id)).ToList();
                 float minX = sel.Count > 0 ? (float)sel.Min(d => d.X) : 0, minY = sel.Count > 0 ? (float)sel.Min(d => d.Y) : 0;
                 _moveDelta = new SKPoint(Math.Max(w.X - _downWorld.X, -minX), Math.Max(w.Y - _downWorld.Y, -minY));
+                if (Math.Abs(p.X - _down.X) > 3 || Math.Abs(p.Y - _down.Y) > 3) _moved = true;
+                // The card under the cursor would receive the dragged cards (not when copying).
+                _bindTarget = _moved && !Copying ? HitTest(w, skipSelected: true)?.Id : null;
                 break;
             }
             case Drag.Band:
@@ -429,7 +504,25 @@ public sealed class DeskCanvas : SKElement
         _drag = Drag.None;
         ReleaseMouseCapture();
         if (drag == Drag.Pan) Cursor = _spaceDown ? Cursors.Hand : Cursors.Arrow;
-        if (drag == Drag.Move && (Math.Abs(_moveDelta.X) > 2 || Math.Abs(_moveDelta.Y) > 2))
+        bool copy = drag == Drag.Move && _moved && Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        _bindTarget = null;
+        if (drag == Drag.Move && !_moved && _ctrlToggle is { } toggle)
+        {
+            _selected.Remove(toggle);
+            SelectionChanged?.Invoke();
+        }
+        _ctrlToggle = null;
+        if (copy)
+        {
+            var items = _docs.Where(d => _selected.Contains(d.Id))
+                .Select(d => (d.Id, Math.Max(0, d.X + _moveDelta.X), Math.Max(0, d.Y + _moveDelta.Y))).ToList();
+            _moved = false;
+            _moveDelta = SKPoint.Empty;
+            InvalidateVisual();
+            CopyRequested?.Invoke(items);
+            return;
+        }
+        if (drag == Drag.Move && _moved && (Math.Abs(_moveDelta.X) > 2 || Math.Abs(_moveDelta.Y) > 2))
         {
             var target = HitTest(ToWorld(e.GetPosition(this)), skipSelected: true);
             if (target is not null)
@@ -450,19 +543,28 @@ public sealed class DeskCanvas : SKElement
         }
         if (drag == Drag.Band) SelectionChanged?.Invoke();
         _moveDelta = SKPoint.Empty;
+        _moved = false;
         InvalidateVisual();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.Key == Key.Space) { _spaceDown = true; Cursor = Cursors.Hand; }
+        if ((e.Key is Key.LeftCtrl or Key.RightCtrl) && _drag == Drag.Move) RefreshDragTarget();
         base.OnKeyDown(e);
     }
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
         if (e.Key == Key.Space) { _spaceDown = false; Cursor = Cursors.Arrow; }
+        if ((e.Key is Key.LeftCtrl or Key.RightCtrl) && _drag == Drag.Move) RefreshDragTarget();
         base.OnKeyUp(e);
+    }
+
+    private void RefreshDragTarget()
+    {
+        _bindTarget = _moved && !Copying ? HitTest(ToWorld(Mouse.GetPosition(this)), skipSelected: true)?.Id : null;
+        InvalidateVisual();
     }
 
     private bool IsOwnDrag(DragEventArgs e) => e.Data.GetDataPresent("FastDesk.Cards");

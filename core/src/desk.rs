@@ -278,6 +278,11 @@ impl Desk {
             ));
         }
         let bytes = std::fs::read(path)?;
+        if pdf_engine::is_pdf(&bytes) {
+            if let Some(id) = self.restore_embedded_package(&bytes, opts)? {
+                return Ok(id);
+            }
+        }
         let mut o = opts.clone();
         if o.name.is_none() {
             o.name = Some(
@@ -507,6 +512,55 @@ impl Desk {
         pdf_engine::export_pdf(&eps, mode)
     }
 
+    /// "Editable PDF": a flattened standard PDF that also carries the .fdesk package of the
+    /// items, so dragging it back into FastDesk restores pages, annotations and binders.
+    pub fn export_pdf_editable_package(&self, doc_ids: &[Id], path: &Path) -> Result<()> {
+        let pdf = self.export_pdf_bytes(doc_ids, AnnotationMode::Flatten)?;
+        let tmp = self.temp_path("fdesk");
+        self.save_package(doc_ids, &tmp)?;
+        let pkg = std::fs::read(&tmp);
+        let _ = std::fs::remove_file(&tmp);
+        let out = pdf_engine::attach_file(&pdf, pdf_engine::EMBEDDED_PACKAGE, &pkg?)?;
+        write_atomic(path, &out)
+    }
+
+    /// Import side of [`Self::export_pdf_editable_package`]. Returns the restored desk item.
+    fn restore_embedded_package(&self, pdf: &[u8], opts: &ImportOptions) -> Result<Option<Id>> {
+        let Ok(Some(pkg)) = pdf_engine::attachment(pdf, pdf_engine::EMBEDDED_PACKAGE) else {
+            return Ok(None);
+        };
+        let tmp = self.temp_path("fdesk");
+        std::fs::write(&tmp, &pkg)?;
+        let restored = self.restore_package(&tmp, opts.folder);
+        let _ = std::fs::remove_file(&tmp);
+        let ids = match restored {
+            Ok(ids) if !ids.is_empty() => ids,
+            // Not a valid package after all: import the PDF normally.
+            _ => return Ok(None),
+        };
+        if let Some((x, y)) = opts.pos {
+            let moves: Vec<(Id, f64, f64)> = ids
+                .iter()
+                .enumerate()
+                .map(|(i, id)| (*id, x + i as f64 * 34.0, y + i as f64 * 30.0))
+                .collect();
+            self.db.lock().set_positions(&moves)?;
+        }
+        Ok(Some(ids[0]))
+    }
+
+    fn temp_path(&self, ext: &str) -> PathBuf {
+        let dir = self.root.join("tmp");
+        let _ = std::fs::create_dir_all(&dir);
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        dir.join(
+            format!("t{n}-{:?}.{ext}", std::thread::current().id()).replace(['(', ')', ' '], ""),
+        )
+    }
+
     pub fn export_pdf(&self, doc_ids: &[Id], path: &Path, mode: AnnotationMode) -> Result<()> {
         let bytes = self.export_pdf_bytes(doc_ids, mode)?;
         write_atomic(path, &bytes)
@@ -696,6 +750,22 @@ impl Desk {
     }
 
     /// Render one page (source orientation, no user rotation/crop) for external OCR engines.
+    /// One page exactly as displayed (annotations, masks, rotation, crop, page number).
+    pub fn render_page_png_annotated(
+        &self,
+        page_id: Id,
+        dpi: f64,
+        path: &Path,
+    ) -> Result<(u32, u32)> {
+        let page = self.db.lock().page(page_id)?;
+        let pdf = self.export_pdf_bytes(&[page.doc_id], AnnotationMode::Flatten)?;
+        let img = pdf_engine::render_pdf_page_range(&pdf, dpi, Some(page.ord as usize))?
+            .pop()
+            .ok_or_else(|| FdError::NotFound(format!("page {page_id}")))?;
+        write_atomic(path, &pdf_engine::encode_image(&img, ImageFormat::Png)?)?;
+        Ok((img.width(), img.height()))
+    }
+
     pub fn render_page_png(&self, page_id: Id, dpi: f64, path: &Path) -> Result<(u32, u32)> {
         let page = self.db.lock().page(page_id)?;
         let (kind, bytes) = self.sources.source(&page.blob)?;

@@ -149,37 +149,8 @@
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE7A8;" />
                             </ToggleButton>
                         </StackPanel>
-                        <!-- tool properties -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
-                            <ComboBox x:Name="ColorBox" Width="104" SelectedIndex="0" SelectionChanged="Color_Changed" ToolTip="색">
-                                <ComboBoxItem Tag="#ff3b30">● 빨강</ComboBoxItem>
-                                <ComboBoxItem Tag="#0a84ff">● 파랑</ComboBoxItem>
-                                <ComboBoxItem Tag="#34c759">● 초록</ComboBoxItem>
-                                <ComboBoxItem Tag="#ffcc00">● 노랑</ComboBoxItem>
-                                <ComboBoxItem Tag="#ff9500">● 주황</ComboBoxItem>
-                                <ComboBoxItem Tag="#af52de">● 보라</ComboBoxItem>
-                                <ComboBoxItem Tag="#1d1d1f">● 검정</ComboBoxItem>
-                                <ComboBoxItem Tag="#8fd3ff">● 하늘 메모</ComboBoxItem>
-                                <ComboBoxItem Tag="#fff176">● 노랑 메모</ComboBoxItem>
-                            </ComboBox>
-                            <TextBlock Text="굵기" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{DynamicResource TextSecondary}" FontSize="12" />
-                            <Slider x:Name="WidthSlider" Width="90" Minimum="0.5" Maximum="12" Value="2" VerticalAlignment="Center" ValueChanged="Width_Changed" />
-                            <TextBlock Text="글자" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{DynamicResource TextSecondary}" FontSize="12" />
-                            <ComboBox x:Name="TextSizeBox" Width="58" IsEditable="True" Text="12" SelectionChanged="TextSize_Changed" LostFocus="TextSize_Changed">
-                                <ComboBoxItem>9</ComboBoxItem><ComboBoxItem>10</ComboBoxItem><ComboBoxItem>12</ComboBoxItem>
-                                <ComboBoxItem>14</ComboBoxItem><ComboBoxItem>18</ComboBoxItem><ComboBoxItem>24</ComboBoxItem><ComboBoxItem>36</ComboBoxItem>
-                            </ComboBox>
-                            <TextBlock Text="도장" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{DynamicResource TextSecondary}" FontSize="12" />
-                            <ComboBox x:Name="StampStyle" Width="120" SelectedIndex="0" SelectionChanged="StampStyle_Changed">
-                                <ComboBoxItem Tag="approved">승인 APPROVED</ComboBoxItem>
-                                <ComboBoxItem Tag="rejected">반려 REJECTED</ComboBoxItem>
-                                <ComboBoxItem Tag="received">접수 RECEIVED</ComboBoxItem>
-                                <ComboBoxItem Tag="confidential">대외비</ComboBoxItem>
-                                <ComboBoxItem Tag="date">날짜</ComboBoxItem>
-                                <ComboBoxItem Tag="custom">사용자 문구…</ComboBoxItem>
-                            </ComboBox>
-                            <Button Style="{StaticResource ToolButton}" Content="도장 이미지…" Click="PickStampImage_Click" />
-                        </StackPanel>
+                        <!-- tool properties: colour swatches, opacity, width, size … (built per tool) -->
+                        <StackPanel x:Name="PropsBar" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0" MinHeight="30" />
                     </StackPanel>
                 </Border>
             </Grid>

@@ -123,13 +123,24 @@ public static class Paint
             case "ellipse":
             {
                 var r = R();
+                float rad = a.Kind == "rect" ? (float)Math.Min(a.Radius ?? 0, Math.Min(r.Width, r.Height) / 2) : 0;
+                void Shape(SKPaint p)
+                {
+                    if (a.Kind == "ellipse") c.DrawOval(r, p);
+                    else if (rad > 0) c.DrawRoundRect(r, rad, rad, p);
+                    else c.DrawRect(r, p);
+                }
                 if (a.Fill is { } f)
                 {
                     using var fp = new SKPaint { Color = Color(f, SKColors.Transparent), IsAntialias = true };
-                    if (a.Kind == "rect") c.DrawRect(r, fp); else c.DrawOval(r, fp);
+                    Shape(fp);
                 }
-                using var sp = new SKPaint { Color = Color(a.Stroke, SKColors.Red), IsStroke = true, StrokeWidth = (float)(a.Width ?? 2), IsAntialias = true };
-                if (a.Kind == "rect") c.DrawRect(r, sp); else c.DrawOval(r, sp);
+                float w = (float)(a.Width ?? 2);
+                if (w > 0)
+                {
+                    using var sp = new SKPaint { Color = Color(a.Stroke, SKColors.Red), IsStroke = true, StrokeWidth = w, IsAntialias = true, PathEffect = DashEffect(a.Dash, w) };
+                    Shape(sp);
+                }
                 break;
             }
             case "line":
@@ -138,7 +149,7 @@ public static class Paint
                 float w = (float)(a.Width ?? 2);
                 var p1 = new SKPoint((float)(a.X1 ?? 0), (float)(a.Y1 ?? 0));
                 var p2 = new SKPoint((float)(a.X2 ?? 0), (float)(a.Y2 ?? 0));
-                using var sp = new SKPaint { Color = col, IsStroke = true, StrokeWidth = w, StrokeCap = SKStrokeCap.Round, IsAntialias = true };
+                using var sp = new SKPaint { Color = col, IsStroke = true, StrokeWidth = w, StrokeCap = SKStrokeCap.Round, IsAntialias = true, PathEffect = DashEffect(a.Dash, w) };
                 c.DrawLine(p1, p2, sp);
                 using var fp = new SKPaint { Color = col, IsAntialias = true };
                 if (a.ArrowEnd == true) c.DrawPath(ArrowHead(p2, p1, w), fp);
@@ -164,10 +175,11 @@ public static class Paint
                 bool collapsed = a.Collapsed == true;
                 var r = collapsed ? SKRect.Create((float)(a.X ?? 0), (float)(a.Y ?? 0), 18, 18) : R();
                 using var fp = new SKPaint { Color = Color(a.Color, new SKColor(0xff, 0xf1, 0x76)), IsAntialias = true };
-                using var sp = new SKPaint { Color = new SKColor(0x9e, 0x9d, 0x24), IsStroke = true, StrokeWidth = 0.5f, IsAntialias = true };
-                c.DrawRect(r, fp);
-                c.DrawRect(r, sp);
-                if (!collapsed) TextBlock(c, a.Text ?? "", r, 9, new SKColor(0x21, 0x21, 0x21), 4);
+                using var sp = new SKPaint { Color = Color(a.Border, new SKColor(0x9e, 0x9d, 0x24)), IsStroke = true, StrokeWidth = 0.5f, IsAntialias = true };
+                using var outline = collapsed ? Rect(r) : StickyPath(r, a.Shape);
+                c.DrawPath(outline, fp);
+                c.DrawPath(outline, sp);
+                if (!collapsed) TextBlock(c, a.Text ?? "", r, (float)(a.Size ?? 9), Color(a.TextColor, new SKColor(0x21, 0x21, 0x21)), 4);
                 break;
             }
             case "text":
@@ -176,6 +188,11 @@ public static class Paint
                 if (a.Background is { } bg)
                 {
                     using var bp = new SKPaint { Color = Color(bg, SKColors.Transparent) };
+                    c.DrawRect(r, bp);
+                }
+                if (a.Border is { } bd)
+                {
+                    using var bp = new SKPaint { Color = Color(bd, SKColors.Transparent), IsStroke = true, StrokeWidth = 0.8f, IsAntialias = true };
                     c.DrawRect(r, bp);
                 }
                 TextBlock(c, a.Text ?? "", r, (float)(a.Size ?? 12), Color(a.Color, SKColors.Black), 2);
@@ -209,6 +226,55 @@ public static class Paint
                 break;
             }
         }
+    }
+
+    /// <summary>Dash pattern matching core pdf_engine (multiples of the line width).</summary>
+    public static SKPathEffect? DashEffect(string? dash, float width)
+    {
+        float w = Math.Max(0.5f, width);
+        return dash switch
+        {
+            "dash" => SKPathEffect.CreateDash(new[] { w * 4f, w * 2.5f }, 0),
+            "dot" => SKPathEffect.CreateDash(new[] { 0.01f, w * 2f }, 0),
+            _ => null,
+        };
+    }
+
+    private static SKPath Rect(SKRect r)
+    {
+        var p = new SKPath();
+        p.AddRect(r);
+        return p;
+    }
+
+    /// <summary>Post-it outline: square (default), rounded, folded (dog-ear bottom-right).</summary>
+    public static SKPath StickyPath(SKRect r, string? shape)
+    {
+        var p = new SKPath();
+        switch (shape)
+        {
+            case "rounded":
+            {
+                float k = Math.Min(r.Width, r.Height) * 0.12f;
+                p.AddRoundRect(r, k, k);
+                break;
+            }
+            case "folded":
+            {
+                float f = Math.Min(Math.Min(r.Width, r.Height) * 0.2f, 18);
+                p.MoveTo(r.Left, r.Top);
+                p.LineTo(r.Right, r.Top);
+                p.LineTo(r.Right, r.Bottom - f);
+                p.LineTo(r.Right - f, r.Bottom);
+                p.LineTo(r.Left, r.Bottom);
+                p.Close();
+                break;
+            }
+            default:
+                p.AddRect(r);
+                break;
+        }
+        return p;
     }
 
     private static SKPath ArrowHead(SKPoint tip, SKPoint from, float width)

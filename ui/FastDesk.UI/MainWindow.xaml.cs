@@ -42,16 +42,22 @@ public partial class MainWindow : Window
             if (_view != ViewKind.Folder) { ReloadDocs(); return; }
             Try(() => _core.Do("docs.set_positions", new { moves = moves.Select(m => new object[] { m.Id, m.X, m.Y }) }));
         };
-        Desk.BindRequested += (ids, target) =>
-        {
-            if (_view != ViewKind.Folder) return;
-            Try(() => _core.Call<long>("docs.bind", new { ids = new[] { target }.Concat(ids).ToArray() }));
-            ReloadDocs();
-            Status(L.F("{0}개 문서를 묶었습니다.", ids.Count + 1));
-        };
+        Desk.BindRequested += BindOnto;
+        Desk.CopyRequested += CopyCards;
         Desk.FilesDropped += (files, at, binder) => ImportFiles(files, new[] { (double)at.X, at.Y }, binder);
         Desk.DragOutRequested += DragCardsOut;
-        Desk.SelectionChanged += () => Status(Desk.Selected.Count > 0 ? L.F("{0}개 선택", Desk.Selected.Count) : "");
+        Desk.SelectionChanged += () =>
+        {
+            Status(Desk.Selected.Count > 0 ? L.F("{0}개 선택", Desk.Selected.Count) : "");
+            UpdateCommandStates();
+            UpdatePreview();
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.OriginalSource is TextBox || !Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
+            if (e.Key == Key.B) { ToggleSidebar_Click(this, e); e.Handled = true; }
+            if (e.Key == Key.P) { Preview_Click(this, e); e.Handled = true; }
+        };
         Desk.ContextRequested += (doc, pt) => ShowCardMenu(doc);
         Desk.KeyDown += Desk_KeyDown;
 
@@ -69,6 +75,9 @@ public partial class MainWindow : Window
             _statusTimer.Start();
             RefreshEngineStatus();
             Dispatcher.BeginInvoke(SetUpPrinter, DispatcherPriority.ApplicationIdle);
+            if (GetSetting("ui.sidebar") == "hidden") SetSidebar(false, save: false);
+            if (GetSetting("ui.preview") == "shown") SetPreview(true);
+            UpdateCommandStates();
         };
     }
 
@@ -149,6 +158,7 @@ public partial class MainWindow : Window
         {
             _needsRedraw = false;
             Desk.InvalidateVisual();
+            if (PreviewOn) PreviewCanvas.InvalidateVisual();
         }
     }
 
@@ -220,7 +230,7 @@ public partial class MainWindow : Window
                 }
                 case "link":
                 {
-                    var n = Node(L.T("링크 폴더"), ("none", 0L), "\uE71B");
+                    var n = Node(L.T("링크 폴더"), ("linkroot", 0L), "\uE71B");
                     foreach (var l in _folders.Where(x => x.ParentId == f.Id && x.Kind == "link"))
                         n.Items.Add(Node(l.Name, ("link", l.Id), "\uE8B7"));
                     FolderTree.Items.Add(n);
@@ -360,6 +370,8 @@ public partial class MainWindow : Window
             }
         }
         catch (CoreException ex) { Status(ex.Message, error: true); }
+        UpdatePreview(force: true);
+        UpdateCommandStates();
     }
 
     private long TargetFolder() => _view == ViewKind.Folder && _folderId != _sys.Trash ? _folderId : _sys.Workspace;
@@ -371,7 +383,9 @@ public partial class MainWindow : Window
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         switch (e.Key)
         {
+            case Key.Delete when InTrash: DeleteForever_Click(this, e); e.Handled = true; break;
             case Key.Delete: Trash_Click(this, e); e.Handled = true; break;
+            case Key.D when ctrl: Duplicate_Click(this, e); e.Handled = true; break;
             case Key.F2: Rename_Click(this, e); e.Handled = true; break;
             case Key.A when ctrl: Desk.SelectAll(); e.Handled = true; break;
             case Key.Enter: Open_Click(this, e); e.Handled = true; break;
@@ -389,7 +403,11 @@ public partial class MainWindow : Window
             mi.Click += a;
             m.Items.Add(mi);
         }
-        if (doc is null)
+        if (doc is null && InTrash)
+        {
+            Item(L.T("휴지통 비우기"), EmptyTrash_Click);
+        }
+        else if (doc is null)
         {
             Item(L.T("가져오기…"), Import_Click);
             Item(L.T("격자 정렬"), ArrangeGrid_Click);
@@ -398,9 +416,23 @@ public partial class MainWindow : Window
         }
         else
         {
-            bool inTrash = _view == ViewKind.Folder && _folderId == _sys.Trash;
+            bool inTrash = InTrash;
+            if (inTrash)
+            {
+                Item(L.T("열기"), Open_Click);
+                Item(L.T("미리보기"), (_, _) => SetPreview(true));
+                m.Items.Add(new Separator());
+                Item(L.T("복원"), Restore_Click);
+                Item(L.T("영구 삭제"), DeleteForever_Click);
+                m.Items.Add(new Separator());
+                Item(L.T("휴지통 비우기"), EmptyTrash_Click);
+                m.IsOpen = true;
+                return;
+            }
             Item(L.T("열기"), Open_Click);
+            Item(L.T("미리보기"), (_, _) => SetPreview(true));
             Item(L.T("이름 바꾸기"), Rename_Click);
+            Item(L.T("복사"), Duplicate_Click, _view == ViewKind.Folder);
             m.Items.Add(new Separator());
             var print = new MenuItem { Header = L.T("인쇄"), IsEnabled = !inTrash };
             var toDesk = new MenuItem { Header = L.T("FastDesk로 인쇄 (데스크에 묶음으로)") };
@@ -414,7 +446,7 @@ public partial class MainWindow : Window
             Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1);
             Item(L.T("풀기"), Unbind_Click, doc.IsBinder);
             Item(L.T("하나로 합치기"), Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder);
-            Item(L.T("N쪽씩 분할…"), SplitEvery_Click, !doc.IsBinder);
+            Item(L.T("N쪽씩 분할…"), SplitEvery_Click, Desk.SelectedDocs.Any(d => !d.IsBinder && d.PageCount > 1));
             Item(L.T("오른쪽으로 회전"), RotateR_Click);
             Item(L.T("왼쪽으로 회전"), RotateL_Click);
             Item(L.T("태그…"), Tag_Click);
@@ -425,8 +457,7 @@ public partial class MainWindow : Window
             Item(L.T(".fdesk 저장…"), SavePackage_Click);
             Item(L.T("OCR 실행"), Ocr_Click);
             m.Items.Add(new Separator());
-            if (inTrash) Item(L.T("복원"), Restore_Click);
-            else Item(L.T("휴지통으로"), Trash_Click);
+            Item(L.T("휴지통으로"), Trash_Click);
         }
         m.IsOpen = true;
     }
@@ -498,7 +529,8 @@ public partial class MainWindow : Window
                 for (int n = 2; !used.Add(name); n++) name = $"{stem} ({n})";
                 var path = Path.Combine(dir, name + (package ? ".fdesk" : ".pdf"));
                 if (package) await _core.DoAsync("package.save", new { ids = new[] { d.Id }, path });
-                else await _core.DoAsync("export.pdf", new { ids = new[] { d.Id }, path, mode = "flatten" });
+                // A normal PDF everywhere, but it carries the FastDesk recipe: dragged back in, it is editable again.
+                else await _core.DoAsync("export.pdf_package", new { ids = new[] { d.Id }, path });
                 files.Add(path);
             }
         }
@@ -545,6 +577,36 @@ public partial class MainWindow : Window
         Status(L.T("스캔 문서를 수신함에 추가했습니다."));
     }
 
+    /// <summary>
+    /// Cards dropped onto another card are bound in drag order: the dragged documents first,
+    /// then the card they were dropped on (A onto B → 1. A, 2. B; then C onto that binder → 3. C).
+    /// The binder takes the place of the card underneath.
+    /// </summary>
+    private void BindOnto(IReadOnlyList<long> dragged, long target)
+    {
+        if (_view != ViewKind.Folder || InTrash) return;
+        var order = Desk.SelectedDocs.Where(d => dragged.Contains(d.Id)).OrderBy(d => d.Y).ThenBy(d => d.X).Select(d => d.Id).ToArray();
+        var t = Desk.Find(target);
+        if (t is { IsBinder: true })
+        {
+            if (Try(() => _core.Do("docs.add_to_binder", new { binder = target, ids = order })))
+            {
+                ReloadDocs();
+                Desk.Select(new[] { target });
+                Status(L.F("{0}개 문서를 묶음에 추가했습니다.", order.Length));
+            }
+            return;
+        }
+        long b = 0;
+        if (Try(() => b = _core.Call<long>("docs.bind", new { ids = order.Append(target).ToArray(), at = target })))
+        {
+            ReloadDocs();
+            Desk.Select(new[] { b });
+            Status(L.F("{0}개 문서를 묶었습니다.", order.Length + 1));
+        }
+        else ReloadDocs();
+    }
+
     private void Bind_Click(object s, RoutedEventArgs e)
     {
         var ids = SelectedIds();
@@ -574,11 +636,14 @@ public partial class MainWindow : Window
 
     private void SplitEvery_Click(object s, RoutedEventArgs e)
     {
-        var docs = Desk.SelectedDocs.Where(d => !d.IsBinder).ToList();
-        if (docs.Count == 0) return;
+        var docs = Desk.SelectedDocs.Where(d => !d.IsBinder && d.PageCount > 1).ToList();
+        if (docs.Count == 0) { Status(L.T("2페이지 이상인 문서를 선택하세요.")); return; }
         if (Dialogs.PromptInt(this, L.T("분할"), L.T("몇 페이지마다 나눌까요?"), 1) is not { } n) return;
-        foreach (var d in docs) Try(() => _core.Call<List<long>>("docs.split_every", new { id = d.Id, n }));
+        var parts = new List<long>();
+        foreach (var d in docs)
+            if (Try(() => parts.AddRange(_core.Call<List<long>>("docs.split_every", new { id = d.Id, n })))) parts.Add(d.Id);
         ReloadDocs();
+        Desk.Select(parts);
     }
 
     private void RotateSelected(int delta)
@@ -635,7 +700,8 @@ public partial class MainWindow : Window
     private void Trash_Click(object s, RoutedEventArgs e)
     {
         var ids = SelectedIds();
-        if (ids.Length == 0 || (_view == ViewKind.Folder && _folderId == _sys.Trash)) return;
+        if (InTrash) { DeleteForever_Click(s, e); return; }
+        if (ids.Length == 0) return;
         if (Try(() => _core.Do("docs.trash", new { ids }))) { ReloadDocs(); BuildTree(); Status(L.F("{0}개 항목을 휴지통으로 이동 (Ctrl+Z로 되돌리기)", ids.Length)); }
     }
 

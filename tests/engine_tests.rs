@@ -236,6 +236,8 @@ fn annotations_do_not_touch_source_and_export_matches() {
                 stroke: "#ff0000ff".into(),
                 width: 4.0,
                 fill: Some("#0000ffff".into()),
+                radius: None,
+                dash: None,
             },
         )
         .unwrap();
@@ -259,6 +261,7 @@ fn annotations_do_not_touch_source_and_export_matches() {
                 width: 3.0,
                 arrow_start: false,
                 arrow_end: true,
+                dash: None,
             },
         )
         .unwrap();
@@ -272,6 +275,10 @@ fn annotations_do_not_touch_source_and_export_matches() {
                 color: "#fff176ff".into(),
                 text: "check".into(),
                 collapsed: false,
+                shape: None,
+                text_color: None,
+                size: None,
+                border: None,
             },
         )
         .unwrap();
@@ -302,6 +309,7 @@ fn annotations_do_not_touch_source_and_export_matches() {
                 size: 14.0,
                 color: "#000000ff".into(),
                 background: None,
+                border: None,
             },
         )
         .unwrap();
@@ -429,6 +437,8 @@ fn pdf_with_intrinsic_rotation_and_image_pages() {
                 stroke: "#ff0000ff".into(),
                 width: 1.0,
                 fill: Some("#ff0000ff".into()),
+                radius: None,
+                dash: None,
             },
         )
         .unwrap();
@@ -545,6 +555,10 @@ fn fdesk_package_roundtrip_and_zip_compat() {
                 color: "#fff176ff".into(),
                 text: "메모".into(),
                 collapsed: true,
+                shape: None,
+                text_color: None,
+                size: None,
+                border: None,
             },
         )
         .unwrap();
@@ -1145,4 +1159,52 @@ fn mixed_paper_sizes_survive_bind_merge_print_and_export() {
         expected,
         "merged print"
     );
+}
+
+#[test]
+fn editable_pdf_drag_out_and_back_restores_annotations() {
+    require_pdfium!();
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(&dir.path().join("desk"));
+    let pdf = pdf_engine::sample_pdf(&[A4, A4], "Hybrid", None, 0).unwrap();
+    let d = desk
+        .import_bytes(&pdf, "hybrid.pdf", &ImportOptions::default())
+        .unwrap();
+    {
+        let mut db = desk.db.lock();
+        let p = db.pages(d).unwrap();
+        db.add_annotation(
+            p[0].id,
+            &AnnotationKind::Rect {
+                x: 10.0,
+                y: 10.0,
+                w: 100.0,
+                h: 60.0,
+                stroke: "#0a84ffff".into(),
+                width: 2.0,
+                fill: Some("#ffcc0040".into()),
+                radius: Some(8.0),
+                dash: Some("dash".into()),
+            },
+        )
+        .unwrap();
+    }
+    let out = dir.path().join("out.pdf");
+    desk.export_pdf_editable_package(&[d], &out).unwrap();
+    // Still a normal PDF with two pages …
+    let bytes = std::fs::read(&out).unwrap();
+    assert_eq!(pdf_engine::probe(&bytes, false).unwrap().pages.len(), 2);
+    // … and importing it brings the editable recipe back (annotation is not burned in).
+    let back = desk.import_file(&out, &ImportOptions::default()).unwrap();
+    assert_ne!(back, d);
+    let db = desk.db.lock();
+    let pages = db.pages(back).unwrap();
+    assert_eq!(pages.len(), 2);
+    let anns = db.annotations(pages[0].id).unwrap();
+    assert_eq!(anns.len(), 1);
+    assert!(
+        matches!(&anns[0].kind, AnnotationKind::Rect { dash: Some(s), radius: Some(_), .. } if s == "dash")
+    );
+    // the page source is the original PDF, not the flattened export
+    assert_eq!(pages[0].blob, db.pages(d).unwrap()[0].blob);
 }

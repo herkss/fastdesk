@@ -25,6 +25,8 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
 ChangesAssociations=yes
+SetupIconFile=..\ui\FastDesk.UI\Assets\fastdesk.ico
+UninstallDisplayIcon={app}\FastDesk.exe
 
 [Languages]
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
@@ -46,6 +48,7 @@ Name: "{autodesktop}\FastDesk"; Filename: "{app}\FastDesk.exe"; Tasks: desktopic
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.fdesk"; ValueType: string; ValueData: "FastDesk.Package"; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\FastDesk.Package"; ValueType: string; ValueData: "FastDesk Package"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\FastDesk.Package\DefaultIcon"; ValueType: string; ValueData: """{app}\FastDesk.exe"",0"
 Root: HKA; Subkey: "Software\Classes\FastDesk.Package\shell\open\command"; ValueType: string; ValueData: """{app}\FastDesk.exe"" ""%1"""
 
 [Run]

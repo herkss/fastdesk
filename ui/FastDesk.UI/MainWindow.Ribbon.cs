@@ -32,11 +32,14 @@ public partial class MainWindow
     private string _tab = "home";
     private bool _ribbonCollapsed;
 
-    private static readonly string[] DefaultQuick = { "undo", "redo", "import", "print_desk" };
+    private static readonly string[] DefaultQuick = { "undo", "redo", "import", "print_desk", "preview" };
+
+    /// <summary>Buttons of commands whose availability depends on the selection (ribbon + quick bar).</summary>
+    private readonly List<(string Id, ButtonBase Button)> _stateful = new();
 
     /// <summary>Commands offered in the quick-access drop-down (like Excel's short list).</summary>
     private static readonly string[] QuickMenuIds =
-        { "undo", "redo", "import", "open", "print_desk", "export_pdf", "bind", "unbind", "ocr", "trash", "settings", "help" };
+        { "undo", "redo", "import", "open", "preview", "sidebar", "print_desk", "export_pdf", "bind", "unbind", "ocr", "trash", "settings", "help" };
 
     private const string MineGroup = "내 단축 아이콘";
 
@@ -51,7 +54,7 @@ public partial class MainWindow
         }),
         ("home", "홈", new[]
         {
-            ("문서", new[] { "import", "open" }),
+            ("문서", new[] { "import", "open", "preview", "copy" }),
             ("묶음", new[] { "bind", "unbind", "merge", "split" }),
             ("회전", new[] { "rotate_l", "rotate_r" }),
             ("정렬", new[] { "grid", "stack" }),
@@ -68,11 +71,12 @@ public partial class MainWindow
         {
             ("새로 만들기", new[] { "new_folder", "link_folder" }),
             ("폴더", new[] { "rename_folder", "delete_folder" }),
-            ("휴지통", new[] { "empty_trash" }),
+            ("휴지통", new[] { "delete_forever", "empty_trash" }),
         }),
         ("view", "보기", new[]
         {
             ("확대/축소", new[] { "zoom_fit", "zoom_in", "zoom_out" }),
+            ("창", new[] { "preview", "sidebar" }),
             ("화면", new[] { "theme", "language", "dock", "ribbon" }),
         }),
         ("mine", "내 메뉴", new[]
@@ -94,6 +98,13 @@ public partial class MainWindow
         _custom = LoadJson<List<CustomShortcut>>("ui.shortcuts") ?? new();
         RegisterCustom();
         _quick = LoadJson<List<string>>("ui.quick") ?? DefaultQuick.ToList();
+        if (GetSetting("ui.quick_preview") != "1")
+        {
+            // new in this version: the preview icon joins an already customised quick bar once
+            if (!_quick.Contains("preview")) _quick.Add("preview");
+            SetSetting("ui.quick_preview", "1");
+            SetSetting("ui.quick", JsonSerializer.Serialize(_quick));
+        }
         var tab = GetSetting("ui.ribbon_tab");
         if (Tabs.Any(t => t.Id == tab)) _tab = tab!;
         _ribbonCollapsed = GetSetting("ui.ribbon") == "collapsed";
@@ -125,6 +136,10 @@ public partial class MainWindow
         C("exit", "종료", "", Exit_Click);
 
         C("open", "열기", "", Open_Click, "열기 (Enter)");
+        C("preview", "미리보기", "\uE8FF", Preview_Click, "선택한 문서를 오른쪽에서 페이지를 넘기며 보기 (Ctrl+P)");
+        C("sidebar", "폴더 창", "\uE700", ToggleSidebar_Click, "왼쪽 폴더 창 열기 / 닫기 (Ctrl+B)");
+        C("copy", "복사", "\uE8C8", Duplicate_Click, "선택 항목 복사 (Ctrl+D · Ctrl+드래그)");
+        C("delete_forever", "영구 삭제", "\uE74D", DeleteForever_Click, "휴지통에서 선택 항목을 영구 삭제");
         C("bind", "묶기", "", Bind_Click, "선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다");
         C("unbind", "풀기", "", Unbind_Click);
         C("merge", "합치기", "", Merge_Click, "하나의 문서로 병합");
@@ -164,6 +179,43 @@ public partial class MainWindow
         C("help", "도움말", "", Help_Click, "도움말 보기 (F1)");
         C("homepage", "홈페이지", "", Homepage_Click, "홈페이지 방문 (www.herks.co.kr)");
         C("about", "정보", "", About_Click, "FastDesk 정보");
+    }
+
+    /// <summary>Enable/disable selection-dependent icons (e.g. "N쪽씩 분할" needs a document with 2+ pages).</summary>
+    private void UpdateCommandStates()
+    {
+        var sel = Desk.SelectedDocs.ToList();
+        bool inTrash = InTrash;
+        bool Enabled(string id) => id switch
+        {
+            "split" => sel.Any(d => !d.IsBinder && d.PageCount > 1),
+            "unbind" => sel.Any(d => d.IsBinder),
+            "bind" => sel.Count > 1 && !inTrash,
+            "merge" => (sel.Count > 1 || sel.Any(d => d.IsBinder)) && !inTrash,
+            "restore" or "delete_forever" => inTrash && sel.Count > 0,
+            "copy" => sel.Count > 0 && !inTrash && _view == ViewKind.Folder,
+            _ => true,
+        };
+        foreach (var (id, b) in _stateful) b.IsEnabled = Enabled(id);
+        DockSplit.IsEnabled = Enabled("split");
+        DockUnbind.IsEnabled = Enabled("unbind");
+    }
+
+    private static readonly HashSet<string> StatefulIds = new() { "split", "unbind", "bind", "merge", "restore", "delete_forever", "copy" };
+
+    private void TrackState(string id, ButtonBase b, bool quick)
+    {
+        if (!StatefulIds.Contains(id)) return;
+        _stateful.Add((id, b));
+        (quick ? _statefulQuick : _statefulRibbon).Add(b);
+    }
+
+    private readonly HashSet<ButtonBase> _statefulQuick = new(), _statefulRibbon = new();
+
+    private void ForgetState(HashSet<ButtonBase> set)
+    {
+        _stateful.RemoveAll(x => set.Contains(x.Button));
+        set.Clear();
     }
 
     private void RegisterCustom()
@@ -245,6 +297,7 @@ public partial class MainWindow
 
     private void ShowTab(string id)
     {
+        ForgetState(_statefulRibbon);
         var tab = Tabs.First(t => t.Id == id);
         var strip = new StackPanel { Orientation = Orientation.Horizontal };
         bool first = true;
@@ -275,6 +328,7 @@ public partial class MainWindow
             g.Children.Add(new TextBlock { Text = L.T(group), Style = (Style)FindResource("RibbonGroupLabel") });
             strip.Children.Add(g);
         }
+        if (IsLoaded) Dispatcher.BeginInvoke(UpdateCommandStates);
         RibbonHost.Content = new ScrollViewer
         {
             Content = strip,
@@ -307,6 +361,7 @@ public partial class MainWindow
         b.Click += (_, _) => c.Run(b);
         b.ContextMenu = new ContextMenu();
         b.ContextMenuOpening += (_, _) => FillCommandMenu(b.ContextMenu, c, inQuickBar: false);
+        TrackState(c.Id, b, quick: false);
         return b;
     }
 
@@ -375,6 +430,7 @@ public partial class MainWindow
     private void BuildQuickBar()
     {
         QuickBar.Children.Clear();
+        ForgetState(_statefulQuick);
         foreach (var id in _quick)
         {
             if (!_commands.TryGetValue(id, out var c)) continue;
@@ -388,8 +444,10 @@ public partial class MainWindow
             b.Click += (_, _) => c.Run(b);
             b.ContextMenu = new ContextMenu();
             b.ContextMenuOpening += (_, _) => FillCommandMenu(b.ContextMenu, c, inQuickBar: true);
+            TrackState(c.Id, b, quick: true);
             QuickBar.Children.Add(b);
         }
+        if (IsLoaded) UpdateCommandStates();
     }
 
     /// <summary>The ▾ after the quick-access icons: tick commands on/off, or open the full editor.</summary>

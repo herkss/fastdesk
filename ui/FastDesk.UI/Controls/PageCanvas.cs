@@ -29,18 +29,27 @@ public sealed class PageCanvas : SKElement
     private bool _fitPending = true;
 
     public Tool Tool { get; set; } = Tool.Select;
-    public SKColor ToolColor { get; set; } = new(0xe5, 0x39, 0x35);
-    public float ToolWidth { get; set; } = 2;
-    public string StampStyle { get; set; } = "approved";
+    /// <summary>Options of every tool (colour, opacity, line style, shape, …).</summary>
+    public Dictionary<Tool, ToolStyle> Styles { get; set; } = Enum.GetValues<Tool>().ToDictionary(t => t, ToolStyle.DefaultFor);
+    public ToolStyle Current => Styles[Tool];
     public string? StampImageBlob { get; set; }
     public float StampImageAspect { get; set; } = 1;
-    public float TextSize { get; set; } = 12;
+    /// <summary>Read-only page (preview pane): no editing, wheel turns pages.</summary>
+    public bool ReadOnly { get; set; }
 
     public long? SelectedAnnotation { get; private set; }
+    /// <summary>Live preview of an annotation while its properties are being edited.</summary>
+    private Annotation? _override;
+    private static Annotation? _clipboard;
 
     public event Action? AnnotationsChanged;
     public event Action<CropRect>? CropRequested;
     public event Action<float>? ZoomChanged;
+    /// <summary>Right-click on the page outside annotations (screen point).</summary>
+    public event Action<Point>? PageMenuRequested;
+    /// <summary>Read-only mode: wheel / arrow keys ask for the previous (-1) or next (+1) page.</summary>
+    public event Action<int>? FlipRequested;
+    public event Action? OpenRequested;
 
     private enum Drag { None, Pan, Create, MoveAnn }
     private Drag _drag;
@@ -180,6 +189,7 @@ public sealed class PageCanvas : SKElement
         var shown = _drag == Drag.MoveAnn && SelectedAnnotation is { } sid
             ? _anns.Select(a => a.Id == sid ? Moved(a, _curSrc.X - _downSrc.X, _curSrc.Y - _downSrc.Y) : a).ToList()
             : _anns;
+        if (_override is { } ov) shown = shown.Select(a => a.Id == ov.Id ? ov : a).ToList();
         Paint.Annotations(c, shown, StampImage, SelectedAnnotation);
         if (_drag == Drag.Create) DrawPreview(c);
         c.Restore();
@@ -238,32 +248,39 @@ public sealed class PageCanvas : SKElement
         }
     }
 
-    private string Col => Paint.Hex(ToolColor);
-
     private Annotation? BuildAnnotation(bool preview)
     {
         var r = DragRect();
+        var st = Current;
         switch (Tool)
         {
             case Tool.Rect:
             case Tool.Ellipse:
                 if (!preview && (r.Width < 3 || r.Height < 3)) return null;
-                return new Annotation { Kind = Tool == Tool.Rect ? "rect" : "ellipse", X = r.Left, Y = r.Top, W = r.Width, H = r.Height, Stroke = Col, Width = ToolWidth };
+                return new Annotation
+                {
+                    Kind = Tool == Tool.Rect ? "rect" : "ellipse", X = r.Left, Y = r.Top, W = r.Width, H = r.Height,
+                    Stroke = st.MainHex, Width = st.Width, Fill = st.FillHex, Dash = st.DashValue,
+                    Radius = Tool == Tool.Rect && st.Radius > 0 ? st.Radius : null,
+                };
             case Tool.Mask:
                 if (!preview && (r.Width < 3 || r.Height < 3)) return null;
-                return new Annotation { Kind = "mask", X = r.Left, Y = r.Top, W = r.Width, H = r.Height, Color = "#ffffffff" };
+                return new Annotation { Kind = "mask", X = r.Left, Y = r.Top, W = r.Width, H = r.Height, Color = ToolStyle.Hex(st.Color, 1) };
             case Tool.Line:
             case Tool.Arrow:
                 if (!preview && SKPoint.Distance(_downSrc, _curSrc) < 3) return null;
-                return new Annotation { Kind = "line", X1 = _downSrc.X, Y1 = _downSrc.Y, X2 = _curSrc.X, Y2 = _curSrc.Y, Stroke = Col, Width = ToolWidth, ArrowEnd = Tool == Tool.Arrow };
+                return new Annotation
+                {
+                    Kind = "line", X1 = _downSrc.X, Y1 = _downSrc.Y, X2 = _curSrc.X, Y2 = _curSrc.Y, Stroke = st.MainHex, Width = st.Width,
+                    Dash = st.DashValue, ArrowStart = st.ArrowStart, ArrowEnd = st.ArrowEnd,
+                };
             case Tool.Highlight:
             {
-                var pts = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)
+                var pts = st.Straight || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)
                     ? new List<double[]> { new double[] { _downSrc.X, _downSrc.Y }, new double[] { _curSrc.X, _curSrc.Y } }
                     : _ink.ToList();
                 if (pts.Count < 2) return null;
-                var hc = ToolColor.WithAlpha(0x80);
-                return new Annotation { Kind = "highlight", Points = pts, Color = Paint.Hex(hc), Width = Math.Max(6, ToolWidth * 5) };
+                return new Annotation { Kind = "highlight", Points = pts, Color = st.MainHex, Width = st.Width };
             }
             case Tool.Text:
                 if (!preview) return null; // created after the text prompt
@@ -277,6 +294,12 @@ public sealed class PageCanvas : SKElement
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
+        if (ReadOnly && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            FlipRequested?.Invoke(e.Delta > 0 ? -1 : 1);
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
             SetZoom(_zoom * (e.Delta > 0 ? 1.15f : 1 / 1.15f), e.GetPosition(this));
         else
@@ -309,10 +332,18 @@ public sealed class PageCanvas : SKElement
             CaptureMouse();
             return;
         }
+        if (ReadOnly)
+        {
+            if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2) { OpenRequested?.Invoke(); return; }
+            if (e.ChangedButton == MouseButton.Right) { PageMenuRequested?.Invoke(_downScreen); return; }
+            if (e.ChangedButton == MouseButton.Left) { _drag = Drag.Pan; CaptureMouse(); }
+            return;
+        }
         if (e.ChangedButton == MouseButton.Right)
         {
             var hit = HitAnnotation(_downSrc);
             if (hit is not null) ShowAnnotationMenu(hit);
+            else PageMenuRequested?.Invoke(_downScreen);
             return;
         }
         if (e.ChangedButton != MouseButton.Left) return;
@@ -331,23 +362,41 @@ public sealed class PageCanvas : SKElement
             }
             case Tool.Sticky:
             {
+                var st = Current;
                 var text = Dialogs.Prompt(Window.GetWindow(this), L.T("포스트잇"), L.T("메모 내용:"), "", multiline: true);
                 if (text is null) return;
-                Commit(new Annotation { Kind = "sticky", X = _downSrc.X, Y = _downSrc.Y, W = 150, H = 100, Text = text, Color = Paint.Hex(ToolColor.WithAlpha(255)), Collapsed = false });
+                Commit(new Annotation
+                {
+                    Kind = "sticky", X = _downSrc.X, Y = _downSrc.Y, W = st.BoxW, H = st.BoxH, Text = text, Collapsed = false,
+                    Color = st.MainHex, TextColor = ToolStyle.Hex(st.TextColor, 1), Size = st.FontSize,
+                    Shape = st.Shape == "square" ? null : st.Shape, Border = st.BorderHex,
+                });
                 return;
             }
             case Tool.Stamp:
+            {
+                var st = Current;
+                string text = "";
+                if (st.StampStyle == "custom")
+                {
+                    text = st.StampText.Length > 0 ? st.StampText : Dialogs.Prompt(Window.GetWindow(this), L.T("도장"), L.T("도장 문구:"), L.T("확인")) ?? "";
+                    if (text.Length == 0) return;
+                }
+                float w = (float)(140 * st.Scale), h = (float)(60 * st.Scale);
                 Commit(new Annotation
                 {
-                    Kind = "stamp", X = _downSrc.X - 70, Y = _downSrc.Y - 30, W = 140, H = 60, Style = StampStyle, Color = Col,
-                    Text = StampStyle == "custom" ? Dialogs.Prompt(Window.GetWindow(this), L.T("도장"), L.T("도장 문구:"), L.T("확인")) ?? "" : "",
-                    Date = StampStyle is "date" or "approved" or "received" ? DateTime.Now.ToString("yyyy-MM-dd") : null,
+                    Kind = "stamp", X = _downSrc.X - w / 2, Y = _downSrc.Y - h / 2, W = w, H = h, Style = st.StampStyle, Color = st.MainHex, Text = text,
+                    Date = st.StampDate || st.StampStyle == "date" ? DateTime.Now.ToString("yyyy-MM-dd") : null,
                 });
                 return;
+            }
             case Tool.ImageStamp:
+            {
                 if (StampImageBlob is null) { MessageBox.Show(L.T("먼저 도장 이미지를 선택하세요.")); return; }
-                Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = StampImageBlob, X = _downSrc.X - 50, Y = _downSrc.Y - 50 / StampImageAspect, W = 100, H = 100 / StampImageAspect, Text = "" });
+                float w = (float)Current.BoxW, h = w / StampImageAspect;
+                Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = StampImageBlob, X = _downSrc.X - w / 2, Y = _downSrc.Y - h / 2, W = w, H = h, Text = "" });
                 return;
+            }
             default:
                 _ink.Clear();
                 _ink.Add(new double[] { _downSrc.X, _downSrc.Y });
@@ -400,11 +449,17 @@ public sealed class PageCanvas : SKElement
             }
             else if (Tool == Tool.Text)
             {
+                var st = Current;
+                float size = (float)st.FontSize;
                 var r = DragRect();
-                if (r.Width < 20) r = SKRect.Create(r.Left, r.Top, 200, Math.Max(r.Height, TextSize * 2));
+                if (r.Width < 20) r = SKRect.Create(r.Left, r.Top, 200, Math.Max(r.Height, size * 2));
                 var text = Dialogs.Prompt(Window.GetWindow(this), L.T("텍스트 상자"), L.T("텍스트:"), "", multiline: true);
                 if (!string.IsNullOrEmpty(text))
-                    Commit(new Annotation { Kind = "text", X = r.Left, Y = r.Top, W = r.Width, H = Math.Max(r.Height, TextSize * 1.6f), Text = text, Size = TextSize, Color = Col });
+                    Commit(new Annotation
+                    {
+                        Kind = "text", X = r.Left, Y = r.Top, W = r.Width, H = Math.Max(r.Height, size * 1.6f), Text = text, Size = size, Color = st.MainHex,
+                        Background = st.FillHex, Border = st.Border is null or "none" ? null : ToolStyle.Hex(st.Border, 1),
+                    });
             }
             else if (BuildAnnotation(preview: false) is { } a) Commit(a);
         }
@@ -435,12 +490,14 @@ public sealed class PageCanvas : SKElement
         SelectedAnnotation = a.Id;
         InvalidateVisual();
         var menu = new System.Windows.Controls.ContextMenu();
-        void Item(string header, Action act)
+        void Item(string header, Action act, string? gesture = null)
         {
-            var mi = new System.Windows.Controls.MenuItem { Header = header };
+            var mi = new System.Windows.Controls.MenuItem { Header = header, InputGestureText = gesture ?? "" };
             mi.Click += (_, _) => { act(); AnnotationsChanged?.Invoke(); };
             menu.Items.Add(mi);
         }
+        void Sep() => menu.Items.Add(new System.Windows.Controls.Separator());
+        Item(L.T("속성…"), () => EditProperties(a));
         if (a.Kind == "sticky")
             Item(a.Collapsed == true ? L.T("펴기 (Expand)") : L.T("접기 (Fold)"), () =>
             {
@@ -449,21 +506,103 @@ public sealed class PageCanvas : SKElement
                 _core.UpdateAnnotation(a.Id, u);
             });
         if (a.Kind is "sticky" or "text" or "stamp") Item(L.T("텍스트 편집"), () => EditText(a));
+        Sep();
+        Item(L.T("잘라내기"), () => { _clipboard = a; _core.Do("annots.delete", new { ids = new[] { a.Id } }); }, "Ctrl+X");
+        Item(L.T("복사"), () => _clipboard = a, "Ctrl+C");
+        if (_clipboard is not null) Item(L.T("붙여넣기"), () => Paste(null), "Ctrl+V");
+        Item(L.T("복제"), () => Paste(a), "Ctrl+D");
+        Sep();
         Item(L.T("맨 앞으로"), () => _core.Do("annots.restack", new { id = a.Id, front = true }));
         Item(L.T("맨 뒤로"), () => _core.Do("annots.restack", new { id = a.Id, front = false }));
-        Item(L.T("색상을 현재 색으로"), () =>
+        var tool = ToolStyle.ToolFor(a);
+        if (tool != Tool.Select)
         {
-            var u = a.ToPayload();
-            if (u.Kind is "rect" or "ellipse" or "line") u.Stroke = Col; else if (u.Kind == "highlight") u.Color = Paint.Hex(ToolColor.WithAlpha(0x80)); else u.Color = Col;
-            _core.UpdateAnnotation(a.Id, u);
-        });
-        Item(L.T("삭제"), () => _core.Do("annots.delete", new { ids = new[] { a.Id } }));
+            Item(L.T("현재 도구 스타일 적용"), () => _core.UpdateAnnotation(a.Id, Styles[tool].ApplyTo(a)));
+            Item(L.T("이 스타일을 도구 기본값으로"), () => Styles[tool] = MergeStyle(Styles[tool], ToolStyle.FromAnnotation(a)));
+        }
+        Sep();
+        Item(L.T("삭제"), () => _core.Do("annots.delete", new { ids = new[] { a.Id } }), "Del");
         menu.IsOpen = true;
+    }
+
+    /// <summary>Keep tool-only settings (sizes, stamp image width) when adopting an annotation's look.</summary>
+    private static ToolStyle MergeStyle(ToolStyle tool, ToolStyle from)
+    {
+        from.BoxW = tool.BoxW;
+        from.BoxH = tool.BoxH;
+        from.Straight = tool.Straight;
+        from.Scale = tool.Scale;
+        return from;
+    }
+
+    public Annotation? Selected => SelectedAnnotation is { } id ? _anns.FirstOrDefault(a => a.Id == id) : null;
+
+    /// <summary>Property sheet of an annotation with live preview; committed as one undo step on close.</summary>
+    public void EditProperties(Annotation a)
+    {
+        if (_core is null) return;
+        var tool = ToolStyle.ToolFor(a);
+        if (!ToolOptions.HasOptions(tool)) return;
+        var st = ToolStyle.FromAnnotation(a);
+        bool dirty = false;
+        var sheet = ToolOptions.Build(tool, st, () =>
+        {
+            dirty = true;
+            _override = st.ApplyTo(a);
+            InvalidateVisual();
+        }, title: L.F("{0} 속성", ToolOptions.ToolName(tool)));
+        ToolOptions.Show(this, sheet, System.Windows.Controls.Primitives.PlacementMode.MousePoint, () =>
+        {
+            var u = _override;
+            _override = null;
+            if (dirty && u is not null)
+            {
+                try { _core.UpdateAnnotation(a.Id, u); } catch (CoreException) { }
+                AnnotationsChanged?.Invoke();
+            }
+            InvalidateVisual();
+        });
+    }
+
+    public void CopySelected(bool cut)
+    {
+        if (_core is null || Selected is not { } a) return;
+        _clipboard = a;
+        if (cut)
+        {
+            _core.Do("annots.delete", new { ids = new[] { a.Id } });
+            SelectedAnnotation = null;
+            AnnotationsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Paste the clipboard (or duplicate <paramref name="source"/>) slightly offset, onto this page.</summary>
+    public void Paste(Annotation? source)
+    {
+        if (_core is null || _page is null || (source ?? _clipboard) is not { } a) return;
+        var copy = Moved(a, 12, 12);
+        copy.Id = 0;
+        copy.PageId = _page.Id;
+        if (source is null) _clipboard = copy;
+        Commit(copy);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.Key == Key.Space) _spaceDown = true;
+        if (ReadOnly)
+        {
+            if (e.Key is Key.Right or Key.Down or Key.PageDown) { FlipRequested?.Invoke(1); e.Handled = true; }
+            if (e.Key is Key.Left or Key.Up or Key.PageUp) { FlipRequested?.Invoke(-1); e.Handled = true; }
+            if (e.Key == Key.Enter) { OpenRequested?.Invoke(); e.Handled = true; }
+            base.OnKeyDown(e);
+            return;
+        }
+        bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        if (ctrl && e.Key == Key.C) { CopySelected(cut: false); e.Handled = true; }
+        if (ctrl && e.Key == Key.X) { CopySelected(cut: true); e.Handled = true; }
+        if (ctrl && e.Key == Key.V) { Paste(null); e.Handled = true; }
+        if (ctrl && e.Key == Key.D && Selected is { } dup) { Paste(dup); e.Handled = true; }
         if (e.Key == Key.Delete && SelectedAnnotation is { } id && _core is not null)
         {
             _core.Do("annots.delete", new { ids = new[] { id } });

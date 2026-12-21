@@ -123,6 +123,15 @@ public sealed class Annotation
     public string? Style { get; set; } // approved|rejected|received|confidential|date|custom|image
     public string? Date { get; set; }
     public string? ImageBlob { get; set; }
+    /// <summary>Post-it outline: square | rounded | folded.</summary>
+    public string? Shape { get; set; }
+    public string? TextColor { get; set; }
+    /// <summary>Outline colour of post-its and text boxes.</summary>
+    public string? Border { get; set; }
+    /// <summary>Corner radius of rectangles.</summary>
+    public double? Radius { get; set; }
+    /// <summary>Line style: null/solid | dash | dot.</summary>
+    public string? Dash { get; set; }
 
     /// <summary>Payload for annots.add/update (no id/page/z).</summary>
     public Annotation ToPayload()

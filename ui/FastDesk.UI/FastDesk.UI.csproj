@@ -12,6 +12,7 @@
     <RootNamespace>FastDesk.UI</RootNamespace>
     <AssemblyName>FastDesk</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\fastdesk.ico</ApplicationIcon>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <Platforms>x64;AnyCPU</Platforms>
     <!-- Allows compiling on Linux CI/dev boxes; running still requires Windows. -->
@@ -28,6 +29,11 @@
     <PackageReference Include="SkiaSharp" Version="3.119.0" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="3.119.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\fastdesk.ico" />
+    <Resource Include="Assets\fastdesk.png" />
   </ItemGroup>
 
   <ItemGroup>

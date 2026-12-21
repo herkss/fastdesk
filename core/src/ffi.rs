@@ -347,9 +347,27 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
                 ids: Vec<Id>,
                 #[serde(default)]
                 name: Option<String>,
+                #[serde(default)]
+                at: Option<Id>,
             }
             let x: A = args(a)?;
-            ok(with_db(d, |db| db.bind(&x.ids, x.name.as_deref()))?)
+            ok(with_db(d, |db| {
+                db.bind_at(&x.ids, x.name.as_deref(), x.at)
+            })?)
+        }
+        "docs.duplicate" => {
+            #[derive(Deserialize)]
+            struct A {
+                items: Vec<(Id, f64, f64)>,
+            }
+            let x: A = args(a)?;
+            ok(with_db(d, |db| db.duplicate(&x.items))?)
+        }
+        "docs.delete" => {
+            let x: IdsArg = args(a)?;
+            let n = with_db(d, |db| db.delete_permanently(&x.ids))?;
+            let _ = d.collect_garbage();
+            ok(n)
         }
         "docs.unbind" => {
             let x: IdArg = args(a)?;
@@ -381,12 +399,7 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
                 ids: Vec<Id>,
             }
             let x: A = args(a)?;
-            ok(with_db(d, |db| {
-                for id in &x.ids {
-                    db.append_to_binder(x.binder, *id)?;
-                }
-                Ok(())
-            })?)
+            ok(with_db(d, |db| db.add_to_binder(x.binder, &x.ids))?)
         }
         "docs.merge" => {
             #[derive(Deserialize)]
@@ -709,6 +722,15 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: A = args(a)?;
             ok(d.export_pdf(&x.ids, std::path::Path::new(&x.path), x.mode)?)
         }
+        "export.pdf_package" => {
+            #[derive(Deserialize)]
+            struct A {
+                ids: Vec<Id>,
+                path: String,
+            }
+            let x: A = args(a)?;
+            ok(d.export_pdf_editable_package(&x.ids, std::path::Path::new(&x.path))?)
+        }
         "export.images" => {
             #[derive(Deserialize)]
             struct A {
@@ -849,13 +871,17 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
                 path: String,
                 #[serde(default)]
                 dpi: Option<f64>,
+                #[serde(default)]
+                annotated: bool,
             }
             let x: A = args(a)?;
-            let (w, h) = d.render_page_png(
-                x.page,
-                x.dpi.unwrap_or(300.0),
-                std::path::Path::new(&x.path),
-            )?;
+            let path = std::path::Path::new(&x.path);
+            let dpi = x.dpi.unwrap_or(300.0);
+            let (w, h) = if x.annotated {
+                d.render_page_png_annotated(x.page, dpi, path)?
+            } else {
+                d.render_page_png(x.page, dpi, path)?
+            };
             ok(json!({ "width": w, "height": h }))
         }
         "gc" => ok(d.collect_garbage()?),

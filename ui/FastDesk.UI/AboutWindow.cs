@@ -56,17 +56,12 @@ public sealed class AboutWindow : Window
 
         var root = new StackPanel { Margin = new Thickness(28, 26, 28, 18) };
 
-        var tile = new Border { Width = 76, Height = 76, CornerRadius = new CornerRadius(20), HorizontalAlignment = HorizontalAlignment.Center };
-        tile.SetResourceReference(Border.BackgroundProperty, "Accent");
-        tile.SetResourceReference(EffectProperty, "CardShadow");
-        tile.Child = new TextBlock
+        var tile = new System.Windows.Controls.Image
         {
-            Text = "",
-            FontFamily = (FontFamily)FindResource("IconFont"),
-            FontSize = 38,
-            Foreground = Brushes.White,
+            Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/fastdesk.png")),
+            Width = 88,
+            Height = 88,
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
         };
         root.Children.Add(tile);
         root.Children.Add(Centered(new TextBlock { Text = "FastDesk", FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) }));

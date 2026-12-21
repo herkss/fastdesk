@@ -483,12 +483,14 @@ enum Prim {
     },
 }
 
+#[derive(Clone)]
 struct Sub {
     start: (f64, f64),
     segs: Vec<Seg>,
     close: bool,
 }
 
+#[derive(Clone, Copy)]
 enum Seg {
     Line(f64, f64),
     Bezier(f64, f64, f64, f64, f64, f64),
@@ -519,6 +521,190 @@ fn ellipse_sub(r: &Rect) -> Sub {
             Seg::Bezier(cx + ox, cy - ry, cx + rx, cy - oy, cx + rx, cy),
         ],
         close: true,
+    }
+}
+
+/// Rectangle with rounded corners (radius clamped to half the shorter side).
+fn rounded_rect_sub(r: &Rect, radius: f64) -> Sub {
+    let k = radius.min(r.w / 2.0).min(r.h / 2.0).max(0.0);
+    if k <= 0.0 {
+        return rect_sub(r);
+    }
+    let c = k * (1.0 - 0.552_284_75);
+    let (x0, y0, x1, y1) = (r.x, r.y, r.x + r.w, r.y + r.h);
+    Sub {
+        start: (x0 + k, y0),
+        segs: vec![
+            Seg::Line(x1 - k, y0),
+            Seg::Bezier(x1 - c, y0, x1, y0 + c, x1, y0 + k),
+            Seg::Line(x1, y1 - k),
+            Seg::Bezier(x1, y1 - c, x1 - c, y1, x1 - k, y1),
+            Seg::Line(x0 + k, y1),
+            Seg::Bezier(x0 + c, y1, x0, y1 - c, x0, y1 - k),
+            Seg::Line(x0, y0 + k),
+            Seg::Bezier(x0, y0 + c, x0 + c, y0, x0 + k, y0),
+        ],
+        close: true,
+    }
+}
+
+/// Post-it outline for a shape name: square (default), rounded, folded (dog-ear corner).
+fn sticky_sub(r: &Rect, shape: Option<&str>) -> Sub {
+    match shape {
+        Some("rounded") => rounded_rect_sub(r, r.w.min(r.h) * 0.12),
+        Some("folded") => {
+            let f = (r.w.min(r.h) * 0.2).min(18.0);
+            Sub {
+                start: (r.x, r.y),
+                segs: vec![
+                    Seg::Line(r.x + r.w, r.y),
+                    Seg::Line(r.x + r.w, r.y + r.h - f),
+                    Seg::Line(r.x + r.w - f, r.y + r.h),
+                    Seg::Line(r.x, r.y + r.h),
+                ],
+                close: true,
+            }
+        }
+        _ => rect_sub(r),
+    }
+}
+
+/// Dash pattern (on, off) in multiples of the line width: "dash" or "dot".
+fn dash_pattern(dash: Option<&str>, width: f64) -> Option<(f64, f64)> {
+    let w = width.max(0.5);
+    match dash {
+        Some("dash") => Some((w * 4.0, w * 2.5)),
+        Some("dot") => Some((w * 0.01, w * 2.0)),
+        _ => None,
+    }
+}
+
+/// Polyline approximation of a subpath (beziers sampled).
+fn flatten_sub(sub: &Sub) -> Vec<(f64, f64)> {
+    let mut pts = vec![sub.start];
+    let mut cur = sub.start;
+    for seg in &sub.segs {
+        match *seg {
+            Seg::Line(x, y) => {
+                pts.push((x, y));
+                cur = (x, y);
+            }
+            Seg::Bezier(x1, y1, x2, y2, x, y) => {
+                for i in 1..=16 {
+                    let t = i as f64 / 16.0;
+                    let u = 1.0 - t;
+                    let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+                    pts.push((
+                        a * cur.0 + b * x1 + c * x2 + d * x,
+                        a * cur.1 + b * y1 + c * y2 + d * y,
+                    ));
+                }
+                cur = (x, y);
+            }
+        }
+    }
+    if sub.close {
+        pts.push(sub.start);
+    }
+    pts
+}
+
+/// Split subpaths into dash pieces (PDF path objects are stroked solid).
+fn dashed(subs: Vec<Sub>, on: f64, off: f64) -> Vec<Sub> {
+    let mut out = vec![];
+    for sub in &subs {
+        let pts = flatten_sub(sub);
+        let (mut drawing, mut left) = (true, on);
+        let mut piece: Vec<(f64, f64)> = vec![pts[0]];
+        for w in pts.windows(2) {
+            let (mut a, b) = (w[0], w[1]);
+            let mut len = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+            while len > 1e-9 {
+                let step = left.min(len);
+                let t = step / len;
+                let p = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+                if drawing {
+                    piece.push(p);
+                }
+                left -= step;
+                len -= step;
+                a = p;
+                if left <= 1e-9 {
+                    if drawing && piece.len() > 1 {
+                        out.push(Sub {
+                            start: piece[0],
+                            segs: piece[1..].iter().map(|q| Seg::Line(q.0, q.1)).collect(),
+                            close: false,
+                        });
+                    }
+                    drawing = !drawing;
+                    left = if drawing { on } else { off };
+                    piece = vec![a];
+                }
+            }
+        }
+        if drawing && piece.len() > 1 {
+            out.push(Sub {
+                start: piece[0],
+                segs: piece[1..].iter().map(|q| Seg::Line(q.0, q.1)).collect(),
+                close: false,
+            });
+        }
+    }
+    out
+}
+
+fn visible(color: &str) -> bool {
+    parse_color(color).3 > 0
+}
+
+/// Filled + stroked outline, honouring a dash style and invisible (alpha 0) colours.
+fn shape_prims(
+    p: &mut Vec<Prim>,
+    sub: Sub,
+    stroke: &str,
+    width: f64,
+    fill: Option<&String>,
+    dash: Option<&str>,
+    round: bool,
+) {
+    let fill = fill.filter(|f| visible(f)).cloned();
+    let stroke_on = visible(stroke) && width > 0.0;
+    match dash_pattern(dash, width).filter(|_| stroke_on) {
+        Some((on, off)) => {
+            if let Some(f) = fill {
+                p.push(Prim::Path {
+                    subpaths: vec![Sub {
+                        start: sub.start,
+                        segs: sub.segs.clone(),
+                        close: sub.close,
+                    }],
+                    stroke: None,
+                    fill: Some(f),
+                    multiply: false,
+                    round: false,
+                });
+            }
+            p.push(Prim::Path {
+                subpaths: dashed(vec![sub], on, off),
+                stroke: Some((stroke.to_string(), width)),
+                fill: None,
+                multiply: false,
+                round: true,
+            });
+        }
+        None => {
+            if fill.is_none() && !stroke_on {
+                return;
+            }
+            p.push(Prim::Path {
+                subpaths: vec![sub],
+                stroke: stroke_on.then(|| (stroke.to_string(), width)),
+                fill,
+                multiply: false,
+                round,
+            });
+        }
     }
 }
 
@@ -637,6 +823,10 @@ fn annotation_prims(
             color,
             text,
             collapsed,
+            shape,
+            text_color,
+            size,
+            border,
         } => {
             let r = if *collapsed {
                 Rect {
@@ -653,15 +843,16 @@ fn annotation_prims(
                     h: *h,
                 }
             };
-            p.push(Prim::Path {
-                subpaths: vec![rect_sub(&r)],
-                stroke: Some(("#9e9d24ff".into(), 0.5)),
-                fill: Some(color.clone()),
-                multiply: false,
-                round: false,
-            });
+            let outline = if *collapsed {
+                rect_sub(&r)
+            } else {
+                sticky_sub(&r, shape.as_deref())
+            };
+            let border = border.clone().unwrap_or_else(|| "#9e9d24ff".into());
+            shape_prims(&mut p, outline, &border, 0.5, Some(color), None, false);
             if !*collapsed {
-                text_block(&mut p, &r, text, 9.0, "#212121ff", 4.0);
+                let tc = text_color.clone().unwrap_or_else(|| "#212121ff".into());
+                text_block(&mut p, &r, text, size.unwrap_or(9.0), &tc, 4.0);
             }
         }
         AnnotationKind::Highlight {
@@ -693,6 +884,7 @@ fn annotation_prims(
             size,
             color,
             background,
+            border,
             ..
         } => {
             let r = Rect {
@@ -701,14 +893,17 @@ fn annotation_prims(
                 w: *w,
                 h: *h,
             };
-            if let Some(bg) = background {
-                p.push(Prim::Path {
-                    subpaths: vec![rect_sub(&r)],
-                    stroke: None,
-                    fill: Some(bg.clone()),
-                    multiply: false,
-                    round: false,
-                });
+            if background.is_some() || border.is_some() {
+                let b = border.clone().unwrap_or_else(|| "#00000000".into());
+                shape_prims(
+                    &mut p,
+                    rect_sub(&r),
+                    &b,
+                    0.8,
+                    background.as_ref(),
+                    None,
+                    false,
+                );
             }
             text_block(&mut p, &r, text, *size, color, 2.0);
         }
@@ -720,19 +915,24 @@ fn annotation_prims(
             stroke,
             width,
             fill,
+            radius,
+            dash,
         } => {
-            p.push(Prim::Path {
-                subpaths: vec![rect_sub(&Rect {
-                    x: *x,
-                    y: *y,
-                    w: *w,
-                    h: *h,
-                })],
-                stroke: Some((stroke.clone(), *width)),
-                fill: fill.clone(),
-                multiply: false,
-                round: false,
-            });
+            let r = Rect {
+                x: *x,
+                y: *y,
+                w: *w,
+                h: *h,
+            };
+            shape_prims(
+                &mut p,
+                rounded_rect_sub(&r, radius.unwrap_or(0.0)),
+                stroke,
+                *width,
+                fill.as_ref(),
+                dash.as_deref(),
+                false,
+            );
         }
         AnnotationKind::Ellipse {
             x,
@@ -742,19 +942,23 @@ fn annotation_prims(
             stroke,
             width,
             fill,
+            dash,
         } => {
-            p.push(Prim::Path {
-                subpaths: vec![ellipse_sub(&Rect {
-                    x: *x,
-                    y: *y,
-                    w: *w,
-                    h: *h,
-                })],
-                stroke: Some((stroke.clone(), *width)),
-                fill: fill.clone(),
-                multiply: false,
-                round: false,
-            });
+            let r = Rect {
+                x: *x,
+                y: *y,
+                w: *w,
+                h: *h,
+            };
+            shape_prims(
+                &mut p,
+                ellipse_sub(&r),
+                stroke,
+                *width,
+                fill.as_ref(),
+                dash.as_deref(),
+                false,
+            );
         }
         AnnotationKind::Line {
             x1,
@@ -765,18 +969,14 @@ fn annotation_prims(
             width,
             arrow_start,
             arrow_end,
+            dash,
         } => {
-            p.push(Prim::Path {
-                subpaths: vec![Sub {
-                    start: (*x1, *y1),
-                    segs: vec![Seg::Line(*x2, *y2)],
-                    close: false,
-                }],
-                stroke: Some((stroke.clone(), *width)),
-                fill: None,
-                multiply: false,
-                round: true,
-            });
+            let line = Sub {
+                start: (*x1, *y1),
+                segs: vec![Seg::Line(*x2, *y2)],
+                close: false,
+            };
+            shape_prims(&mut p, line, stroke, *width, None, dash.as_deref(), true);
             let mut heads = vec![];
             if *arrow_end {
                 heads.push(arrow_head((*x2, *y2), (*x1, *y1), *width));
@@ -1390,12 +1590,45 @@ impl ImageFormat {
     }
 }
 
+/// Name of the FastDesk package embedded in "editable PDFs": the PDF opens anywhere as a
+/// normal document, and importing it back into FastDesk restores the editable recipe.
+pub const EMBEDDED_PACKAGE: &str = "FastDesk.fdesk";
+
+/// Add a file attachment to a PDF.
+pub fn attach_file(pdf: &[u8], name: &str, data: &[u8]) -> Result<Vec<u8>> {
+    let _guard = PDF_LOCK.lock();
+    let mut doc = pdfium()?.load_pdf_from_byte_slice(pdf, None)?;
+    doc.attachments_mut()
+        .create_attachment_from_bytes(name, data)?;
+    Ok(doc.save_to_bytes()?)
+}
+
+/// Bytes of the named file attachment, if the PDF has one.
+pub fn attachment(pdf: &[u8], name: &str) -> Result<Option<Vec<u8>>> {
+    let _guard = PDF_LOCK.lock();
+    let doc = pdfium()?.load_pdf_from_byte_slice(pdf, None)?;
+    for a in doc.attachments().iter() {
+        if a.name() == name {
+            return Ok(Some(a.save_to_bytes()?));
+        }
+    }
+    Ok(None)
+}
+
 /// Render every page of a (flattened) exported PDF to images.
 pub fn render_pdf_pages(pdf: &[u8], dpi: f64) -> Result<Vec<RgbaImage>> {
+    render_pdf_page_range(pdf, dpi, None)
+}
+
+/// Render all pages, or only page `only` (0-based).
+pub fn render_pdf_page_range(pdf: &[u8], dpi: f64, only: Option<usize>) -> Result<Vec<RgbaImage>> {
     let mut guard = PDF_LOCK.lock();
     let doc = pdfium()?.load_pdf_from_byte_slice(pdf, None)?;
     let mut out = vec![];
-    for page in doc.pages().iter() {
+    for (i, page) in doc.pages().iter().enumerate() {
+        if only.is_some_and(|o| o != i) {
+            continue;
+        }
         // Let short jobs (probes, thumbnails) interleave with long ones.
         parking_lot::MutexGuard::bump(&mut guard);
         let w = (page.width().value as f64 * dpi / PT_PER_IN)

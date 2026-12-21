@@ -156,7 +156,15 @@ public sealed class HelpWindow : Window
         [
             "[PDF]: 표준 PDF로 저장합니다. 주석을 페이지에 합치거나(플래튼) 편집 가능한 PDF 주석으로 남길 수 있습니다.",
             "[이미지]: 페이지별 PNG/JPEG/TIFF로 저장합니다. [.fdesk]: 원본과 편집 내용을 하나의 패키지로 저장합니다(.zip으로 바꾸면 원본 PDF를 꺼낼 수 있음).",
-            "카드를 탐색기나 바탕화면으로 끌어내면 PDF로 복사됩니다. Shift를 누른 채 끌면 .fdesk로 복사됩니다.",
+            "카드를 탐색기나 바탕화면으로 끌어내면 PDF로 복사됩니다. 이 PDF는 어디서나 일반 PDF로 열리고, 다시 FastDesk로 끌어오면 주석·묶음을 이어서 편집할 수 있습니다. Shift를 누른 채 끌면 .fdesk로 복사됩니다.",
+        ]),
+        new("작업 요령",
+        [
+            "문서를 선택하고 휠을 돌리면 그 문서를 중심으로 확대/축소됩니다. Ctrl을 누른 채 끌면 복사됩니다(Ctrl+D도 복사).",
+            "카드를 다른 카드 위로 끌면 아래 카드가 어두워지며 묶을 곳을 보여 줍니다. 끈 문서가 1번, 아래 문서가 2번이 되고, 묶음 위로 더 끌어오면 뒤에 차례로 붙습니다.",
+            "[미리보기](Ctrl+P)를 켜면 선택한 문서·묶음을 오른쪽에서 휠이나 ←/→로 넘겨 봅니다. 왼쪽 위 ☰ 버튼(Ctrl+B)으로 폴더 창을 닫고 엽니다.",
+            "뷰어의 도구(포스트잇·형광펜·사각형…)를 우클릭하면 배경색·투명도·모양·선 색·선 종류·채우기 등 옵션이 열립니다. 주석을 우클릭 → [속성…]으로 이미 그린 주석도 바꿀 수 있습니다.",
+            "휴지통에서는 Del 또는 우클릭 → [영구 삭제]로 지우고, 휴지통을 우클릭 → [휴지통 비우기]로 모두 지웁니다.",
         ]),
         new("설정 · 리본",
         [
@@ -172,7 +180,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+F", "검색"),
         ("Enter", "선택한 문서 열기"),
         ("F2", "이름 바꾸기"),
-        ("Del", "휴지통으로 (뷰어: 선택한 주석 삭제)"),
+        ("Del", "휴지통으로 (휴지통: 영구 삭제 · 뷰어: 선택한 주석 삭제)"),
         ("Ctrl+ + / Ctrl+ -", "확대 / 축소"),
         ("휠 · 휠 버튼 드래그", "확대/축소 · 화면 이동"),
         ("PageUp / PageDown", "뷰어: 이전 / 다음 페이지"),
@@ -180,6 +188,10 @@ public sealed class HelpWindow : Window
         ("Esc", "뷰어: 선택 도구로 돌아가기"),
         ("F1", "도움말"),
         ("Ctrl+F1", "리본 접기 / 펼치기"),
+        ("Ctrl+D · Ctrl+드래그", "복사"),
+        ("Ctrl+P", "미리보기 열기 / 닫기"),
+        ("Ctrl+B", "폴더 창 열기 / 닫기"),
+        ("Ctrl+C / X / V", "뷰어: 주석 복사 / 잘라내기 / 붙여넣기"),
     ],
     "제작: 허경수 (헉스) · www.herks.co.kr");
 
@@ -224,7 +236,15 @@ public sealed class HelpWindow : Window
         [
             "PDF: save as standard PDF, with annotations flattened into the page or kept as editable PDF annotations.",
             "Images: save each page as PNG / JPEG / TIFF. .fdesk: save originals and edits as one package (rename it to .zip to get the original PDFs).",
-            "Drag cards to Explorer or the desktop to copy them as PDFs; hold Shift to copy them as .fdesk.",
+            "Drag cards to Explorer or the desktop to copy them as PDFs. They open as normal PDFs anywhere, and dragged back into FastDesk their annotations and binders are editable again. Hold Shift to copy them as .fdesk.",
+        ]),
+        new("Tips",
+        [
+            "Select a card and turn the wheel to zoom around that card. Hold Ctrl while dragging to copy (Ctrl+D copies too).",
+            "Drag cards onto another card: the card underneath darkens to show where they will be bound. The dragged document becomes no. 1 and the one underneath no. 2; more cards dragged onto the binder are added in order.",
+            "Turn on Preview (Ctrl+P) to page through the selected document or binder on the right with the wheel or ←/→. The ☰ button at the top left (Ctrl+B) hides and shows the folder pane.",
+            "Right-click a viewer tool (post-it, highlighter, rectangle…) for its options: background, opacity, shape, line colour and style, fill and more. Right-click an annotation → Properties… to change one you already drew.",
+            "In the Trash, press Del or right-click → Delete Permanently; right-click the Trash → Empty Trash to remove everything.",
         ]),
         new("Settings · ribbon",
         [
@@ -240,7 +260,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+F", "Search"),
         ("Enter", "Open the selected document"),
         ("F2", "Rename"),
-        ("Del", "Move to trash (viewer: delete the selected annotation)"),
+        ("Del", "Move to trash (in the Trash: delete permanently · viewer: delete the selected annotation)"),
         ("Ctrl+ + / Ctrl+ -", "Zoom in / out"),
         ("Wheel · wheel-button drag", "Zoom · pan"),
         ("PageUp / PageDown", "Viewer: previous / next page"),
@@ -248,6 +268,10 @@ public sealed class HelpWindow : Window
         ("Esc", "Viewer: back to the select tool"),
         ("F1", "Help"),
         ("Ctrl+F1", "Collapse / expand the ribbon"),
+        ("Ctrl+D · Ctrl+drag", "Copy"),
+        ("Ctrl+P", "Show / hide preview"),
+        ("Ctrl+B", "Show / hide the folder pane"),
+        ("Ctrl+C / X / V", "Viewer: copy / cut / paste annotation"),
     ],
     "Made by 허경수 (Herks) · www.herks.co.kr");
 
@@ -292,7 +316,15 @@ public sealed class HelpWindow : Window
         [
             "[PDF]: 標準 PDF で保存します。注釈をページに統合 (フラット化) するか、編集可能な PDF 注釈として残せます。",
             "[画像]: ページごとに PNG/JPEG/TIFF で保存します。[.fdesk]: 原本と編集内容を 1 つのパッケージに保存します (.zip に変えると原本 PDF を取り出せます)。",
-            "カードをエクスプローラーやデスクトップへドラッグすると PDF としてコピーされます。Shift を押しながらだと .fdesk でコピーされます。",
+            "カードをエクスプローラーやデスクトップへドラッグすると PDF としてコピーされます。この PDF はどこでも通常の PDF として開け、FastDesk に戻すと注釈やバインダーを続けて編集できます。Shift を押しながらだと .fdesk でコピーされます。",
+        ]),
+        new("使い方のこつ",
+        [
+            "カードを選択してホイールを回すと、そのカードを中心に拡大/縮小します。Ctrl を押しながらドラッグするとコピーします (Ctrl+D でもコピー)。",
+            "カードを別のカードの上にドラッグすると、下のカードが暗くなり綴じ先を示します。ドラッグした文書が 1 番、下の文書が 2 番になり、バインダーにさらにドラッグすると順に後ろへ追加されます。",
+            "[プレビュー] (Ctrl+P) をオンにすると、選択した文書やバインダーを右側でホイールや ←/→ でめくって見られます。左上の ☰ ボタン (Ctrl+B) でフォルダーウィンドウを開閉します。",
+            "ビューアーのツール (付箋・蛍光ペン・四角形…) を右クリックすると、背景色・不透明度・形・線の色・線の種類・塗りつぶしなどのオプションが開きます。注釈を右クリック → [プロパティ…] で描いた注釈も変更できます。",
+            "ごみ箱では Del または右クリック → [完全に削除] で削除し、ごみ箱を右クリック → [ごみ箱を空にする] ですべて削除します。",
         ]),
         new("設定 · リボン",
         [
@@ -308,7 +340,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+F", "検索"),
         ("Enter", "選択した文書を開く"),
         ("F2", "名前の変更"),
-        ("Del", "ごみ箱へ移動 (ビューアー: 選択した注釈を削除)"),
+        ("Del", "ごみ箱へ移動 (ごみ箱: 完全に削除・ビューアー: 選択した注釈を削除)"),
         ("Ctrl+ + / Ctrl+ -", "拡大 / 縮小"),
         ("ホイール · ホイールボタンドラッグ", "拡大/縮小 · 画面移動"),
         ("PageUp / PageDown", "ビューアー: 前 / 次のページ"),
@@ -316,6 +348,10 @@ public sealed class HelpWindow : Window
         ("Esc", "ビューアー: 選択ツールに戻る"),
         ("F1", "ヘルプ"),
         ("Ctrl+F1", "リボンの折りたたみ / 展開"),
+        ("Ctrl+D · Ctrl+ドラッグ", "コピー"),
+        ("Ctrl+P", "プレビューの表示 / 非表示"),
+        ("Ctrl+B", "フォルダーウィンドウの表示 / 非表示"),
+        ("Ctrl+C / X / V", "ビューアー: 注釈のコピー / 切り取り / 貼り付け"),
     ],
     "制作: 허경수 (Herks) · www.herks.co.kr");
 
@@ -360,7 +396,15 @@ public sealed class HelpWindow : Window
         [
             "PDF: guarda un PDF estándar, con las anotaciones aplanadas en la página o como anotaciones PDF editables.",
             "Imágenes: guarda cada página como PNG / JPEG / TIFF. .fdesk: guarda originales y cambios en un paquete (cámbielo a .zip para extraer los PDF originales).",
-            "Arrastre tarjetas al Explorador o al escritorio para copiarlas como PDF; mantenga Mayús para copiarlas como .fdesk.",
+            "Arrastre tarjetas al Explorador o al escritorio para copiarlas como PDF. Se abren como PDF normales en cualquier sitio y, al arrastrarlos de nuevo a FastDesk, sus anotaciones y carpetas vuelven a ser editables. Mantenga Mayús para copiarlas como .fdesk.",
+        ]),
+        new("Consejos",
+        [
+            "Seleccione una tarjeta y gire la rueda para hacer zoom alrededor de ella. Mantenga Ctrl al arrastrar para copiar (Ctrl+D también copia).",
+            "Arrastre tarjetas sobre otra: la de abajo se oscurece para indicar dónde se encuadernarán. El documento arrastrado pasa a ser el n.º 1 y el de abajo el n.º 2; las tarjetas que arrastre después a la carpeta se añaden en orden.",
+            "Active Vista previa (Ctrl+P) para hojear a la derecha el documento o carpeta seleccionado con la rueda o ←/→. El botón ☰ de arriba a la izquierda (Ctrl+B) oculta y muestra el panel de carpetas.",
+            "Haga clic derecho en una herramienta del visor (nota, resaltador, rectángulo…) para ver sus opciones: fondo, opacidad, forma, color y estilo de línea, relleno, etc. Clic derecho en una anotación → Propiedades… para cambiar una ya dibujada.",
+            "En la papelera, pulse Supr o clic derecho → Eliminar definitivamente; clic derecho en la papelera → Vaciar papelera para borrarlo todo.",
         ]),
         new("Configuración · cinta",
         [
@@ -376,7 +420,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+F", "Buscar"),
         ("Intro", "Abrir el documento seleccionado"),
         ("F2", "Cambiar nombre"),
-        ("Supr", "Mover a la papelera (visor: eliminar la anotación seleccionada)"),
+        ("Supr", "Mover a la papelera (en la papelera: eliminar definitivamente · visor: eliminar la anotación seleccionada)"),
         ("Ctrl+ + / Ctrl+ -", "Acercar / Alejar"),
         ("Rueda · arrastrar con la rueda", "Zoom · desplazar"),
         ("RePág / AvPág", "Visor: página anterior / siguiente"),
@@ -384,6 +428,10 @@ public sealed class HelpWindow : Window
         ("Esc", "Visor: volver a la herramienta de selección"),
         ("F1", "Ayuda"),
         ("Ctrl+F1", "Contraer / expandir la cinta"),
+        ("Ctrl+D · Ctrl+arrastrar", "Copiar"),
+        ("Ctrl+P", "Mostrar / ocultar vista previa"),
+        ("Ctrl+B", "Mostrar / ocultar panel de carpetas"),
+        ("Ctrl+C / X / V", "Visor: copiar / cortar / pegar anotación"),
     ],
     "Creado por 허경수 (Herks) · www.herks.co.kr");
 
@@ -428,7 +476,15 @@ public sealed class HelpWindow : Window
         [
             "[PDF]：保存为标准 PDF，注释可以合并到页面（拼合）或保留为可编辑的 PDF 注释。",
             "[图像]：按页保存为 PNG/JPEG/TIFF。[.fdesk]：把原件和编辑内容保存为一个包（改名为 .zip 即可取出原始 PDF）。",
-            "把卡片拖到资源管理器或桌面即可复制为 PDF；按住 Shift 拖动则复制为 .fdesk。",
+            "把卡片拖到资源管理器或桌面即可复制为 PDF。该 PDF 在任何地方都能作为普通 PDF 打开，拖回 FastDesk 后可继续编辑注释和活页夹。按住 Shift 拖动则复制为 .fdesk。",
+        ]),
+        new("使用技巧",
+        [
+            "选中卡片后转动滚轮，会以该卡片为中心缩放。按住 Ctrl 拖动可复制（Ctrl+D 也可复制）。",
+            "把卡片拖到另一张卡片上时，下面的卡片会变暗，表示将装订到那里。拖动的文档为第 1 个，下面的文档为第 2 个；之后再拖到活页夹上的文档会依次追加。",
+            "打开 [预览]（Ctrl+P）后，可在右侧用滚轮或 ←/→ 逐页查看所选文档或活页夹。左上角的 ☰ 按钮（Ctrl+B）可显示或隐藏文件夹窗格。",
+            "右键单击查看器中的工具（便笺、荧光笔、矩形…）可打开选项：背景色、不透明度、形状、线条颜色与线型、填充等。右键单击批注 → [属性…] 可修改已绘制的批注。",
+            "在回收站中按 Del 或右键 → [永久删除]；右键单击回收站 → [清空回收站] 可全部删除。",
         ]),
         new("设置 · 功能区",
         [
@@ -444,7 +500,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+F", "搜索"),
         ("Enter", "打开所选文档"),
         ("F2", "重命名"),
-        ("Del", "移到回收站（查看器：删除所选注释）"),
+        ("Del", "移到回收站（回收站中：永久删除 · 查看器：删除所选注释）"),
         ("Ctrl+ + / Ctrl+ -", "放大 / 缩小"),
         ("滚轮 · 按住滚轮键拖动", "缩放 · 平移"),
         ("PageUp / PageDown", "查看器：上一页 / 下一页"),
@@ -452,6 +508,10 @@ public sealed class HelpWindow : Window
         ("Esc", "查看器：返回选择工具"),
         ("F1", "帮助"),
         ("Ctrl+F1", "折叠 / 展开功能区"),
+        ("Ctrl+D · Ctrl+拖动", "复制"),
+        ("Ctrl+P", "显示 / 隐藏预览"),
+        ("Ctrl+B", "显示 / 隐藏文件夹窗格"),
+        ("Ctrl+C / X / V", "查看器：复制 / 剪切 / 粘贴批注"),
     ],
     "作者：허경수 (Herks) · www.herks.co.kr");
 }

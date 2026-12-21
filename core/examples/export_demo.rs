@@ -34,6 +34,10 @@ fn main() {
             color: "#fff176ff".into(),
             text: "Please check the dimensions on this sheet.".into(),
             collapsed: false,
+            shape: None,
+            text_color: None,
+            size: None,
+            border: None,
         },
     );
     add(
@@ -46,6 +50,10 @@ fn main() {
             color: "#80deeaff".into(),
             text: "folded".into(),
             collapsed: true,
+            shape: None,
+            text_color: None,
+            size: None,
+            border: None,
         },
     );
     add(
@@ -73,6 +81,7 @@ fn main() {
             size: 13.0,
             color: "#1a237eff".into(),
             background: Some("#e3f2fdff".into()),
+            border: None,
         },
     );
     add(
@@ -85,6 +94,8 @@ fn main() {
             stroke: "#e53935ff".into(),
             width: 3.0,
             fill: None,
+            radius: None,
+            dash: None,
         },
     );
     add(
@@ -97,6 +108,7 @@ fn main() {
             stroke: "#43a047ff".into(),
             width: 3.0,
             fill: Some("#c8e6c980".into()),
+            dash: None,
         },
     );
     add(
@@ -110,6 +122,7 @@ fn main() {
             width: 2.5,
             arrow_start: false,
             arrow_end: true,
+            dash: None,
         },
     );
     add(

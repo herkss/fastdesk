@@ -409,6 +409,8 @@ fn undo_redo_every_operation() {
                             stroke: "#ff0000ff".into(),
                             width: 1.0,
                             fill: None,
+                            radius: None,
+                            dash: None,
                         },
                     )
                     .unwrap();
@@ -697,4 +699,79 @@ fn desk_is_closed_on_left_and_top() {
     assert_eq!((doc.x, doc.y), (0.0, 0.0), "migration on open");
     let (undo, _) = db.history().unwrap();
     assert_eq!(undo.len(), 2, "migration is not an undo step");
+}
+
+#[test]
+fn trash_bound_document_copy_and_delete_permanently() {
+    let (mut db, ws) = setup();
+    let sys = db.system_folders().unwrap();
+    let a = db
+        .create_document(ws, "A", &pages(&blob('a'), 2), None)
+        .unwrap();
+    let b = db
+        .create_document(ws, "B", &pages(&blob('b'), 1), None)
+        .unwrap();
+    let c = db
+        .create_document(ws, "C", &pages(&blob('c'), 1), None)
+        .unwrap();
+    // drag A onto B: A first, binder takes B's place
+    let bx = db.document(b).unwrap().x;
+    let binder = db.bind_at(&[a, b], None, Some(b)).unwrap();
+    assert_eq!(db.document(binder).unwrap().x, bx);
+    let kids: Vec<Id> = db
+        .binder_children(binder)
+        .unwrap()
+        .iter()
+        .map(|d| d.id)
+        .collect();
+    assert_eq!(kids, vec![a, b]);
+    // then C onto the binder: appended as third
+    db.add_to_binder(binder, &[c]).unwrap();
+    let kids: Vec<Id> = db
+        .binder_children(binder)
+        .unwrap()
+        .iter()
+        .map(|d| d.id)
+        .collect();
+    assert_eq!(kids, vec![a, b, c]);
+
+    // A document inside a binder (e.g. selected in tag view) can be trashed.
+    db.add_tag(&[b], "print").unwrap();
+    assert_eq!(db.documents_with_tag("print").unwrap().len(), 1);
+    db.trash(&[b]).unwrap();
+    assert!(db.documents_with_tag("print").unwrap().is_empty());
+    assert_eq!(db.document(b).unwrap().folder_id, Some(sys.trash));
+    assert_eq!(db.binder_children(binder).unwrap().len(), 2);
+    db.undo().unwrap();
+    assert_eq!(db.binder_children(binder).unwrap().len(), 3);
+
+    // Ctrl+drag copy: deep copy of the binder with its pages
+    let copies = db.duplicate(&[(binder, 500.0, 40.0)]).unwrap();
+    let cp = db.document(copies[0]).unwrap();
+    assert!(cp.kind == DocKind::Binder && cp.x == 500.0 && cp.page_count == 4);
+    assert_eq!(db.pages(copies[0]).unwrap()[0].blob, blob('a'));
+    db.undo().unwrap();
+    assert!(db.document(copies[0]).is_err());
+
+    // Permanent delete only from the trash
+    assert!(db.delete_permanently(&[binder]).is_err());
+    db.trash(&[binder]).unwrap();
+    assert_eq!(db.delete_permanently(&[binder]).unwrap(), 1);
+    assert!(db.document(binder).is_err() && db.document(a).is_err());
+    assert_eq!(db.list_documents(sys.trash).unwrap().len(), 0);
+}
+
+#[test]
+fn split_every_fans_out_like_unbind() {
+    let (mut db, ws) = setup();
+    let d = db
+        .create_document(ws, "D", &pages(&blob('d'), 3), None)
+        .unwrap();
+    let (x, y) = (db.document(d).unwrap().x, db.document(d).unwrap().y);
+    let parts = db.split_every(d, 1).unwrap();
+    for (i, p) in parts.iter().enumerate() {
+        let doc = db.document(*p).unwrap();
+        let k = (i + 1) as f64;
+        assert_eq!((doc.x, doc.y), (x + k * 34.0, y + k * 30.0));
+    }
 }

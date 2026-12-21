@@ -25,8 +25,21 @@ public static class WindowStyling
     /// <summary>COLORREF is 0x00BBGGRR.</summary>
     private static int ColorRef(Color c) => c.R | (c.G << 8) | (c.B << 16);
 
+    private static ImageSource? _icon;
+
+    /// <summary>The FastDesk program icon (title bar, taskbar, Alt+Tab).</summary>
+    public static ImageSource AppIcon => _icon ??= LoadIcon();
+
+    private static ImageSource LoadIcon()
+    {
+        var img = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/fastdesk.ico"));
+        img.Freeze();
+        return img;
+    }
+
     public static void Apply(Window w)
     {
+        try { w.Icon ??= AppIcon; } catch (Exception) { }
         var hwnd = new WindowInteropHelper(w).Handle;
         if (hwnd == IntPtr.Zero) return;
         var t = Themes.Current;
