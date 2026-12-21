@@ -14,6 +14,10 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
 
+# Tag builds publish a GitHub Release with the installer and the portable zip.
+permissions:
+  contents: write
+
 jobs:
   core-ubuntu:
     name: Core · Ubuntu (build · test · bench)
@@ -106,6 +110,14 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: FastDesk ${{ github.ref_name }}
+          body: |
+            FastDesk ${{ github.ref_name }} — PDF 가상 데스크 문서 관리 시스템 (Windows 10/11 x64)
+
+            - FastDesk-Setup-*.exe: 설치 프로그램 (권장)
+            - FastDesk-win-x64.zip: 설치 없이 압축을 풀어 실행하는 버전
+
+            코드 서명이 없어 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 [추가 정보 → 실행]을 누르세요.
           files: |
             dist/FastDesk-win-x64.zip
             dist/FastDesk-Setup-*.exe
