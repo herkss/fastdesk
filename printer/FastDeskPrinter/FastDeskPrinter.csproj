@@ -11,6 +11,10 @@
     <Platforms>x64;AnyCPU</Platforms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Version>0.1.0</Version>
+    <Product>FastDesk</Product>
+    <Authors>허경수 (Herks)</Authors>
+    <Company>Herks (www.herks.co.kr)</Company>
+    <Copyright>© 2026 허경수 (Herks). All rights reserved.</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

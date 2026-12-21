@@ -18,7 +18,7 @@
     </Window.Resources>
     <DockPanel>
         <!-- unified top bar: navigation · page operations · history/export -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource ToolbarBg}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1">
             <DockPanel Height="50" Margin="8,0">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource ToolButton}" Click="Prev_Click" ToolTip="이전 페이지 (PageUp)"><TextBlock Style="{StaticResource IconText}" Text="&#xE76B;" /></Button>
@@ -26,7 +26,7 @@
                     <Button Style="{StaticResource ToolButton}" Click="Next_Click" ToolTip="다음 페이지 (PageDown)"><TextBlock Style="{StaticResource IconText}" Text="&#xE76C;" /></Button>
                     <Border Style="{StaticResource VSep}" />
                     <Button Style="{StaticResource ToolButton}" Click="ZoomOut_Click"><TextBlock Style="{StaticResource IconText}" Text="&#xE71F;" /></Button>
-                    <TextBlock x:Name="ZoomLabel" VerticalAlignment="Center" MinWidth="46" TextAlignment="Center" Foreground="{StaticResource TextSecondary}" />
+                    <TextBlock x:Name="ZoomLabel" VerticalAlignment="Center" MinWidth="46" TextAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
                     <Button Style="{StaticResource ToolButton}" Click="ZoomIn_Click"><TextBlock Style="{StaticResource IconText}" Text="&#xE8A3;" /></Button>
                     <Button Style="{StaticResource ToolButton}" Content="쪽 맞춤" Click="FitPage_Click" />
                     <Button Style="{StaticResource ToolButton}" Content="폭 맞춤" Click="FitWidth_Click" />
@@ -66,7 +66,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- page strip (drag to reorder) -->
-            <Border Background="{StaticResource SidebarBg}">
+            <Border Background="{DynamicResource SidebarBg}">
                 <ListBox x:Name="PageList" SelectionMode="Extended" Padding="0,8"
                          SelectionChanged="PageList_SelectionChanged" AllowDrop="True"
                          PreviewMouseLeftButtonDown="PageList_PreviewMouseDown" PreviewMouseMove="PageList_PreviewMouseMove"
@@ -74,7 +74,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="2" HorizontalAlignment="Center">
-                                <Border Background="White" CornerRadius="3" Effect="{StaticResource CardShadow}" HorizontalAlignment="Center">
+                                <Border Background="White" CornerRadius="3" Effect="{DynamicResource CardShadow}" HorizontalAlignment="Center">
                                     <Image Source="{Binding Thumb}" Width="{Binding ThumbW}" Height="{Binding ThumbH}" Stretch="Fill">
                                         <Image.LayoutTransform>
                                             <RotateTransform Angle="{Binding Rotation}" />
@@ -82,13 +82,13 @@
                                     </Image>
                                 </Border>
                                 <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" FontSize="11" Margin="0,4,0,0"
-                                           Foreground="{StaticResource TextSecondary}" />
+                                           Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
             </Border>
-            <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{StaticResource Hairline}" />
+            <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{DynamicResource Hairline}" />
 
             <Grid Grid.Column="2" ClipToBounds="True">
                 <c:PageCanvas x:Name="Canvas" />
@@ -162,14 +162,14 @@
                                 <ComboBoxItem Tag="#8fd3ff">● 하늘 메모</ComboBoxItem>
                                 <ComboBoxItem Tag="#fff176">● 노랑 메모</ComboBoxItem>
                             </ComboBox>
-                            <TextBlock Text="굵기" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{StaticResource TextSecondary}" FontSize="12" />
+                            <TextBlock Text="굵기" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{DynamicResource TextSecondary}" FontSize="12" />
                             <Slider x:Name="WidthSlider" Width="90" Minimum="0.5" Maximum="12" Value="2" VerticalAlignment="Center" ValueChanged="Width_Changed" />
-                            <TextBlock Text="글자" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{StaticResource TextSecondary}" FontSize="12" />
+                            <TextBlock Text="글자" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{DynamicResource TextSecondary}" FontSize="12" />
                             <ComboBox x:Name="TextSizeBox" Width="58" IsEditable="True" Text="12" SelectionChanged="TextSize_Changed" LostFocus="TextSize_Changed">
                                 <ComboBoxItem>9</ComboBoxItem><ComboBoxItem>10</ComboBoxItem><ComboBoxItem>12</ComboBoxItem>
                                 <ComboBoxItem>14</ComboBoxItem><ComboBoxItem>18</ComboBoxItem><ComboBoxItem>24</ComboBoxItem><ComboBoxItem>36</ComboBoxItem>
                             </ComboBox>
-                            <TextBlock Text="도장" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{StaticResource TextSecondary}" FontSize="12" />
+                            <TextBlock Text="도장" VerticalAlignment="Center" Margin="10,0,4,0" Foreground="{DynamicResource TextSecondary}" FontSize="12" />
                             <ComboBox x:Name="StampStyle" Width="120" SelectedIndex="0" SelectionChanged="StampStyle_Changed">
                                 <ComboBoxItem Tag="approved">승인 APPROVED</ComboBoxItem>
                                 <ComboBoxItem Tag="rejected">반려 REJECTED</ComboBoxItem>

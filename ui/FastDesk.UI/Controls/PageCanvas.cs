@@ -54,6 +54,10 @@ public sealed class PageCanvas : SKElement
     {
         Focusable = true;
         ClipToBounds = true;
+        // Repaint with the new palette when the theme changes (subscribed only while on screen).
+        Action repaint = InvalidateVisual;
+        Loaded += (_, _) => Themes.Changed += repaint;
+        Unloaded += (_, _) => Themes.Changed -= repaint;
     }
 
     public void Attach(FastDeskCore core, TileImages tiles)
@@ -121,7 +125,7 @@ public sealed class PageCanvas : SKElement
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
     {
         var c = e.Surface.Canvas;
-        c.Clear(new SKColor(0xe8, 0xe8, 0xed));
+        c.Clear(Themes.Current.Sk(Themes.Current.ViewerBg));
         if (_page is null || _tiles is null) return;
         float dpi = ActualWidth > 0 ? e.Info.Width / (float)ActualWidth : 1;
         if (_fitPending && ActualWidth > 10)
@@ -327,7 +331,7 @@ public sealed class PageCanvas : SKElement
             }
             case Tool.Sticky:
             {
-                var text = Dialogs.Prompt(Window.GetWindow(this), "포스트잇", "메모 내용:", "", multiline: true);
+                var text = Dialogs.Prompt(Window.GetWindow(this), L.T("포스트잇"), L.T("메모 내용:"), "", multiline: true);
                 if (text is null) return;
                 Commit(new Annotation { Kind = "sticky", X = _downSrc.X, Y = _downSrc.Y, W = 150, H = 100, Text = text, Color = Paint.Hex(ToolColor.WithAlpha(255)), Collapsed = false });
                 return;
@@ -336,12 +340,12 @@ public sealed class PageCanvas : SKElement
                 Commit(new Annotation
                 {
                     Kind = "stamp", X = _downSrc.X - 70, Y = _downSrc.Y - 30, W = 140, H = 60, Style = StampStyle, Color = Col,
-                    Text = StampStyle == "custom" ? Dialogs.Prompt(Window.GetWindow(this), "도장", "도장 문구:", "확인") ?? "" : "",
+                    Text = StampStyle == "custom" ? Dialogs.Prompt(Window.GetWindow(this), L.T("도장"), L.T("도장 문구:"), L.T("확인")) ?? "" : "",
                     Date = StampStyle is "date" or "approved" or "received" ? DateTime.Now.ToString("yyyy-MM-dd") : null,
                 });
                 return;
             case Tool.ImageStamp:
-                if (StampImageBlob is null) { MessageBox.Show("먼저 도장 이미지를 선택하세요."); return; }
+                if (StampImageBlob is null) { MessageBox.Show(L.T("먼저 도장 이미지를 선택하세요.")); return; }
                 Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = StampImageBlob, X = _downSrc.X - 50, Y = _downSrc.Y - 50 / StampImageAspect, W = 100, H = 100 / StampImageAspect, Text = "" });
                 return;
             default:
@@ -398,7 +402,7 @@ public sealed class PageCanvas : SKElement
             {
                 var r = DragRect();
                 if (r.Width < 20) r = SKRect.Create(r.Left, r.Top, 200, Math.Max(r.Height, TextSize * 2));
-                var text = Dialogs.Prompt(Window.GetWindow(this), "텍스트 상자", "텍스트:", "", multiline: true);
+                var text = Dialogs.Prompt(Window.GetWindow(this), L.T("텍스트 상자"), L.T("텍스트:"), "", multiline: true);
                 if (!string.IsNullOrEmpty(text))
                     Commit(new Annotation { Kind = "text", X = r.Left, Y = r.Top, W = r.Width, H = Math.Max(r.Height, TextSize * 1.6f), Text = text, Size = TextSize, Color = Col });
             }
@@ -417,7 +421,7 @@ public sealed class PageCanvas : SKElement
     private void EditText(Annotation a)
     {
         if (_core is null || a.Kind is not ("sticky" or "text" or "stamp")) return;
-        var text = Dialogs.Prompt(Window.GetWindow(this), "편집", "텍스트:", a.Text ?? "", multiline: a.Kind != "stamp");
+        var text = Dialogs.Prompt(Window.GetWindow(this), L.T("편집"), L.T("텍스트:"), a.Text ?? "", multiline: a.Kind != "stamp");
         if (text is null) return;
         var u = a.ToPayload();
         u.Text = text;
@@ -438,22 +442,22 @@ public sealed class PageCanvas : SKElement
             menu.Items.Add(mi);
         }
         if (a.Kind == "sticky")
-            Item(a.Collapsed == true ? "펴기 (Expand)" : "접기 (Fold)", () =>
+            Item(a.Collapsed == true ? L.T("펴기 (Expand)") : L.T("접기 (Fold)"), () =>
             {
                 var u = a.ToPayload();
                 u.Collapsed = !(a.Collapsed ?? false);
                 _core.UpdateAnnotation(a.Id, u);
             });
-        if (a.Kind is "sticky" or "text" or "stamp") Item("텍스트 편집", () => EditText(a));
-        Item("맨 앞으로", () => _core.Do("annots.restack", new { id = a.Id, front = true }));
-        Item("맨 뒤로", () => _core.Do("annots.restack", new { id = a.Id, front = false }));
-        Item("색상을 현재 색으로", () =>
+        if (a.Kind is "sticky" or "text" or "stamp") Item(L.T("텍스트 편집"), () => EditText(a));
+        Item(L.T("맨 앞으로"), () => _core.Do("annots.restack", new { id = a.Id, front = true }));
+        Item(L.T("맨 뒤로"), () => _core.Do("annots.restack", new { id = a.Id, front = false }));
+        Item(L.T("색상을 현재 색으로"), () =>
         {
             var u = a.ToPayload();
             if (u.Kind is "rect" or "ellipse" or "line") u.Stroke = Col; else if (u.Kind == "highlight") u.Color = Paint.Hex(ToolColor.WithAlpha(0x80)); else u.Color = Col;
             _core.UpdateAnnotation(a.Id, u);
         });
-        Item("삭제", () => _core.Do("annots.delete", new { ids = new[] { a.Id } }));
+        Item(L.T("삭제"), () => _core.Do("annots.delete", new { ids = new[] { a.Id } }));
         menu.IsOpen = true;
     }
 

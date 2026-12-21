@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        L.Apply(this);
+        BuildThemeAndLanguageMenus();
         _tiles = new TileImages(_core, capacity: 1500);
         Desk.Attach(_tiles);
         Desk.OpenRequested += d => OpenViewer(d.Id, 0);
@@ -45,11 +47,11 @@ public partial class MainWindow : Window
             if (_view != ViewKind.Folder) return;
             Try(() => _core.Call<long>("docs.bind", new { ids = new[] { target }.Concat(ids).ToArray() }));
             ReloadDocs();
-            Status($"{ids.Count + 1}개 문서를 묶었습니다.");
+            Status(L.F("{0}개 문서를 묶었습니다.", ids.Count + 1));
         };
         Desk.FilesDropped += (files, at, binder) => ImportFiles(files, new[] { (double)at.X, at.Y }, binder);
         Desk.DragOutRequested += DragCardsOut;
-        Desk.SelectionChanged += () => Status(Desk.Selected.Count > 0 ? $"{Desk.Selected.Count}개 선택" : "");
+        Desk.SelectionChanged += () => Status(Desk.Selected.Count > 0 ? L.F("{0}개 선택", Desk.Selected.Count) : "");
         Desk.ContextRequested += (doc, pt) => ShowCardMenu(doc);
         Desk.KeyDown += Desk_KeyDown;
 
@@ -75,7 +77,7 @@ public partial class MainWindow : Window
     private void Status(string s, bool error = false)
     {
         StatusText.Text = s;
-        StatusText.Foreground = error ? Brushes.Firebrick : Brushes.Black;
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, error ? "ErrorText" : "TextPrimary");
     }
 
     private bool Try(Action a)
@@ -101,7 +103,7 @@ public partial class MainWindow : Window
         {
             var s = _core.Status();
             var ocr = s.Ocr ? "Tesseract" : "Windows OCR";
-            EngineText.Text = $"엔진 {FastDeskCore.Version} · PDFium {(s.Pdfium ? "✓" : "✗")} · OCR {ocr} · 타일 캐시 {s.Tiles.L1Bytes >> 20}/{s.Tiles.L1Capacity >> 20} MB · 대기 {s.Tiles.Queued + s.TextPending}";
+            EngineText.Text = L.F("엔진 {0} · PDFium {1} · OCR {2} · 타일 캐시 {3}/{4} MB · 대기 {5}", FastDeskCore.Version, s.Pdfium ? "✓" : "✗", ocr, s.Tiles.L1Bytes >> 20, s.Tiles.L1Capacity >> 20, s.Tiles.Queued + s.TextPending);
         }
         catch (CoreException) { }
     }
@@ -126,11 +128,11 @@ public partial class MainWindow : Window
                     if (e.Source == "printer")
                     {
                         var where = _folders.FirstOrDefault(f => f.Id == e.FolderId) is { } tf
-                            ? tf.Kind switch { "workspace" => "작업 공간", "inbox" => "수신함", _ => tf.Name } : "";
-                        Status($"인쇄 도착: {e.Name} → {where} 인쇄 묶음 ({e.ElapsedMs:0} ms)");
+                            ? tf.Kind switch { "workspace" => L.T("작업 공간"), "inbox" => L.T("수신함"), _ => tf.Name } : "";
+                        Status(L.F("인쇄 도착: {0} → {1} 인쇄 묶음 ({2:0} ms)", e.Name, where, e.ElapsedMs));
                         FlashTaskbar();
                     }
-                    else Status($"가져옴: {e.Name} ({e.ElapsedMs:0} ms)");
+                    else Status(L.F("가져옴: {0} ({1:0} ms)", e.Name, e.ElapsedMs));
                     break;
                 case "changed":
                     reload = true;
@@ -175,12 +177,17 @@ public partial class MainWindow : Window
             var row = new DockPanel();
             if (badge is not null)
             {
-                var b = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 0, 6, 1), Background = (Brush)FindResource("AccentSoft"), Margin = new Thickness(6, 0, 4, 0) };
-                b.Child = new TextBlock { Text = badge, FontSize = 11, Foreground = (Brush)FindResource("Accent") };
+                var b = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(6, 0, 4, 0) };
+                b.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
+                var bt = new TextBlock { Text = badge, FontSize = 11 };
+                bt.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+                b.Child = bt;
                 DockPanel.SetDock(b, Dock.Right);
                 row.Children.Add(b);
             }
-            row.Children.Add(new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 14, Foreground = (Brush)FindResource("Accent"), Width = 22, VerticalAlignment = VerticalAlignment.Center });
+            var icon = new TextBlock { Text = glyph, FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 14, Width = 22, VerticalAlignment = VerticalAlignment.Center };
+            icon.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            row.Children.Add(icon);
             row.Children.Add(new TextBlock { Text = header, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             return new TreeViewItem { Header = row, Tag = tag, IsExpanded = true };
         }
@@ -199,7 +206,7 @@ public partial class MainWindow : Window
             {
                 case "workspace":
                 {
-                    var n = Node("작업 공간", ("folder", f.Id), "\uE80F");
+                    var n = Node(L.T("작업 공간"), ("folder", f.Id), "\uE80F");
                     AddChildren(n, f.Id);
                     FolderTree.Items.Add(n);
                     break;
@@ -208,12 +215,12 @@ public partial class MainWindow : Window
                 {
                     int count = 0;
                     try { count = _core.Documents(f.Id).Count; } catch (CoreException) { }
-                    FolderTree.Items.Add(Node("가상 프린터 수신함", ("folder", f.Id), "\uE749", count > 0 ? count.ToString() : null));
+                    FolderTree.Items.Add(Node(L.T("가상 프린터 수신함"), ("folder", f.Id), "\uE749", count > 0 ? count.ToString() : null));
                     break;
                 }
                 case "link":
                 {
-                    var n = Node("링크 폴더", ("none", 0L), "\uE71B");
+                    var n = Node(L.T("링크 폴더"), ("none", 0L), "\uE71B");
                     foreach (var l in _folders.Where(x => x.ParentId == f.Id && x.Kind == "link"))
                         n.Items.Add(Node(l.Name, ("link", l.Id), "\uE8B7"));
                     FolderTree.Items.Add(n);
@@ -221,14 +228,14 @@ public partial class MainWindow : Window
                 }
                 case "tags":
                 {
-                    var n = Node("태그", ("none", 0L), "\uE8EC");
+                    var n = Node(L.T("태그"), ("none", 0L), "\uE8EC");
                     foreach (var t in _core.Tags())
                         n.Items.Add(Node(t.Name, ("tag", t.Name), "\uE8EC", t.Count.ToString()));
                     FolderTree.Items.Add(n);
                     break;
                 }
                 case "trash":
-                    FolderTree.Items.Add(Node("휴지통", ("folder", f.Id), "\uE74D"));
+                    FolderTree.Items.Add(Node(L.T("휴지통"), ("folder", f.Id), "\uE74D"));
                     break;
             }
         }
@@ -296,22 +303,21 @@ public partial class MainWindow : Window
             if (!PrinterSetup.AgentAvailable || _core.Call<string?>("settings.get", new { key = "printer.prompted" }) == "1") return;
             _core.Do("settings.set", new { key = "printer.prompted", value = "1" });
             if (MessageBox.Show(this,
-                    "FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, " +
-                    "인쇄한 문서가 지금 보고 있는 데스크에 인쇄 묶음으로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)",
-                    "FastDesk 프린터", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    L.T("FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, 인쇄한 문서가 지금 보고 있는 데스크에 인쇄 묶음으로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)"),
+                    L.T("FastDesk 프린터"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             await InstallPrinter();
         }
-        catch (Exception ex) { Status("프린터 설정: " + ex.Message, error: true); }
+        catch (Exception ex) { Status(L.T("프린터 설정: ") + ex.Message, error: true); }
     }
 
     private async Task InstallPrinter()
     {
-        Status("FastDesk 프린터 설치 중… (관리자 확인 창에서 '예'를 눌러 주세요)");
+        Status(L.T("FastDesk 프린터 설치 중… (관리자 확인 창에서 '예'를 눌러 주세요)"));
         bool ok = false;
         try { ok = await PrinterSetup.InstallAsync(_core.Status().InboxDir); }
         catch (Exception ex) { Status(ex.Message, error: true); }
-        if (ok) Status("FastDesk 프린터 설치 완료 — 다른 프로그램의 인쇄 창에서 \"FastDesk\"를 선택하세요.");
-        else MessageBox.Show(this, "프린터를 설치하지 못했습니다.\n관리자 권한을 허용했는지 확인하세요. (로그: %TEMP%\\FastDeskPrinter.log)", "FastDesk");
+        if (ok) Status(L.T("FastDesk 프린터 설치 완료 — 다른 프로그램의 인쇄 창에서 \"FastDesk\"를 선택하세요."));
+        else MessageBox.Show(this, L.T("프린터를 설치하지 못했습니다.\n관리자 권한을 허용했는지 확인하세요. (로그: %TEMP%\\FastDeskPrinter.log)"), "FastDesk");
     }
 
     private async void InstallPrinter_Click(object s, RoutedEventArgs e) => await InstallPrinter();
@@ -327,7 +333,7 @@ public partial class MainWindow : Window
                 case ViewKind.Folder:
                     Desk.SetDocuments(_core.Documents(_folderId), keepSelection);
                     CurrentFolderLabel.Text = _folders.FirstOrDefault(f => f.Id == _folderId) is { } f
-                        ? f.Kind switch { "workspace" => "작업 공간", "inbox" => "가상 프린터 수신함", "trash" => "휴지통", _ => f.Name }
+                        ? f.Kind switch { "workspace" => L.T("작업 공간"), "inbox" => L.T("가상 프린터 수신함"), "trash" => L.T("휴지통"), _ => f.Name }
                         : "";
                     break;
                 case ViewKind.Tag:
@@ -385,42 +391,42 @@ public partial class MainWindow : Window
         }
         if (doc is null)
         {
-            Item("가져오기…", Import_Click);
-            Item("격자 정렬", ArrangeGrid_Click);
-            Item("겹치기", ArrangeStack_Click);
-            Item("전체 보기", ZoomFit_Click);
+            Item(L.T("가져오기…"), Import_Click);
+            Item(L.T("격자 정렬"), ArrangeGrid_Click);
+            Item(L.T("겹치기"), ArrangeStack_Click);
+            Item(L.T("전체 보기"), ZoomFit_Click);
         }
         else
         {
             bool inTrash = _view == ViewKind.Folder && _folderId == _sys.Trash;
-            Item("열기", Open_Click);
-            Item("이름 바꾸기", Rename_Click);
+            Item(L.T("열기"), Open_Click);
+            Item(L.T("이름 바꾸기"), Rename_Click);
             m.Items.Add(new Separator());
-            var print = new MenuItem { Header = "인쇄", IsEnabled = !inTrash };
-            var toDesk = new MenuItem { Header = "FastDesk로 인쇄 (데스크에 묶음으로)" };
+            var print = new MenuItem { Header = L.T("인쇄"), IsEnabled = !inTrash };
+            var toDesk = new MenuItem { Header = L.T("FastDesk로 인쇄 (데스크에 묶음으로)") };
             toDesk.Click += PrintToDesk_Click;
-            var toPrinter = new MenuItem { Header = "기본 프린터로 인쇄…" };
+            var toPrinter = new MenuItem { Header = L.T("기본 프린터로 인쇄…") };
             toPrinter.Click += PrintToPrinter_Click;
             print.Items.Add(toDesk);
             print.Items.Add(toPrinter);
             m.Items.Add(print);
             m.Items.Add(new Separator());
-            Item("묶기", Bind_Click, Desk.Selected.Count > 1);
-            Item("풀기", Unbind_Click, doc.IsBinder);
-            Item("하나로 합치기", Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder);
-            Item("N쪽씩 분할…", SplitEvery_Click, !doc.IsBinder);
-            Item("오른쪽으로 회전", RotateR_Click);
-            Item("왼쪽으로 회전", RotateL_Click);
-            Item("태그…", Tag_Click);
-            Item("다른 폴더로 이동…", MoveToFolder_Click);
+            Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1);
+            Item(L.T("풀기"), Unbind_Click, doc.IsBinder);
+            Item(L.T("하나로 합치기"), Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder);
+            Item(L.T("N쪽씩 분할…"), SplitEvery_Click, !doc.IsBinder);
+            Item(L.T("오른쪽으로 회전"), RotateR_Click);
+            Item(L.T("왼쪽으로 회전"), RotateL_Click);
+            Item(L.T("태그…"), Tag_Click);
+            Item(L.T("다른 폴더로 이동…"), MoveToFolder_Click);
             m.Items.Add(new Separator());
-            Item("PDF 내보내기…", ExportPdf_Click);
-            Item("이미지 내보내기…", ExportImages_Click);
-            Item(".fdesk 저장…", SavePackage_Click);
-            Item("OCR 실행", Ocr_Click);
+            Item(L.T("PDF 내보내기…"), ExportPdf_Click);
+            Item(L.T("이미지 내보내기…"), ExportImages_Click);
+            Item(L.T(".fdesk 저장…"), SavePackage_Click);
+            Item(L.T("OCR 실행"), Ocr_Click);
             m.Items.Add(new Separator());
-            if (inTrash) Item("복원", Restore_Click);
-            else Item("휴지통으로", Trash_Click);
+            if (inTrash) Item(L.T("복원"), Restore_Click);
+            else Item(L.T("휴지통으로"), Trash_Click);
         }
         m.IsOpen = true;
     }
@@ -453,18 +459,18 @@ public partial class MainWindow : Window
         var docs = files.Except(packages).ToArray();
         if (docs.Length == 0) return;
         ImportResult? r = null;
-        await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = docs, folder = TargetFolder(), pos }), $"{docs.Length}개 파일 가져오는 중…");
+        await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = docs, folder = TargetFolder(), pos }), L.F("{0}개 파일 가져오는 중…", docs.Length));
         if (r is null) return;
         if (intoBinder is { } b && r.Ids.Count > 0 && Try(() => _core.Do("docs.add_to_binder", new { binder = b, ids = r.Ids })))
         {
             ReloadDocs();
             Desk.Select(new[] { b });
-            Status($"{r.Ids.Count}개 문서를 묶음에 추가했습니다.");
+            Status(L.F("{0}개 문서를 묶음에 추가했습니다.", r.Ids.Count));
             return;
         }
         ReloadDocs();
         Desk.Select(r.Ids);
-        Status(r.Errors.Count == 0 ? $"{r.Ids.Count}개 문서를 가져왔습니다." : $"가져오기 오류: {string.Join("; ", r.Errors)}", r.Errors.Count > 0);
+        Status(r.Errors.Count == 0 ? L.F("{0}개 문서를 가져왔습니다.", r.Ids.Count) : L.F("가져오기 오류: {0}", string.Join("; ", r.Errors)), r.Errors.Count > 0);
     }
 
     /// <summary>
@@ -482,7 +488,7 @@ public partial class MainWindow : Window
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new List<string>();
         Cursor = Cursors.Wait;
-        Status("끌어서 내보낼 파일 만드는 중…");
+        Status(L.T("끌어서 내보낼 파일 만드는 중…"));
         try
         {
             foreach (var d in docs)
@@ -505,7 +511,7 @@ public partial class MainWindow : Window
         if (Mouse.LeftButton != MouseButtonState.Pressed)
         {
             // Button released while the files were being made: offer them instead of dropping nowhere.
-            Status($"파일을 만들었습니다: {dir}");
+            Status(L.F("파일을 만들었습니다: {0}", dir));
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true });
             return;
         }
@@ -513,37 +519,37 @@ public partial class MainWindow : Window
         data.SetData(DataFormats.FileDrop, files.ToArray());
         data.SetData("FastDesk.Cards", ids.ToArray());
         var result = DragDrop.DoDragDrop(Desk, data, DragDropEffects.Copy);
-        Status(result == DragDropEffects.Copy ? $"{files.Count}개 파일을 복사했습니다 ({(package ? ".fdesk" : "PDF")})." : "");
+        Status(result == DragDropEffects.Copy ? L.F("{0}개 파일을 복사했습니다 ({1}).", files.Count, package ? ".fdesk" : "PDF") : "");
     }
 
     private void Import_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Multiselect = true, Filter = "문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp;*.fdesk|모든 파일|*.*" };
+        var dlg = new OpenFileDialog { Multiselect = true, Filter = L.T("문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp;*.fdesk|모든 파일|*.*") };
         if (dlg.ShowDialog(this) == true) ImportFiles(dlg.FileNames, null);
     }
 
     private async void Scan_Click(object s, RoutedEventArgs e)
     {
         var scanner = new WiaScanner();
-        if (!scanner.IsAvailable) { MessageBox.Show(this, "WIA 스캐너를 사용할 수 없습니다."); return; }
+        if (!scanner.IsAvailable) { MessageBox.Show(this, L.T("WIA 스캐너를 사용할 수 없습니다.")); return; }
         IReadOnlyList<string> files;
         try { files = scanner.Acquire(new WindowInteropHelper(this).Handle); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "스캔"); return; }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, L.T("스캔")); return; }
         if (files.Count == 0) return;
-        bool ocr = MessageBox.Show(this, "스캔한 문서에 OCR을 실행할까요?", "스캔", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+        bool ocr = MessageBox.Show(this, L.T("스캔한 문서에 OCR을 실행할까요?"), L.T("스캔"), MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         long id = 0;
-        await TryAsync(async () => id = await _core.CallAsync<long>("import.scan", new { paths = files, name = $"Scan {DateTime.Now:yyyy-MM-dd HH-mm}", auto_ocr = ocr && _core.Status().Ocr }), "스캔 문서 가져오는 중…");
+        await TryAsync(async () => id = await _core.CallAsync<long>("import.scan", new { paths = files, name = $"Scan {DateTime.Now:yyyy-MM-dd HH-mm}", auto_ocr = ocr && _core.Status().Ocr }), L.T("스캔 문서 가져오는 중…"));
         if (id != 0 && ocr && !_core.Status().Ocr)
-            await TryAsync(() => WindowsOcr.RecognizeAsync(_core, _core.Pages(id)), "Windows OCR 처리 중…");
+            await TryAsync(() => WindowsOcr.RecognizeAsync(_core, _core.Pages(id)), L.T("Windows OCR 처리 중…"));
         SelectTreeTag(("folder", _sys.Inbox));
-        Status("스캔 문서를 수신함에 추가했습니다.");
+        Status(L.T("스캔 문서를 수신함에 추가했습니다."));
     }
 
     private void Bind_Click(object s, RoutedEventArgs e)
     {
         var ids = SelectedIds();
-        if (ids.Length < 2) { Status("묶을 문서를 2개 이상 선택하세요."); return; }
-        var name = Dialogs.Prompt(this, "묶기", "바인더 이름:", Desk.SelectedDocs.First().Name);
+        if (ids.Length < 2) { Status(L.T("묶을 문서를 2개 이상 선택하세요.")); return; }
+        var name = Dialogs.Prompt(this, L.T("묶기"), L.T("바인더 이름:"), Desk.SelectedDocs.First().Name);
         if (name is null) return;
         long b = 0;
         if (Try(() => b = _core.Call<long>("docs.bind", new { ids, name }))) { ReloadDocs(); Desk.Select(new[] { b }); }
@@ -570,7 +576,7 @@ public partial class MainWindow : Window
     {
         var docs = Desk.SelectedDocs.Where(d => !d.IsBinder).ToList();
         if (docs.Count == 0) return;
-        if (Dialogs.PromptInt(this, "분할", "몇 페이지마다 나눌까요?", 1) is not { } n) return;
+        if (Dialogs.PromptInt(this, L.T("분할"), L.T("몇 페이지마다 나눌까요?"), 1) is not { } n) return;
         foreach (var d in docs) Try(() => _core.Call<List<long>>("docs.split_every", new { id = d.Id, n }));
         ReloadDocs();
     }
@@ -601,7 +607,7 @@ public partial class MainWindow : Window
     {
         var ids = SelectedIds();
         if (ids.Length == 0) return;
-        var t = Dialogs.Prompt(this, "태그", "추가할 태그 (앞에 '-'를 붙이면 제거):", "");
+        var t = Dialogs.Prompt(this, L.T("태그"), L.T("추가할 태그 (앞에 '-'를 붙이면 제거):"), "");
         if (string.IsNullOrWhiteSpace(t)) return;
         t = t.Trim();
         if (t.StartsWith('-')) Try(() => _core.Do("tags.remove", new { ids, tag = t[1..].Trim() }));
@@ -622,7 +628,7 @@ public partial class MainWindow : Window
     {
         var d = Desk.SelectedDocs.FirstOrDefault();
         if (d is null) return;
-        var name = Dialogs.Prompt(this, "이름 바꾸기", "새 이름:", d.Name);
+        var name = Dialogs.Prompt(this, L.T("이름 바꾸기"), L.T("새 이름:"), d.Name);
         if (!string.IsNullOrWhiteSpace(name) && Try(() => _core.Do("docs.rename", new { id = d.Id, name }))) ReloadDocs();
     }
 
@@ -630,7 +636,7 @@ public partial class MainWindow : Window
     {
         var ids = SelectedIds();
         if (ids.Length == 0 || (_view == ViewKind.Folder && _folderId == _sys.Trash)) return;
-        if (Try(() => _core.Do("docs.trash", new { ids }))) { ReloadDocs(); BuildTree(); Status($"{ids.Length}개 항목을 휴지통으로 이동 (Ctrl+Z로 되돌리기)"); }
+        if (Try(() => _core.Do("docs.trash", new { ids }))) { ReloadDocs(); BuildTree(); Status(L.F("{0}개 항목을 휴지통으로 이동 (Ctrl+Z로 되돌리기)", ids.Length)); }
     }
 
     private void Restore_Click(object s, RoutedEventArgs e)
@@ -641,13 +647,13 @@ public partial class MainWindow : Window
     private void Undo_Click(object s, RoutedEventArgs e)
     {
         string? label = null;
-        if (Try(() => label = _core.Undo())) { ReloadDocs(); BuildTree(); Status(label is null ? "되돌릴 작업이 없습니다." : $"실행취소: {label}"); }
+        if (Try(() => label = _core.Undo())) { ReloadDocs(); BuildTree(); Status(label is null ? L.T("되돌릴 작업이 없습니다.") : L.F("실행취소: {0}", label)); }
     }
 
     private void Redo_Click(object s, RoutedEventArgs e)
     {
         string? label = null;
-        if (Try(() => label = _core.Redo())) { ReloadDocs(); BuildTree(); Status(label is null ? "다시 실행할 작업이 없습니다." : $"다시실행: {label}"); }
+        if (Try(() => label = _core.Redo())) { ReloadDocs(); BuildTree(); Status(label is null ? L.T("다시 실행할 작업이 없습니다.") : L.F("다시실행: {0}", label)); }
     }
 
     private async void Ocr_Click(object s, RoutedEventArgs e)
@@ -658,12 +664,12 @@ public partial class MainWindow : Window
         {
             int n = 0;
             foreach (var id in ids) Try(() => n += _core.Call<int>("ocr.document", new { id }));
-            Status($"OCR 대기열에 {n}페이지 추가 (Tesseract)");
+            Status(L.F("OCR 대기열에 {0}페이지 추가 (Tesseract)", n));
         }
         else
         {
             var pages = ids.SelectMany(id => _core.Pages(id)).ToList();
-            await TryAsync(async () => Status($"Windows OCR 완료: {await WindowsOcr.RecognizeAsync(_core, pages)}페이지"), $"Windows OCR: {pages.Count}페이지 처리 중…");
+            await TryAsync(async () => Status(L.F("Windows OCR 완료: {0}페이지", await WindowsOcr.RecognizeAsync(_core, pages))), L.F("Windows OCR: {0}페이지 처리 중…", pages.Count));
         }
     }
 
@@ -683,12 +689,12 @@ public partial class MainWindow : Window
         {
             foreach (var id in ids)
                 printed.Add(await _core.CallAsync<long>("docs.print_to_desk", new { id, folder }));
-        }, $"FastDesk로 인쇄 중… ({ids.Length}개)");
+        }, L.F("FastDesk로 인쇄 중… ({0}개)", ids.Length));
         if (printed.Count == 0) return;
         if (_view == ViewKind.Folder) ReloadDocs();
         Desk.Select(printed);
         BuildTree();
-        Status($"FastDesk로 인쇄 완료: 인쇄 묶음에 {ids.Length}개 추가 ({sw.ElapsedMilliseconds} ms) — Ctrl+Z로 취소");
+        Status(L.F("FastDesk로 인쇄 완료: 인쇄 묶음에 {0}개 추가 ({1} ms) — Ctrl+Z로 취소", ids.Length, sw.ElapsedMilliseconds));
     }
 
     /// <summary>Print to a physical/system printer via a flattened temp PDF and the shell "print" verb.</summary>
@@ -699,16 +705,16 @@ public partial class MainWindow : Window
         var dir = Path.Combine(Path.GetTempPath(), "FastDeskPrint");
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, ViewerWindow.DeskFileName(Desk.SelectedDocs.First().Name) + $"-{DateTime.Now:HHmmss}.pdf");
-        if (!await TryAsync(() => _core.DoAsync("export.pdf", new { ids, path, mode = "flatten" }), "인쇄용 PDF 만드는 중…")) return;
+        if (!await TryAsync(() => _core.DoAsync("export.pdf", new { ids, path, mode = "flatten" }), L.T("인쇄용 PDF 만드는 중…"))) return;
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true, Verb = "print" });
-            Status("기본 프린터로 인쇄를 보냈습니다.");
+            Status(L.T("기본 프린터로 인쇄를 보냈습니다."));
         }
         catch (Exception ex)
         {
             // No PDF handler registered for "print": open it so the user can print from the viewer.
-            Status("인쇄 동사를 지원하는 PDF 프로그램이 없어 PDF를 엽니다: " + ex.Message, error: true);
+            Status(L.T("인쇄 동사를 지원하는 PDF 프로그램이 없어 PDF를 엽니다: ") + ex.Message, error: true);
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
         }
     }
@@ -716,66 +722,66 @@ public partial class MainWindow : Window
     private async void ExportPdf_Click(object s, RoutedEventArgs e)
     {
         var ids = SelectedIds();
-        if (ids.Length == 0) { Status("내보낼 문서를 선택하세요."); return; }
+        if (ids.Length == 0) { Status(L.T("내보낼 문서를 선택하세요.")); return; }
         var first = Desk.SelectedDocs.First().Name;
         var dlg = new SaveFileDialog { Filter = "PDF|*.pdf", FileName = ViewerWindow.DeskFileName(first) + ".pdf" };
         if (dlg.ShowDialog(this) != true) return;
-        var r = MessageBox.Show(this, "주석을 편집 가능한 PDF 주석으로 유지할까요?\n예 = 편집 가능 · 아니요 = 페이지에 병합(플래튼)", "PDF 내보내기", MessageBoxButton.YesNoCancel);
+        var r = MessageBox.Show(this, L.T("주석을 편집 가능한 PDF 주석으로 유지할까요?\n예 = 편집 가능 · 아니요 = 페이지에 병합(플래튼)"), L.T("PDF 내보내기"), MessageBoxButton.YesNoCancel);
         if (r == MessageBoxResult.Cancel) return;
         var mode = r == MessageBoxResult.Yes ? "editable" : "flatten";
-        if (await TryAsync(() => _core.DoAsync("export.pdf", new { ids, path = dlg.FileName, mode }), "PDF 내보내는 중…"))
-            Status("PDF 저장: " + dlg.FileName);
+        if (await TryAsync(() => _core.DoAsync("export.pdf", new { ids, path = dlg.FileName, mode }), L.T("PDF 내보내는 중…")))
+            Status(L.T("PDF 저장: ") + dlg.FileName);
     }
 
     private async void ExportImages_Click(object s, RoutedEventArgs e)
     {
         var ids = SelectedIds();
         if (ids.Length == 0) return;
-        var dlg = new OpenFolderDialog { Title = "이미지를 저장할 폴더" };
+        var dlg = new OpenFolderDialog { Title = L.T("이미지를 저장할 폴더") };
         if (dlg.ShowDialog(this) != true) return;
-        var fmt = Dialogs.Prompt(this, "이미지 내보내기", "형식 (png / jpeg / tiff):", "png")?.Trim().ToLowerInvariant();
+        var fmt = Dialogs.Prompt(this, L.T("이미지 내보내기"), L.T("형식 (png / jpeg / tiff):"), "png")?.Trim().ToLowerInvariant();
         if (fmt is null) return;
         if (fmt is "jpg") fmt = "jpeg";
         if (fmt is "tif") fmt = "tiff";
-        if (fmt is not ("png" or "jpeg" or "tiff")) { MessageBox.Show(this, "png, jpeg, tiff 중 하나를 입력하세요."); return; }
-        var dpi = Dialogs.PromptInt(this, "이미지 내보내기", "해상도 (dpi):", 200, 36) ?? 200;
+        if (fmt is not ("png" or "jpeg" or "tiff")) { MessageBox.Show(this, L.T("png, jpeg, tiff 중 하나를 입력하세요.")); return; }
+        var dpi = Dialogs.PromptInt(this, L.T("이미지 내보내기"), L.T("해상도 (dpi):"), 200, 36) ?? 200;
         List<string> files = new();
-        if (await TryAsync(async () => files = await _core.CallAsync<List<string>>("export.images", new { ids, dir = dlg.FolderName, format = fmt, dpi = (double)dpi }), "이미지 내보내는 중…"))
-            Status($"{files.Count}개 이미지 저장: {dlg.FolderName}");
+        if (await TryAsync(async () => files = await _core.CallAsync<List<string>>("export.images", new { ids, dir = dlg.FolderName, format = fmt, dpi = (double)dpi }), L.T("이미지 내보내는 중…")))
+            Status(L.F("{0}개 이미지 저장: {1}", files.Count, dlg.FolderName));
     }
 
     private async void SavePackage_Click(object s, RoutedEventArgs e)
     {
         var ids = SelectedIds();
         if (ids.Length == 0) return;
-        var dlg = new SaveFileDialog { Filter = "FastDesk 패키지|*.fdesk", FileName = ViewerWindow.DeskFileName(Desk.SelectedDocs.First().Name) + ".fdesk" };
+        var dlg = new SaveFileDialog { Filter = L.T("FastDesk 패키지|*.fdesk"), FileName = ViewerWindow.DeskFileName(Desk.SelectedDocs.First().Name) + ".fdesk" };
         if (dlg.ShowDialog(this) != true) return;
-        if (await TryAsync(() => _core.DoAsync("package.save", new { ids, path = dlg.FileName }), "패키지 저장 중…"))
-            Status(".fdesk 저장: " + dlg.FileName);
+        if (await TryAsync(() => _core.DoAsync("package.save", new { ids, path = dlg.FileName }), L.T("패키지 저장 중…")))
+            Status(L.T(".fdesk 저장: ") + dlg.FileName);
     }
 
     private async Task RestorePackage(string path)
     {
         List<long> ids = new();
-        if (await TryAsync(async () => ids = await _core.CallAsync<List<long>>("package.restore", new { path, folder = TargetFolder() }), "패키지 여는 중…"))
+        if (await TryAsync(async () => ids = await _core.CallAsync<List<long>>("package.restore", new { path, folder = TargetFolder() }), L.T("패키지 여는 중…")))
         {
             ReloadDocs();
             Desk.Select(ids);
             BuildTree();
-            Status($".fdesk 복원: {ids.Count}개 항목");
+            Status(L.F(".fdesk 복원: {0}개 항목", ids.Count));
         }
     }
 
     private async void OpenPackage_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = "FastDesk 패키지|*.fdesk;*.fdb" };
+        var dlg = new OpenFileDialog { Filter = L.T("FastDesk 패키지|*.fdesk;*.fdb") };
         if (dlg.ShowDialog(this) == true) await RestorePackage(dlg.FileName);
     }
 
     private void NewFolder_Click(object s, RoutedEventArgs e)
     {
         long parent = _view == ViewKind.Folder && _folders.FirstOrDefault(f => f.Id == _folderId)?.Kind is "workspace" or "user" ? _folderId : _sys.Workspace;
-        var name = Dialogs.Prompt(this, "새 폴더", "폴더 이름:", "새 폴더");
+        var name = Dialogs.Prompt(this, L.T("새 폴더"), L.T("폴더 이름:"), L.T("새 폴더"));
         if (string.IsNullOrWhiteSpace(name)) return;
         long id = 0;
         if (Try(() => id = _core.CreateFolder(parent, name))) { BuildTree(); SelectTreeTag(("folder", id)); }
@@ -783,7 +789,7 @@ public partial class MainWindow : Window
 
     private void NewLinkFolder_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "링크할 폴더" };
+        var dlg = new OpenFolderDialog { Title = L.T("링크할 폴더") };
         if (dlg.ShowDialog(this) != true) return;
         if (Try(() => _core.CreateFolder(_sys.Links, Path.GetFileName(dlg.FolderName.TrimEnd('\\')), dlg.FolderName))) BuildTree();
     }
@@ -791,14 +797,14 @@ public partial class MainWindow : Window
     private void RenameFolder_Click(object s, RoutedEventArgs e)
     {
         if (_view == ViewKind.Tag || _folders.FirstOrDefault(f => f.Id == _folderId) is not { Kind: "user" or "link" } f) return;
-        var name = Dialogs.Prompt(this, "폴더 이름 바꾸기", "새 이름:", f.Name);
+        var name = Dialogs.Prompt(this, L.T("폴더 이름 바꾸기"), L.T("새 이름:"), f.Name);
         if (!string.IsNullOrWhiteSpace(name) && Try(() => _core.Do("folders.rename", new { id = f.Id, name }))) BuildTree();
     }
 
     private void DeleteFolder_Click(object s, RoutedEventArgs e)
     {
         if (_view == ViewKind.Tag || _folders.FirstOrDefault(f => f.Id == _folderId) is not { Kind: "user" or "link" } f) return;
-        if (MessageBox.Show(this, $"'{f.Name}' 폴더를 삭제할까요? 안의 문서는 휴지통으로 이동합니다.", "FastDesk", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, L.F("'{0}' 폴더를 삭제할까요? 안의 문서는 휴지통으로 이동합니다.", f.Name), "FastDesk", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         if (Try(() => _core.Do("folders.delete", new { id = f.Id })))
         {
             _folderId = _sys.Workspace;
@@ -810,7 +816,7 @@ public partial class MainWindow : Window
 
     private void EmptyTrash_Click(object s, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "휴지통을 비울까요? 이 작업은 원본 파일까지 영구 삭제합니다.", "FastDesk", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, L.T("휴지통을 비울까요? 이 작업은 원본 파일까지 영구 삭제합니다."), "FastDesk", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         if (Try(() => _core.Call<long>("trash.empty"))) { ReloadDocs(); BuildTree(); }
     }
 
@@ -819,8 +825,8 @@ public partial class MainWindow : Window
         var files = LinkList.SelectedItems.Cast<LinkEntry>().Where(x => x.Supported).Select(x => x.Path).ToArray();
         if (files.Length == 0) return;
         ImportResult? r = null;
-        if (await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = files, folder = _sys.Workspace }), "가져오는 중…"))
-            Status($"작업 공간으로 {r!.Ids.Count}개 문서를 가져왔습니다.");
+        if (await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = files, folder = _sys.Workspace }), L.T("가져오는 중…")))
+            Status(L.F("작업 공간으로 {0}개 문서를 가져왔습니다.", r!.Ids.Count));
     }
 
     private void Settings_Click(object s, RoutedEventArgs e)
@@ -830,6 +836,41 @@ public partial class MainWindow : Window
     }
 
     private void Exit_Click(object s, RoutedEventArgs e) => Close();
+
+    // ------------------------------------------------------------------ theme · language · help
+
+    private void BuildThemeAndLanguageMenus()
+    {
+        ThemeMenu.Items.Clear();
+        foreach (var t in Themes.All)
+        {
+            var item = new MenuItem { Header = L.T(t.Name), IsCheckable = true, IsChecked = t.Id == Themes.Current.Id, Tag = t.Id };
+            item.Click += (_, _) => App.SetTheme(t.Id);
+            ThemeMenu.Items.Add(item);
+        }
+        LanguageMenu.Items.Clear();
+        foreach (var (code, native) in L.Languages)
+        {
+            var header = code == "system" ? L.F("시스템 설정 따름 ({0})", L.NativeName(L.SystemCode)) : native;
+            var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = code == L.Setting };
+            item.Click += (_, _) =>
+            {
+                foreach (MenuItem m in LanguageMenu.Items) m.IsChecked = m == item;
+                App.SetLanguage(code, this);
+            };
+            LanguageMenu.Items.Add(item);
+        }
+        Themes.Changed += () =>
+        {
+            foreach (MenuItem m in ThemeMenu.Items) m.IsChecked = (string)m.Tag == Themes.Current.Id;
+        };
+    }
+
+    private void Help_Click(object s, RoutedEventArgs e) => HelpWindow.ShowFor(this);
+
+    private void About_Click(object s, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
+    private void Homepage_Click(object s, RoutedEventArgs e) => AboutWindow.OpenHomepage();
     private void SelectAll_Click(object s, RoutedEventArgs e) => Desk.SelectAll();
     private void ZoomFit_Click(object s, RoutedEventArgs e) => Desk.ZoomToFit();
     private void ZoomIn_Click(object s, RoutedEventArgs e) => Desk.ZoomBy(1.25f);
@@ -855,11 +896,11 @@ public partial class MainWindow : Window
         var sw = System.Diagnostics.Stopwatch.StartNew();
         List<SearchHit> hits = new();
         if (!Try(() => hits = _core.Search(q))) return;
-        var field = new Dictionary<string, string> { ["name"] = "파일명", ["tag"] = "태그", ["ocr"] = "본문" };
+        var field = new Dictionary<string, string> { ["name"] = L.T("파일명"), ["tag"] = L.T("태그"), ["ocr"] = L.T("본문") };
         ResultsList.ItemsSource = hits.Select(h => new ResultRow(h,
             h.PageIndex is { } pi ? $"{h.DocName}  · p.{pi + 1}" : h.DocName,
             $"[{field.GetValueOrDefault(h.Field, h.Field)}] {h.Snippet}")).ToList();
-        ResultsTitle.Text = $"'{q}' — {hits.Count}건 ({sw.Elapsed.TotalMilliseconds:0.0} ms)";
+        ResultsTitle.Text = L.F("'{0}' — {1}건 ({2:0.0} ms)", q, hits.Count, sw.Elapsed.TotalMilliseconds);
         ResultsPanel.Visibility = Visibility.Visible;
     }
 

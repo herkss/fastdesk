@@ -50,6 +50,10 @@ public sealed class DeskCanvas : SKElement
         Focusable = true;
         AllowDrop = true;
         Cursor = Cursors.Arrow;
+        // Repaint with the new palette when the theme changes (subscribed only while on screen).
+        Action repaint = InvalidateVisual;
+        Loaded += (_, _) => Themes.Changed += repaint;
+        Unloaded += (_, _) => Themes.Changed -= repaint;
     }
 
     public void Attach(TileImages tiles) => _tiles = tiles;
@@ -147,7 +151,8 @@ public sealed class DeskCanvas : SKElement
     {
         var c = e.Surface.Canvas;
         float dpi = ActualWidth > 0 ? e.Info.Width / (float)ActualWidth : 1f;
-        c.Clear(new SKColor(0xf5, 0xf5, 0xf7));
+        var theme = Themes.Current;
+        c.Clear(theme.Sk(theme.DeskBg));
         c.Scale(dpi);
         c.Save();
         c.Translate(_pan.X, _pan.Y);
@@ -156,19 +161,19 @@ public sealed class DeskCanvas : SKElement
         var view = SKRect.Create(-_pan.X / _zoom, -_pan.Y / _zoom, (float)ActualWidth / _zoom, (float)ActualHeight / _zoom);
         DrawGrid(c, view);
 
-        var accent = new SKColor(0x0a, 0x84, 0xff);
+        var accent = theme.Sk(theme.Accent);
         using var cardFill = new SKPaint { Color = SKColors.White, IsAntialias = true };
-        using var shadow = new SKPaint { Color = new SKColor(0, 0, 0, 34), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 6), IsAntialias = true };
+        using var shadow = new SKPaint { Color = new SKColor(0, 0, 0, (byte)(theme.Dark ? 110 : 34)), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 6), IsAntialias = true };
         using var border = new SKPaint { Color = new SKColor(0, 0, 0, 26), IsStroke = true, StrokeWidth = 1 / _zoom, IsAntialias = true };
         using var selPaint = new SKPaint { Color = accent, IsStroke = true, StrokeWidth = 2.5f / _zoom, IsAntialias = true };
         using var selHalo = new SKPaint { Color = accent.WithAlpha(40), IsAntialias = true };
-        using var binderPaint = new SKPaint { Color = new SKColor(0x34, 0xc7, 0x59), IsAntialias = true };
-        using var label = new SKPaint { Color = new SKColor(0x1d, 0x1d, 0x1f), IsAntialias = true };
+        using var binderPaint = new SKPaint { Color = theme.Sk(theme.Binder), IsAntialias = true };
+        using var label = new SKPaint { Color = theme.Sk(theme.TextPrimary), IsAntialias = true };
         using var labelSel = new SKPaint { Color = SKColors.White, IsAntialias = true };
         using var pill = new SKPaint { Color = accent, IsAntialias = true };
         using var badge = new SKPaint { Color = new SKColor(0x1d, 0x1d, 0x1f, 170), IsAntialias = true };
         using var badgeText = new SKPaint { Color = SKColors.White, IsAntialias = true };
-        const float radius = 5;
+        float radius = (float)theme.RadiusCard;
         bool detailed = _zoom > 0.25f; // skip text at far zoom-out (500+ cards stay fluid)
 
         foreach (var d in _docs)
@@ -245,7 +250,7 @@ public sealed class DeskCanvas : SKElement
                 if (d.Tags.Count > 0)
                 {
                     using var tf = new SKFont(Paint.For(string.Join("", d.Tags)), 8.5f);
-                    using var tp = new SKPaint { Color = new SKColor(0x6e, 0x6e, 0x73), IsAntialias = true };
+                    using var tp = new SKPaint { Color = theme.Sk(theme.TextSecondary), IsAntialias = true };
                     c.DrawText(Ellipsize("#" + string.Join(" #", d.Tags), tf, CardW - 4), r.MidX, r.Bottom - 2, SKTextAlign.Center, tf, tp);
                 }
             }
@@ -253,8 +258,8 @@ public sealed class DeskCanvas : SKElement
 
         if (_drag == Drag.Band)
         {
-            using var bf = new SKPaint { Color = new SKColor(0x0a, 0x84, 0xff, 30), IsAntialias = true };
-            using var bs = new SKPaint { Color = new SKColor(0x0a, 0x84, 0xff, 160), IsStroke = true, StrokeWidth = 1 / _zoom, IsAntialias = true };
+            using var bf = new SKPaint { Color = accent.WithAlpha(30), IsAntialias = true };
+            using var bs = new SKPaint { Color = accent.WithAlpha(160), IsStroke = true, StrokeWidth = 1 / _zoom, IsAntialias = true };
             c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bf);
             c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bs);
         }
@@ -267,7 +272,7 @@ public sealed class DeskCanvas : SKElement
     {
         const float depth = 10;
         float w = (float)ActualWidth, h = (float)ActualHeight;
-        var dark = new SKColor(0, 0, 0, 46);
+        var dark = new SKColor(0, 0, 0, (byte)(Themes.Current.Dark ? 120 : 46));
         if (_pan.X > -depth)
         {
             using var sh = SKShader.CreateLinearGradient(new SKPoint(_pan.X, 0), new SKPoint(_pan.X + depth, 0), new[] { dark, SKColors.Transparent }, SKShaderTileMode.Clamp);
@@ -286,7 +291,7 @@ public sealed class DeskCanvas : SKElement
     {
         // subtle dot grid (fades out when zoomed far out)
         if (_zoom < 0.35f) return;
-        using var p = new SKPaint { Color = new SKColor(0, 0, 0, 22), IsAntialias = true };
+        using var p = new SKPaint { Color = Themes.Current.Dark ? new SKColor(255, 255, 255, 26) : new SKColor(0, 0, 0, 22), IsAntialias = true };
         const float step = 30;
         float r = 1.1f / _zoom;
         for (float x = MathF.Floor(view.Left / step) * step; x < view.Right; x += step)

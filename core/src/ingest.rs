@@ -254,7 +254,7 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
             .flatten()
             .and_then(|s| s.parse().ok())
             .unwrap_or(0);
-        let name = print_binder_name(crate::model::now_millis() + offset * 60_000);
+        let name = print_binder_name(&db, crate::model::now_millis() + offset * 60_000);
         let binder = match db.find_binder_by_name(folder, &name)? {
             Some(b) => b,
             None => {
@@ -279,8 +279,16 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn print_binder_name(local_ms: i64) -> String {
-    format!("인쇄 묶음 {}", date_string(local_ms))
+/// "<prefix> yyyy-mm-dd". The prefix follows the UI language (setting `printer.binder_prefix`).
+pub fn print_binder_name(db: &crate::recipe_db::RecipeDb, local_ms: i64) -> String {
+    let prefix = db
+        .setting("printer.binder_prefix")
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "인쇄 묶음".to_string());
+    format!("{} {}", prefix, date_string(local_ms))
 }
 
 fn print_target_folder(d: &Desk) -> Result<crate::model::Id> {

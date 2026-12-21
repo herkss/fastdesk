@@ -8,15 +8,17 @@
         <KeyBinding Key="Z" Modifiers="Control" Command="{x:Static ApplicationCommands.Undo}" />
         <KeyBinding Key="Y" Modifiers="Control" Command="{x:Static ApplicationCommands.Redo}" />
         <KeyBinding Key="F" Modifiers="Control" Command="{x:Static ApplicationCommands.Find}" />
+        <KeyBinding Key="F1" Command="{x:Static ApplicationCommands.Help}" />
     </Window.InputBindings>
     <Window.CommandBindings>
         <CommandBinding Command="{x:Static ApplicationCommands.Undo}" Executed="Undo_Click" />
         <CommandBinding Command="{x:Static ApplicationCommands.Redo}" Executed="Redo_Click" />
         <CommandBinding Command="{x:Static ApplicationCommands.Find}" Executed="FocusSearch" />
+        <CommandBinding Command="{x:Static ApplicationCommands.Help}" Executed="Help_Click" />
     </Window.CommandBindings>
     <DockPanel>
         <!-- unified title/tool bar -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource ToolbarBg}" BorderBrush="{StaticResource Hairline}" BorderThickness="0,0,0,1">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1">
             <DockPanel Height="52" LastChildFill="False">
                 <Menu DockPanel.Dock="Left" Background="Transparent" VerticalAlignment="Center" Margin="8,0,0,0">
                     <MenuItem Header="파일">
@@ -52,6 +54,15 @@
                         <MenuItem Header="전체 보기" Click="ZoomFit_Click" />
                         <MenuItem Header="확대" Click="ZoomIn_Click" />
                         <MenuItem Header="축소" Click="ZoomOut_Click" />
+                        <Separator />
+                        <MenuItem x:Name="ThemeMenu" Header="테마" />
+                        <MenuItem x:Name="LanguageMenu" Header="언어" />
+                    </MenuItem>
+                    <MenuItem Header="도움말">
+                        <MenuItem Header="도움말 보기" InputGestureText="F1" Click="Help_Click" />
+                        <MenuItem Header="홈페이지 방문 (www.herks.co.kr)" Click="Homepage_Click" />
+                        <Separator />
+                        <MenuItem Header="FastDesk 정보" Click="About_Click" />
                     </MenuItem>
                 </Menu>
                 <TextBlock x:Name="CurrentFolderLabel" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="18,0,0,0"
@@ -71,9 +82,9 @@
                     <Grid Width="300" Margin="10,0,0,0">
                         <TextBox x:Name="SearchBox" Padding="30,6,8,6" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"
                                  ToolTip="파일명 · 태그 · OCR 본문 검색 (Ctrl+F)" />
-                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{StaticResource TextSecondary}"
+                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TextSecondary}"
                                    VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" />
-                        <TextBlock x:Name="SearchPlaceholder" Text="검색" Foreground="{StaticResource TextSecondary}"
+                        <TextBlock x:Name="SearchPlaceholder" Text="검색" Foreground="{DynamicResource TextSecondary}"
                                    VerticalAlignment="Center" Margin="32,0,0,0" IsHitTestVisible="False" />
                     </Grid>
                 </StackPanel>
@@ -94,10 +105,10 @@
             </Grid.ColumnDefinitions>
 
             <!-- sidebar -->
-            <Border Background="{StaticResource SidebarBg}">
+            <Border Background="{DynamicResource SidebarBg}">
                 <TreeView x:Name="FolderTree" SelectedItemChanged="FolderTree_SelectedItemChanged" />
             </Border>
-            <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{StaticResource Hairline}" />
+            <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch" Background="{DynamicResource Hairline}" />
 
             <!-- desk + floating dock -->
             <Grid Grid.Column="2" ClipToBounds="True">
@@ -144,9 +155,9 @@
                 </Border>
 
                 <!-- link-folder file list -->
-                <DockPanel x:Name="LinkPanel" Visibility="Collapsed" Background="{StaticResource Surface}">
+                <DockPanel x:Name="LinkPanel" Visibility="Collapsed" Background="{DynamicResource Surface}">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,10">
-                        <TextBlock x:Name="LinkPath" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextSecondary}" />
+                        <TextBlock x:Name="LinkPath" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource TextSecondary}" />
                         <Button Content="선택 파일을 데스크로 가져오기" IsDefault="False" Click="ImportLinked_Click" />
                     </StackPanel>
                     <ListView x:Name="LinkList" SelectionMode="Extended" MouseDoubleClick="ImportLinked_Click" BorderThickness="0" Margin="8,0">
@@ -162,8 +173,8 @@
             </Grid>
 
             <!-- search results inspector -->
-            <Border x:Name="ResultsPanel" Grid.Column="3" Width="360" Visibility="Collapsed" Background="{StaticResource Surface}"
-                    BorderBrush="{StaticResource Hairline}" BorderThickness="1,0,0,0">
+            <Border x:Name="ResultsPanel" Grid.Column="3" Width="360" Visibility="Collapsed" Background="{DynamicResource Surface}"
+                    BorderBrush="{DynamicResource Hairline}" BorderThickness="1,0,0,0">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="14,10,8,6">
                         <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Click="CloseResults_Click">
@@ -176,7 +187,7 @@
                             <DataTemplate>
                                 <StackPanel Margin="4,2">
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" FontSize="12" />
+                                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" FontSize="12" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

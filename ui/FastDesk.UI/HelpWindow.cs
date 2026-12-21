@@ -1,0 +1,442 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace FastDesk.UI;
+
+/// <summary>Help → View Help (F1): a short user guide and the keyboard shortcuts, in the UI language.</summary>
+public sealed class HelpWindow : Window
+{
+    private static HelpWindow? _open;
+
+    public static void ShowFor(Window owner)
+    {
+        if (_open is { IsLoaded: true })
+        {
+            _open.Activate();
+            return;
+        }
+        _open = new HelpWindow { Owner = owner };
+        _open.Closed += (_, _) => _open = null;
+        _open.Show();
+    }
+
+    private sealed record Section(string Title, string[] Items);
+
+    private sealed record Guide(string Title, Section[] Sections, string ShortcutsTitle, (string Keys, string What)[] Shortcuts, string Footer);
+
+    private HelpWindow()
+    {
+        var g = GuideFor(L.Code);
+        Title = g.Title;
+        Width = 760;
+        Height = 680;
+        MinWidth = 520;
+        MinHeight = 400;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Style = (Style)Application.Current.FindResource(typeof(Window));
+        SourceInitialized += (_, _) => Services.WindowStyling.Apply(this);
+
+        var page = new StackPanel { Margin = new Thickness(32, 24, 32, 28), MaxWidth = 760 };
+        page.Children.Add(new TextBlock { Text = "FastDesk", FontSize = 26, FontWeight = FontWeights.SemiBold });
+        var sub = new TextBlock { Text = g.Title, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
+        sub.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+        page.Children.Add(sub);
+
+        foreach (var s in g.Sections)
+        {
+            page.Children.Add(Heading(s.Title));
+            var card = Card();
+            var list = new StackPanel();
+            foreach (var item in s.Items)
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+                var dot = new TextBlock { Text = "•", Width = 16, FontWeight = FontWeights.Bold };
+                dot.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+                DockPanel.SetDock(dot, Dock.Left);
+                row.Children.Add(dot);
+                row.Children.Add(new TextBlock { Text = item, TextWrapping = TextWrapping.Wrap, LineHeight = 20 });
+                list.Children.Add(row);
+            }
+            card.Child = list;
+            page.Children.Add(card);
+        }
+
+        page.Children.Add(Heading(g.ShortcutsTitle));
+        var keys = new Grid();
+        keys.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        keys.ColumnDefinitions.Add(new ColumnDefinition());
+        for (int i = 0; i < g.Shortcuts.Length; i++)
+        {
+            keys.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var (k, what) = g.Shortcuts[i];
+            var chip = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 1, 7, 2), Margin = new Thickness(0, 3, 0, 3), HorizontalAlignment = HorizontalAlignment.Left };
+            chip.SetResourceReference(Border.BackgroundProperty, "HoverFill");
+            chip.Child = new TextBlock { Text = k, FontFamily = new FontFamily("Consolas, Segoe UI"), FontSize = 12 };
+            var desc = new TextBlock { Text = what, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+            Grid.SetRow(chip, i);
+            Grid.SetRow(desc, i);
+            Grid.SetColumn(desc, 1);
+            keys.Children.Add(chip);
+            keys.Children.Add(desc);
+        }
+        var keyCard = Card();
+        keyCard.Child = keys;
+        page.Children.Add(keyCard);
+
+        var footer = new TextBlock { Text = g.Footer, FontSize = 12, Margin = new Thickness(0, 18, 0, 0), TextWrapping = TextWrapping.Wrap };
+        footer.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+        page.Children.Add(footer);
+
+        Content = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
+    }
+
+    private static TextBlock Heading(string text) =>
+        new() { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 6) };
+
+    private static Border Card()
+    {
+        var b = new Border { Padding = new Thickness(16, 10, 16, 10), BorderThickness = new Thickness(1) };
+        b.SetResourceReference(Border.BackgroundProperty, "Surface");
+        b.SetResourceReference(Border.BorderBrushProperty, "Hairline");
+        b.SetResourceReference(Border.CornerRadiusProperty, "R.Panel");
+        return b;
+    }
+
+    // ------------------------------------------------------------------ content
+
+    private static Guide GuideFor(string lang) => lang switch
+    {
+        "en" => En,
+        "ja" => Ja,
+        "es" => Es,
+        "zh" => Zh,
+        _ => Ko,
+    };
+
+    private static readonly Guide Ko = new("도움말",
+    [
+        new("시작하기",
+        [
+            "왼쪽 폴더 트리에서 작업 공간, 사용자 폴더, 가상 프린터 수신함, 링크 폴더, 태그, 휴지통을 고릅니다.",
+            "가운데 데스크에 문서가 카드로 놓입니다. 탐색기에서 PDF·이미지를 끌어다 놓거나 [파일 → 가져오기]로 추가합니다.",
+            "카드를 더블클릭(또는 Enter)하면 뷰어가 열립니다. 원본 파일은 절대 바뀌지 않고, 모든 편집은 기록으로만 저장됩니다.",
+        ]),
+        new("데스크 다루기",
+        [
+            "마우스 휠: 확대/축소 · 휠 버튼(또는 Space)을 누른 채 드래그: 화면 이동. 데스크는 왼쪽·위쪽이 막혀 있습니다.",
+            "빈 곳에서 드래그하면 여러 카드를 한 번에 선택합니다. Ctrl/Shift+클릭으로 선택을 더하거나 뺍니다.",
+            "아래 도구 막대의 [격자]/[겹치기]와 정렬 기준(이름·날짜·페이지 수)으로 카드를 자동 정렬합니다.",
+        ]),
+        new("묶기 · 풀기 · 합치기",
+        [
+            "카드를 다른 카드 위에 끌어놓거나 여러 개를 선택하고 [묶기]를 누르면 바인더(묶음)가 됩니다.",
+            "[풀기]를 누르면 묶음 안의 문서가 대각선으로 살짝 겹쳐 펼쳐집니다.",
+            "[합치기]는 하나의 문서로 병합하고, [분할]은 N쪽씩 나눕니다. 페이지마다 용지 크기는 그대로 유지됩니다.",
+        ]),
+        new("페이지 편집과 주석 (뷰어)",
+        [
+            "회전, 크롭, 페이지 삽입·교체·삭제·추출, 현재 페이지부터 분할, 페이지 번호를 넣을 수 있습니다. 왼쪽 썸네일을 끌어 순서를 바꿉니다.",
+            "아래 도구: 포스트잇, 형광펜, 텍스트, 사각형·원·직선·화살표, 도장(결재·날짜·이미지), 흰색 마스킹.",
+            "주석은 원본 위에 겹쳐지는 층이라 언제든 이동·수정·삭제할 수 있고, Ctrl+Z / Ctrl+Y로 되돌립니다.",
+        ]),
+        new("인쇄와 FastDesk 프린터",
+        [
+            "카드를 우클릭 → [인쇄 → FastDesk로 인쇄]를 누르면 주석이 입혀진 사본이 데스크의 「인쇄 묶음 날짜」에 들어옵니다.",
+            "[파일 → FastDesk 프린터 설치…]로 Windows 프린터를 설치하면, 브라우저·엑셀 등 어떤 프로그램에서든 \"FastDesk\"로 인쇄해 지금 보고 있는 데스크로 보낼 수 있습니다.",
+            "[인쇄 → 기본 프린터로 인쇄…]는 실제 프린터로 보냅니다.",
+        ]),
+        new("검색과 OCR",
+        [
+            "위쪽 검색창(Ctrl+F)에서 파일명·태그·본문을 한 번에 찾습니다.",
+            "스캔 문서는 [OCR]을 눌러 글자를 인식하면 본문 검색이 됩니다. Tesseract가 설치되어 있으면 Tesseract를, 없으면 Windows OCR을 씁니다.",
+        ]),
+        new("내보내기와 공유",
+        [
+            "[PDF]: 표준 PDF로 저장합니다. 주석을 페이지에 합치거나(플래튼) 편집 가능한 PDF 주석으로 남길 수 있습니다.",
+            "[이미지]: 페이지별 PNG/JPEG/TIFF로 저장합니다. [.fdesk]: 원본과 편집 내용을 하나의 패키지로 저장합니다(.zip으로 바꾸면 원본 PDF를 꺼낼 수 있음).",
+            "카드를 탐색기나 바탕화면으로 끌어내면 PDF로 복사됩니다. Shift를 누른 채 끌면 .fdesk로 복사됩니다.",
+        ]),
+        new("설정",
+        [
+            "[파일 → 설정…]에서 언어(시스템·한국어·English·日本語·Español·中文), 테마(기본·다크·맥·아이폰·갤럭시·종이), 감시 폴더, 프린터, OCR을 바꿉니다. [보기] 메뉴에서도 테마와 언어를 바로 고를 수 있습니다.",
+        ]),
+    ],
+    "단축키",
+    [
+        ("Ctrl+Z / Ctrl+Y", "실행취소 / 다시실행"),
+        ("Ctrl+A", "모두 선택"),
+        ("Ctrl+F", "검색"),
+        ("Enter", "선택한 문서 열기"),
+        ("F2", "이름 바꾸기"),
+        ("Del", "휴지통으로 (뷰어: 선택한 주석 삭제)"),
+        ("Ctrl+ + / Ctrl+ -", "확대 / 축소"),
+        ("휠 · 휠 버튼 드래그", "확대/축소 · 화면 이동"),
+        ("PageUp / PageDown", "뷰어: 이전 / 다음 페이지"),
+        ("Ctrl+Home / Ctrl+End", "뷰어: 첫 / 마지막 페이지"),
+        ("Esc", "뷰어: 선택 도구로 돌아가기"),
+        ("F1", "도움말"),
+    ],
+    "제작: 허경수 (헉스) · www.herks.co.kr");
+
+    private static readonly Guide En = new("Help",
+    [
+        new("Getting started",
+        [
+            "Pick the workspace, your folders, the virtual printer inbox, linked folders, tags or the trash in the folder tree on the left.",
+            "Documents sit on the desk as cards. Drag PDFs or images in from Explorer, or use File → Import.",
+            "Double-click a card (or press Enter) to open the viewer. Original files are never modified — every edit is stored as a recipe.",
+        ]),
+        new("Working on the desk",
+        [
+            "Mouse wheel: zoom · drag with the wheel button (or Space) held: pan. The desk is closed on the left and top.",
+            "Drag on empty space to select several cards; Ctrl/Shift+click adds to or removes from the selection.",
+            "Use Grid / Stack in the dock and the sort order (name, date, page count) to arrange cards automatically.",
+        ]),
+        new("Bind · Unbind · Merge",
+        [
+            "Drop a card onto another card, or select several and click Bind, to make a binder.",
+            "Unbind spreads the documents of a binder diagonally, slightly overlapping.",
+            "Merge combines everything into one document; Split cuts every N pages. Each page keeps its own paper size.",
+        ]),
+        new("Page editing and annotations (viewer)",
+        [
+            "Rotate, crop, insert / replace / delete / extract pages, split from the current page and add page numbers. Drag thumbnails on the left to reorder.",
+            "Tools: sticky note, highlighter, text, rectangle / ellipse / line / arrow, stamps (approval, date, image) and white masking.",
+            "Annotations are a layer over the original, so they can always be moved, edited or deleted; Ctrl+Z / Ctrl+Y undo and redo.",
+        ]),
+        new("Printing and the FastDesk printer",
+        [
+            "Right-click a card → Print → Print to FastDesk to put a copy with annotations burned in into today's print binder on the desk.",
+            "Install the Windows printer with File → Install FastDesk Printer…; then any app (browser, Excel, …) can print to \"FastDesk\" and the job lands on the desk you are viewing.",
+            "Print → Print to Default Printer… sends the document to a real printer.",
+        ]),
+        new("Search and OCR",
+        [
+            "The search field at the top (Ctrl+F) finds file names, tags and page text at once.",
+            "Run OCR on scanned documents to make their text searchable. Tesseract is used when installed, Windows OCR otherwise.",
+        ]),
+        new("Export and sharing",
+        [
+            "PDF: save as standard PDF, with annotations flattened into the page or kept as editable PDF annotations.",
+            "Images: save each page as PNG / JPEG / TIFF. .fdesk: save originals and edits as one package (rename it to .zip to get the original PDFs).",
+            "Drag cards to Explorer or the desktop to copy them as PDFs; hold Shift to copy them as .fdesk.",
+        ]),
+        new("Settings",
+        [
+            "File → Settings… changes the language, theme (Default, Dark, Mac, iPhone, Galaxy, Paper), watched folders, printer and OCR. Theme and language are also in the View menu.",
+        ]),
+    ],
+    "Keyboard shortcuts",
+    [
+        ("Ctrl+Z / Ctrl+Y", "Undo / Redo"),
+        ("Ctrl+A", "Select all"),
+        ("Ctrl+F", "Search"),
+        ("Enter", "Open the selected document"),
+        ("F2", "Rename"),
+        ("Del", "Move to trash (viewer: delete the selected annotation)"),
+        ("Ctrl+ + / Ctrl+ -", "Zoom in / out"),
+        ("Wheel · wheel-button drag", "Zoom · pan"),
+        ("PageUp / PageDown", "Viewer: previous / next page"),
+        ("Ctrl+Home / Ctrl+End", "Viewer: first / last page"),
+        ("Esc", "Viewer: back to the select tool"),
+        ("F1", "Help"),
+    ],
+    "Made by 허경수 (Herks) · www.herks.co.kr");
+
+    private static readonly Guide Ja = new("ヘルプ",
+    [
+        new("はじめに",
+        [
+            "左のフォルダーツリーでワークスペース、ユーザーフォルダー、仮想プリンター受信トレイ、リンクフォルダー、タグ、ごみ箱を選びます。",
+            "文書はデスク上にカードとして置かれます。エクスプローラーから PDF や画像をドラッグするか、[ファイル → インポート] で追加します。",
+            "カードをダブルクリック (または Enter) するとビューアーが開きます。原本ファイルは変更されず、編集はすべてレシピとして記録されます。",
+        ]),
+        new("デスクの操作",
+        [
+            "マウスホイール: 拡大/縮小 · ホイールボタン (または Space) を押したままドラッグ: 画面移動。デスクの左端と上端は閉じています。",
+            "空いている所をドラッグすると複数のカードを選択できます。Ctrl/Shift+クリックで選択を追加・解除します。",
+            "ドックの [グリッド]/[重ねる] と並べ替え基準 (名前・日付・ページ数) でカードを自動整列します。",
+        ]),
+        new("綴じる · ばらす · 結合",
+        [
+            "カードを別のカードに重ねるか、複数選択して [綴じる] を押すとバインダーになります。",
+            "[ばらす] を押すとバインダー内の文書が斜めに少し重なって広がります。",
+            "[結合] は 1 つの文書にまとめ、[分割] は N ページごとに分けます。ページごとの用紙サイズはそのまま保たれます。",
+        ]),
+        new("ページ編集と注釈 (ビューアー)",
+        [
+            "回転、トリミング、ページの挿入・置換・削除・抽出、現在のページからの分割、ページ番号の追加ができます。左のサムネイルをドラッグして順序を変えます。",
+            "ツール: 付箋、蛍光ペン、テキスト、四角形・楕円・直線・矢印、スタンプ (承認・日付・画像)、ホワイトマスク。",
+            "注釈は原本の上に重なるレイヤーなので、いつでも移動・修正・削除でき、Ctrl+Z / Ctrl+Y で元に戻せます。",
+        ]),
+        new("印刷と FastDesk プリンター",
+        [
+            "カードを右クリック → [印刷 → FastDesk に印刷] で、注釈を焼き込んだコピーがデスクの「印刷バインダー 日付」に入ります。",
+            "[ファイル → FastDesk プリンターをインストール…] で Windows プリンターを入れると、ブラウザーや Excel など、どのアプリからでも「FastDesk」に印刷して表示中のデスクへ送れます。",
+            "[印刷 → 既定のプリンターで印刷…] は実際のプリンターに送ります。",
+        ]),
+        new("検索と OCR",
+        [
+            "上部の検索欄 (Ctrl+F) でファイル名・タグ・本文をまとめて検索します。",
+            "スキャン文書は [OCR] で文字認識すると本文検索できます。Tesseract があれば Tesseract、なければ Windows OCR を使います。",
+        ]),
+        new("書き出しと共有",
+        [
+            "[PDF]: 標準 PDF で保存します。注釈をページに統合 (フラット化) するか、編集可能な PDF 注釈として残せます。",
+            "[画像]: ページごとに PNG/JPEG/TIFF で保存します。[.fdesk]: 原本と編集内容を 1 つのパッケージに保存します (.zip に変えると原本 PDF を取り出せます)。",
+            "カードをエクスプローラーやデスクトップへドラッグすると PDF としてコピーされます。Shift を押しながらだと .fdesk でコピーされます。",
+        ]),
+        new("設定",
+        [
+            "[ファイル → 設定…] で言語、テーマ (標準・ダーク・Mac・iPhone・Galaxy・ペーパー)、監視フォルダー、プリンター、OCR を変更します。テーマと言語は [表示] メニューからも選べます。",
+        ]),
+    ],
+    "キーボードショートカット",
+    [
+        ("Ctrl+Z / Ctrl+Y", "元に戻す / やり直し"),
+        ("Ctrl+A", "すべて選択"),
+        ("Ctrl+F", "検索"),
+        ("Enter", "選択した文書を開く"),
+        ("F2", "名前の変更"),
+        ("Del", "ごみ箱へ移動 (ビューアー: 選択した注釈を削除)"),
+        ("Ctrl+ + / Ctrl+ -", "拡大 / 縮小"),
+        ("ホイール · ホイールボタンドラッグ", "拡大/縮小 · 画面移動"),
+        ("PageUp / PageDown", "ビューアー: 前 / 次のページ"),
+        ("Ctrl+Home / Ctrl+End", "ビューアー: 最初 / 最後のページ"),
+        ("Esc", "ビューアー: 選択ツールに戻る"),
+        ("F1", "ヘルプ"),
+    ],
+    "制作: 허경수 (Herks) · www.herks.co.kr");
+
+    private static readonly Guide Es = new("Ayuda",
+    [
+        new("Primeros pasos",
+        [
+            "En el árbol de carpetas de la izquierda elija el espacio de trabajo, sus carpetas, la bandeja de la impresora virtual, las carpetas vinculadas, las etiquetas o la papelera.",
+            "Los documentos aparecen como tarjetas en el escritorio. Arrastre PDF o imágenes desde el Explorador, o use Archivo → Importar.",
+            "Haga doble clic en una tarjeta (o pulse Intro) para abrir el visor. Los archivos originales nunca se modifican: cada cambio se guarda como una receta.",
+        ]),
+        new("Trabajar en el escritorio",
+        [
+            "Rueda del ratón: zoom · arrastrar con la rueda pulsada (o Espacio): desplazar. El escritorio está cerrado por la izquierda y por arriba.",
+            "Arrastre en un espacio vacío para seleccionar varias tarjetas; Ctrl/Mayús+clic añade o quita de la selección.",
+            "Use Cuadrícula / Apilar en la barra inferior y el criterio de orden (nombre, fecha, páginas) para organizar las tarjetas.",
+        ]),
+        new("Encuadernar · Desencuadernar · Combinar",
+        [
+            "Suelte una tarjeta sobre otra, o seleccione varias y pulse Encuadernar, para crear una carpeta.",
+            "Desencuadernar despliega los documentos en diagonal, ligeramente superpuestos.",
+            "Combinar une todo en un documento; Dividir corta cada N páginas. Cada página conserva su tamaño de papel.",
+        ]),
+        new("Edición de páginas y anotaciones (visor)",
+        [
+            "Gire, recorte, inserte / reemplace / elimine / extraiga páginas, divida desde la página actual y añada números de página. Arrastre las miniaturas para reordenar.",
+            "Herramientas: nota adhesiva, resaltador, texto, rectángulo / elipse / línea / flecha, sellos (aprobación, fecha, imagen) y enmascarado blanco.",
+            "Las anotaciones son una capa sobre el original: se pueden mover, editar o eliminar en cualquier momento; Ctrl+Z / Ctrl+Y deshacen y rehacen.",
+        ]),
+        new("Impresión e impresora FastDesk",
+        [
+            "Clic derecho en una tarjeta → Imprimir → Imprimir en FastDesk coloca una copia con las anotaciones incrustadas en el lote de impresión de hoy.",
+            "Instale la impresora de Windows con Archivo → Instalar impresora FastDesk…; así cualquier aplicación (navegador, Excel…) puede imprimir en «FastDesk» y el trabajo llega al escritorio que está viendo.",
+            "Imprimir → Imprimir en la impresora predeterminada… envía el documento a una impresora real.",
+        ]),
+        new("Búsqueda y OCR",
+        [
+            "El campo de búsqueda superior (Ctrl+F) busca a la vez nombres de archivo, etiquetas y texto.",
+            "Ejecute OCR en los documentos escaneados para poder buscar su texto. Se usa Tesseract si está instalado y, si no, Windows OCR.",
+        ]),
+        new("Exportar y compartir",
+        [
+            "PDF: guarda un PDF estándar, con las anotaciones aplanadas en la página o como anotaciones PDF editables.",
+            "Imágenes: guarda cada página como PNG / JPEG / TIFF. .fdesk: guarda originales y cambios en un paquete (cámbielo a .zip para extraer los PDF originales).",
+            "Arrastre tarjetas al Explorador o al escritorio para copiarlas como PDF; mantenga Mayús para copiarlas como .fdesk.",
+        ]),
+        new("Configuración",
+        [
+            "Archivo → Configuración… cambia el idioma, el tema (Predeterminado, Oscuro, Mac, iPhone, Galaxy, Papel), las carpetas vigiladas, la impresora y el OCR. El tema y el idioma también están en el menú Ver.",
+        ]),
+    ],
+    "Atajos de teclado",
+    [
+        ("Ctrl+Z / Ctrl+Y", "Deshacer / Rehacer"),
+        ("Ctrl+A", "Seleccionar todo"),
+        ("Ctrl+F", "Buscar"),
+        ("Intro", "Abrir el documento seleccionado"),
+        ("F2", "Cambiar nombre"),
+        ("Supr", "Mover a la papelera (visor: eliminar la anotación seleccionada)"),
+        ("Ctrl+ + / Ctrl+ -", "Acercar / Alejar"),
+        ("Rueda · arrastrar con la rueda", "Zoom · desplazar"),
+        ("RePág / AvPág", "Visor: página anterior / siguiente"),
+        ("Ctrl+Inicio / Ctrl+Fin", "Visor: primera / última página"),
+        ("Esc", "Visor: volver a la herramienta de selección"),
+        ("F1", "Ayuda"),
+    ],
+    "Creado por 허경수 (Herks) · www.herks.co.kr");
+
+    private static readonly Guide Zh = new("帮助",
+    [
+        new("入门",
+        [
+            "在左侧文件夹树中选择工作区、用户文件夹、虚拟打印机收件箱、链接文件夹、标签或回收站。",
+            "文档以卡片形式放在桌面上。可从资源管理器拖入 PDF 或图像，或使用 [文件 → 导入]。",
+            "双击卡片（或按 Enter）打开查看器。原始文件永远不会被修改，所有编辑都以记录方式保存。",
+        ]),
+        new("桌面操作",
+        [
+            "鼠标滚轮：缩放 · 按住滚轮键（或空格键）拖动：平移。桌面的左侧和上方是封闭的。",
+            "在空白处拖动可框选多张卡片；Ctrl/Shift+单击可添加或取消选择。",
+            "使用底部工具栏的 [网格]/[堆叠] 和排序方式（名称、日期、页数）自动排列卡片。",
+        ]),
+        new("装订 · 拆开 · 合并",
+        [
+            "将卡片拖到另一张卡片上，或选择多张后点击 [装订]，即可生成活页夹。",
+            "[拆开] 会把活页夹中的文档沿对角线略微重叠地展开。",
+            "[合并] 将所有内容合成一个文档；[拆分] 每 N 页拆开一次。每页的纸张尺寸保持不变。",
+        ]),
+        new("页面编辑与注释（查看器）",
+        [
+            "可旋转、裁剪、插入 / 替换 / 删除 / 提取页面，从当前页拆分，以及添加页码。拖动左侧缩略图可调整顺序。",
+            "工具：便利贴、荧光笔、文本、矩形 / 椭圆 / 直线 / 箭头、印章（审批、日期、图像）、白色遮盖。",
+            "注释是覆盖在原件上的图层，随时可以移动、修改或删除；Ctrl+Z / Ctrl+Y 撤销和重做。",
+        ]),
+        new("打印与 FastDesk 打印机",
+        [
+            "右键单击卡片 → [打印 → 打印到 FastDesk]，带注释的副本会放入桌面上的“打印活页夹 日期”。",
+            "通过 [文件 → 安装 FastDesk 打印机…] 安装 Windows 打印机后，浏览器、Excel 等任何程序都可以打印到“FastDesk”，并发送到当前查看的桌面。",
+            "[打印 → 使用默认打印机打印…] 会发送到实际打印机。",
+        ]),
+        new("搜索与 OCR",
+        [
+            "顶部搜索框（Ctrl+F）可同时搜索文件名、标签和正文。",
+            "对扫描文档执行 [OCR] 识别文字后即可搜索正文。已安装 Tesseract 时使用 Tesseract，否则使用 Windows OCR。",
+        ]),
+        new("导出与共享",
+        [
+            "[PDF]：保存为标准 PDF，注释可以合并到页面（拼合）或保留为可编辑的 PDF 注释。",
+            "[图像]：按页保存为 PNG/JPEG/TIFF。[.fdesk]：把原件和编辑内容保存为一个包（改名为 .zip 即可取出原始 PDF）。",
+            "把卡片拖到资源管理器或桌面即可复制为 PDF；按住 Shift 拖动则复制为 .fdesk。",
+        ]),
+        new("设置",
+        [
+            "在 [文件 → 设置…] 中更改语言、主题（默认、深色、Mac、iPhone、Galaxy、纸张）、监视文件夹、打印机和 OCR。也可以在 [视图] 菜单中直接选择主题和语言。",
+        ]),
+    ],
+    "键盘快捷键",
+    [
+        ("Ctrl+Z / Ctrl+Y", "撤销 / 重做"),
+        ("Ctrl+A", "全选"),
+        ("Ctrl+F", "搜索"),
+        ("Enter", "打开所选文档"),
+        ("F2", "重命名"),
+        ("Del", "移到回收站（查看器：删除所选注释）"),
+        ("Ctrl+ + / Ctrl+ -", "放大 / 缩小"),
+        ("滚轮 · 按住滚轮键拖动", "缩放 · 平移"),
+        ("PageUp / PageDown", "查看器：上一页 / 下一页"),
+        ("Ctrl+Home / Ctrl+End", "查看器：第一页 / 最后一页"),
+        ("Esc", "查看器：返回选择工具"),
+        ("F1", "帮助"),
+    ],
+    "作者：허경수 (Herks) · www.herks.co.kr");
+}

@@ -27,7 +27,7 @@ public static class WindowsOcr
 
     public static Task<int> RecognizeAsync(FastDeskCore core, IReadOnlyList<Page> pages) => Task.Run(async () =>
     {
-        var engine = CreateEngine() ?? throw new InvalidOperationException("Windows OCR 언어 팩이 설치되어 있지 않습니다. (설정 → 시간 및 언어 → 언어에서 한국어/일본어 OCR 추가)");
+        var engine = CreateEngine() ?? throw new InvalidOperationException(L.T("Windows OCR 언어 팩이 설치되어 있지 않습니다. (설정 → 시간 및 언어 → 언어에서 한국어/일본어 OCR 추가)"));
         var tmp = Path.Combine(Path.GetTempPath(), "FastDeskOcr");
         Directory.CreateDirectory(tmp);
         int done = 0;

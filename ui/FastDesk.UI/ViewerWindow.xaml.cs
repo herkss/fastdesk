@@ -42,6 +42,7 @@ public partial class ViewerWindow : Window
     public ViewerWindow(long docId, int startPage, TileImages tiles)
     {
         InitializeComponent();
+        L.Apply(this);
         _tiles = tiles;
         _docId = docId;
         _current = startPage;
@@ -221,9 +222,9 @@ public partial class ViewerWindow : Window
     private void ResetCrop_Click(object s, RoutedEventArgs e) =>
         Run(() => _core.Do("pages.crop", new { id = CurrentPage.Id, crop = (CropRect?)null }), reload: true);
 
-    private static string? PickFile(string filter = "문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp")
+    private static string? PickFile(string? filter = null)
     {
-        var dlg = new OpenFileDialog { Filter = filter };
+        var dlg = new OpenFileDialog { Filter = filter ?? L.T("문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp") };
         return dlg.ShowDialog() == true ? dlg.FileName : null;
     }
 
@@ -243,7 +244,7 @@ public partial class ViewerWindow : Window
     private void DeletePages_Click(object s, RoutedEventArgs e)
     {
         var pages = SelectedPages();
-        if (MessageBox.Show(this, $"{pages.Count}개 페이지를 삭제할까요? (실행취소 가능)", "FastDesk", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(this, L.F("{0}개 페이지를 삭제할까요? (실행취소 가능)", pages.Count), "FastDesk", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         Run(() => _core.Do("pages.delete", new { ids = pages.Select(p => p.Id).ToArray() }), reload: true);
     }
 
@@ -257,7 +258,7 @@ public partial class ViewerWindow : Window
     private void SplitHere_Click(object s, RoutedEventArgs e)
     {
         var p = CurrentPage;
-        if (p.Ord == 0) { MessageBox.Show(this, "첫 페이지에서는 분할할 수 없습니다."); return; }
+        if (p.Ord == 0) { MessageBox.Show(this, L.T("첫 페이지에서는 분할할 수 없습니다.")); return; }
         Run(() => _core.Call<List<long>>("docs.split", new { id = p.DocId, at = new[] { p.Ord } }), reload: true);
         EventHub.Raise(new CoreEvent { Type = "changed", What = "desk" });
     }
@@ -275,13 +276,13 @@ public partial class ViewerWindow : Window
             if (_core.Status().Ocr)
             {
                 int n = _core.Call<int>("ocr.document", new { id = _docId, force = false });
-                Hint.Text = $"OCR 대기열: {n}페이지 (Tesseract)";
+                Hint.Text = L.F("OCR 대기열: {0}페이지 (Tesseract)", n);
             }
             else
             {
-                Hint.Text = "Windows OCR 처리 중…";
+                Hint.Text = L.T("Windows OCR 처리 중…");
                 int n = await WindowsOcr.RecognizeAsync(_core, _pages);
-                Hint.Text = $"Windows OCR 완료: {n}페이지";
+                Hint.Text = L.F("Windows OCR 완료: {0}페이지", n);
             }
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "OCR"); }
@@ -294,11 +295,11 @@ public partial class ViewerWindow : Window
     {
         var dlg = new SaveFileDialog { Filter = "PDF|*.pdf", FileName = DeskFileName(_doc?.Name ?? "document") + ".pdf" };
         if (dlg.ShowDialog() != true) return;
-        var editable = MessageBox.Show(this, "주석을 편집 가능한 PDF 주석으로 유지할까요?\n(아니요 = 페이지에 병합/플래튼)", "PDF 내보내기", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+        var editable = MessageBox.Show(this, L.T("주석을 편집 가능한 PDF 주석으로 유지할까요?\n(아니요 = 페이지에 병합/플래튼)"), L.T("PDF 내보내기"), MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         try
         {
             await _core.DoAsync("export.pdf", new { ids = new[] { _docId }, path = dlg.FileName, mode = editable ? "editable" : "flatten" });
-            Hint.Text = "내보내기 완료: " + dlg.FileName;
+            Hint.Text = L.T("내보내기 완료: ") + dlg.FileName;
         }
         catch (CoreException ex) { MessageBox.Show(this, ex.Message); }
     }
@@ -313,10 +314,10 @@ public partial class ViewerWindow : Window
         foreach (var tb in ToolBar.Children.OfType<ToggleButton>()) tb.IsChecked = (string)tb.Tag == t.ToString();
         Hint.Text = t switch
         {
-            Tool.Select => "클릭: 선택 · 드래그: 이동 · 더블클릭: 편집 · Del: 삭제 · 우클릭: 메뉴",
-            Tool.Highlight => "드래그: 자유선 · Shift+드래그: 직선",
-            Tool.Crop => "드래그로 남길 영역 지정",
-            Tool.Mask => "드래그: 흰색으로 가리기 (원본은 보존됨)",
+            Tool.Select => L.T("클릭: 선택 · 드래그: 이동 · 더블클릭: 편집 · Del: 삭제 · 우클릭: 메뉴"),
+            Tool.Highlight => L.T("드래그: 자유선 · Shift+드래그: 직선"),
+            Tool.Crop => L.T("드래그로 남길 영역 지정"),
+            Tool.Mask => L.T("드래그: 흰색으로 가리기 (원본은 보존됨)"),
             _ => "",
         };
     }
@@ -349,7 +350,7 @@ public partial class ViewerWindow : Window
 
     private void PickStampImage_Click(object s, RoutedEventArgs e)
     {
-        if (PickFile("이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif") is not { } path) return;
+        if (PickFile(L.T("이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif")) is not { } path) return;
         try
         {
             var r = _core.CallRaw("blobs.put_image", new { path })!;

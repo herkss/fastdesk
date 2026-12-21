@@ -637,8 +637,10 @@ impl Desk {
                     .setting("tz_offset_minutes")?
                     .and_then(|s| s.parse().ok())
                     .unwrap_or(0);
-                let name =
-                    crate::ingest::print_binder_name(crate::model::now_millis() + offset * 60_000);
+                let name = crate::ingest::print_binder_name(
+                    &db,
+                    crate::model::now_millis() + offset * 60_000,
+                );
                 let (binder, pages) = db.restore_into_binder(
                     folder,
                     &name,

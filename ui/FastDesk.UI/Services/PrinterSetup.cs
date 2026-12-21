@@ -49,7 +49,7 @@ public static class PrinterSetup
     /// <summary>Install the printer (one UAC prompt) and start the receiver. Runs off the UI thread.</summary>
     public static Task<bool> InstallAsync(string inboxDir) => Task.Run(() =>
     {
-        if (!AgentAvailable) throw new FileNotFoundException("FastDeskPrinter.exe를 찾을 수 없습니다.", AgentPath);
+        if (!AgentAvailable) throw new FileNotFoundException(L.T("FastDeskPrinter.exe를 찾을 수 없습니다."), AgentPath);
         var psi = new ProcessStartInfo(AgentPath, "install") { UseShellExecute = false, CreateNoWindow = true };
         psi.Environment["FASTDESK_INBOX"] = inboxDir;
         using var p = Process.Start(psi)!;
@@ -73,8 +73,8 @@ public static class PrinterSetup
         Process.Start(new ProcessStartInfo("rundll32.exe", $"printui.dll,PrintUIEntry /k /n \"{PrinterName}\"") { UseShellExecute = false, CreateNoWindow = true });
 
     public static string StatusText =>
-        !AgentAvailable ? "FastDeskPrinter.exe 없음"
-        : !IsInstalled ? "설치되지 않음"
-        : IsAgentRunning ? "설치됨 · 수신 대기 중"
-        : "설치됨 · 수신기 중지됨";
+        !AgentAvailable ? L.T("FastDeskPrinter.exe 없음")
+        : !IsInstalled ? L.T("설치되지 않음")
+        : IsAgentRunning ? L.T("설치됨 · 수신 대기 중")
+        : L.T("설치됨 · 수신기 중지됨");
 }

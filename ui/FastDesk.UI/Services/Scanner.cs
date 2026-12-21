@@ -27,7 +27,7 @@ public sealed class WiaScanner : IScanSource
 
     public IReadOnlyList<string> Acquire(IntPtr owner)
     {
-        var t = Type.GetTypeFromProgID("WIA.CommonDialog") ?? throw new InvalidOperationException("WIA를 사용할 수 없습니다.");
+        var t = Type.GetTypeFromProgID("WIA.CommonDialog") ?? throw new InvalidOperationException(L.T("WIA를 사용할 수 없습니다."));
         dynamic dialog = Activator.CreateInstance(t)!;
         var dir = Path.Combine(Path.GetTempPath(), "FastDeskScan", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
         Directory.CreateDirectory(dir);
@@ -45,7 +45,7 @@ public sealed class WiaScanner : IScanSource
                 var path = Path.Combine(dir, $"page{files.Count + 1:000}.png");
                 image.SaveFile(path);
                 files.Add(path);
-                if (System.Windows.MessageBox.Show("다음 페이지를 스캔할까요?", "스캔", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+                if (System.Windows.MessageBox.Show(L.T("다음 페이지를 스캔할까요?"), L.T("스캔"), System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
                     break;
             }
         }

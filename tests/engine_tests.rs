@@ -1039,6 +1039,15 @@ fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
         "printing is one undo step"
     );
     assert_eq!(desk.db.lock().list_documents(ws).unwrap().len(), before);
+
+    // The binder name follows the UI language (prefix set by the UI at startup).
+    desk.db
+        .lock()
+        .set_setting("printer.binder_prefix", "Print Binder")
+        .unwrap();
+    let en = desk.print_to_desk(a, None).unwrap();
+    let name = desk.db.lock().document(en).unwrap().name;
+    assert!(name.starts_with("Print Binder "), "{name}");
 }
 
 #[test]

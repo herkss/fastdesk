@@ -10,6 +10,12 @@ tests/     Rust acceptance tests + C# binding smoke test
 installer/ Inno Setup script (built by CI on tags)
 ```
 
+Made by 허경수 (Herks) · http://www.herks.co.kr
+
+**UI languages:** follows Windows by default; Korean, English, Japanese, Spanish and Chinese (Simplified) can be picked in Settings or View → Language. Korean is the source text. Translations live in `ui/FastDesk.UI/Services/Strings.cs`, and a language change takes effect after a restart.
+**Themes:** Default (Windows 11), Dark, Mac, iPhone, Galaxy and Paper. They switch live from Settings or View → Theme (`Services/Themes.cs`).
+**Help:** Help → View Help (F1), Visit Website, About FastDesk (version, engine, author).
+
 ## Build & test
 
 ```bash

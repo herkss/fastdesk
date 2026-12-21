@@ -21,8 +21,8 @@ public static class Dialogs
             Style = (Style)Application.Current.FindResource(typeof(Window)),
         };
         w.SourceInitialized += (_, _) => Services.WindowStyling.Apply(w);
-        var okBtn = new Button { Content = "확인", IsDefault = true, MinWidth = 84, Margin = new Thickness(4) };
-        var cancel = new Button { Content = "취소", IsCancel = true, MinWidth = 80, Margin = new Thickness(4) };
+        var okBtn = new Button { Content = L.T("확인"), IsDefault = true, MinWidth = 84, Margin = new Thickness(4) };
+        var cancel = new Button { Content = L.T("취소"), IsCancel = true, MinWidth = 80, Margin = new Thickness(4) };
         okBtn.Click += (_, _) => w.DialogResult = true;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
         buttons.Children.Add(okBtn);
@@ -68,7 +68,7 @@ public static class Dialogs
         var start = new TextBox { Text = cur.Start.ToString() };
         var skip = new TextBox { Text = cur.SkipFirst.ToString() };
         var size = new TextBox { Text = cur.FontSize.ToString() };
-        var enabled = new CheckBox { Content = "페이지 번호 표시", IsChecked = current is not null, Margin = new Thickness(0, 0, 0, 6) };
+        var enabled = new CheckBox { Content = L.T("페이지 번호 표시"), IsChecked = current is not null, Margin = new Thickness(0, 0, 0, 6) };
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -84,15 +84,15 @@ public static class Dialogs
             grid.Children.Add(t);
             grid.Children.Add(c);
         }
-        Row("위치", pos);
-        Row("서식", fmt);
-        Row("시작 번호", start);
-        Row("앞 페이지 건너뛰기", skip);
-        Row("글자 크기(pt)", size);
+        Row(L.T("위치"), pos);
+        Row(L.T("서식"), fmt);
+        Row(L.T("시작 번호"), start);
+        Row(L.T("앞 페이지 건너뛰기"), skip);
+        Row(L.T("글자 크기(pt)"), size);
         var body = new StackPanel();
         body.Children.Add(enabled);
         body.Children.Add(grid);
-        var w = Shell(owner, "페이지 번호", body, out _);
+        var w = Shell(owner, L.T("페이지 번호"), body, out _);
         if (w.ShowDialog() != true) return (false, null);
         if (enabled.IsChecked != true) return (true, null);
         return (true, new PageNumbering
@@ -107,10 +107,10 @@ public static class Dialogs
         });
     }
 
-    public static long? ChooseFolder(Window? owner, IEnumerable<Folder> folders, string title = "폴더 선택")
+    public static long? ChooseFolder(Window? owner, IEnumerable<Folder> folders, string? title = null)
     {
         var list = new ListBox { Height = 240, DisplayMemberPath = "Name", ItemsSource = folders.Where(f => f.Kind is "workspace" or "user" or "inbox").ToList() };
-        var w = Shell(owner, title, list, out _);
+        var w = Shell(owner, title ?? L.T("폴더 선택"), list, out _);
         return w.ShowDialog() == true && list.SelectedItem is Folder f ? f.Id : null;
     }
 }
