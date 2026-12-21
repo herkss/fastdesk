@@ -9,85 +9,50 @@
         <KeyBinding Key="Y" Modifiers="Control" Command="{x:Static ApplicationCommands.Redo}" />
         <KeyBinding Key="F" Modifiers="Control" Command="{x:Static ApplicationCommands.Find}" />
         <KeyBinding Key="F1" Command="{x:Static ApplicationCommands.Help}" />
+        <KeyBinding Key="F1" Modifiers="Control" Command="{x:Static NavigationCommands.BrowseHome}" />
     </Window.InputBindings>
     <Window.CommandBindings>
         <CommandBinding Command="{x:Static ApplicationCommands.Undo}" Executed="Undo_Click" />
         <CommandBinding Command="{x:Static ApplicationCommands.Redo}" Executed="Redo_Click" />
         <CommandBinding Command="{x:Static ApplicationCommands.Find}" Executed="FocusSearch" />
         <CommandBinding Command="{x:Static ApplicationCommands.Help}" Executed="Help_Click" />
+        <CommandBinding Command="{x:Static NavigationCommands.BrowseHome}" Executed="ToggleRibbon_Click" />
     </Window.CommandBindings>
     <DockPanel>
-        <!-- unified title/tool bar -->
+        <!-- Excel-style ribbon: tab row (top menu) + icon strip of the selected tab -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource ToolbarBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1">
-            <DockPanel Height="52" LastChildFill="False">
-                <Menu DockPanel.Dock="Left" Background="Transparent" VerticalAlignment="Center" Margin="8,0,0,0">
-                    <MenuItem Header="파일">
-                        <MenuItem Header="가져오기…" Click="Import_Click" />
-                        <MenuItem Header="스캔…" Click="Scan_Click" />
-                        <MenuItem Header=".fdesk 열기…" Click="OpenPackage_Click" />
-                        <Separator />
-                        <MenuItem Header="선택 항목 PDF 내보내기…" Click="ExportPdf_Click" />
-                        <MenuItem Header="선택 항목 이미지 내보내기…" Click="ExportImages_Click" />
-                        <MenuItem Header="선택 항목 .fdesk 저장…" Click="SavePackage_Click" />
-                        <Separator />
-                        <MenuItem Header="FastDesk 프린터 설치…" Click="InstallPrinter_Click" />
-                        <MenuItem Header="설정…" Click="Settings_Click" />
-                        <MenuItem Header="종료" Click="Exit_Click" />
-                    </MenuItem>
-                    <MenuItem Header="편집">
-                        <MenuItem Header="실행취소" InputGestureText="Ctrl+Z" Click="Undo_Click" />
-                        <MenuItem Header="다시실행" InputGestureText="Ctrl+Y" Click="Redo_Click" />
-                        <MenuItem Header="모두 선택" InputGestureText="Ctrl+A" Click="SelectAll_Click" />
-                        <MenuItem Header="이름 바꾸기" InputGestureText="F2" Click="Rename_Click" />
-                        <MenuItem Header="태그…" Click="Tag_Click" />
-                        <MenuItem Header="휴지통으로" InputGestureText="Del" Click="Trash_Click" />
-                    </MenuItem>
-                    <MenuItem Header="폴더">
-                        <MenuItem Header="새 폴더…" Click="NewFolder_Click" />
-                        <MenuItem Header="링크 폴더 추가…" Click="NewLinkFolder_Click" />
-                        <MenuItem Header="폴더 이름 바꾸기…" Click="RenameFolder_Click" />
-                        <MenuItem Header="폴더 삭제" Click="DeleteFolder_Click" />
-                        <Separator />
-                        <MenuItem Header="휴지통 비우기" Click="EmptyTrash_Click" />
-                    </MenuItem>
-                    <MenuItem Header="보기">
-                        <MenuItem Header="전체 보기" Click="ZoomFit_Click" />
-                        <MenuItem Header="확대" Click="ZoomIn_Click" />
-                        <MenuItem Header="축소" Click="ZoomOut_Click" />
-                        <Separator />
-                        <MenuItem x:Name="ThemeMenu" Header="테마" />
-                        <MenuItem x:Name="LanguageMenu" Header="언어" />
-                    </MenuItem>
-                    <MenuItem Header="도움말">
-                        <MenuItem Header="도움말 보기" InputGestureText="F1" Click="Help_Click" />
-                        <MenuItem Header="홈페이지 방문 (www.herks.co.kr)" Click="Homepage_Click" />
-                        <Separator />
-                        <MenuItem Header="FastDesk 정보" Click="About_Click" />
-                    </MenuItem>
-                </Menu>
-                <TextBlock x:Name="CurrentFolderLabel" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="18,0,0,0"
-                           FontSize="17" FontWeight="SemiBold" />
+            <DockPanel>
+                <!-- tab row · current folder · quick actions + search -->
+                <DockPanel DockPanel.Dock="Top" Height="40">
+                    <StackPanel x:Name="RibbonTabs" DockPanel.Dock="Left" Orientation="Horizontal" Margin="8,0,0,0" />
 
-                <!-- right: search field + quick actions -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                    <Button Style="{StaticResource ToolButton}" ToolTip="실행취소 (Ctrl+Z)" Click="Undo_Click">
-                        <TextBlock Text="&#xE7A7;" FontFamily="{StaticResource IconFont}" FontSize="15" />
-                    </Button>
-                    <Button Style="{StaticResource ToolButton}" ToolTip="다시실행 (Ctrl+Y)" Click="Redo_Click">
-                        <TextBlock Text="&#xE7A6;" FontFamily="{StaticResource IconFont}" FontSize="15" />
-                    </Button>
-                    <Button Style="{StaticResource ToolButton}" ToolTip="가져오기" Click="Import_Click">
-                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="15" />
-                    </Button>
-                    <Grid Width="300" Margin="10,0,0,0">
-                        <TextBox x:Name="SearchBox" Padding="30,6,8,6" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"
-                                 ToolTip="파일명 · 태그 · OCR 본문 검색 (Ctrl+F)" />
-                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TextSecondary}"
-                                   VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" />
-                        <TextBlock x:Name="SearchPlaceholder" Text="검색" Foreground="{DynamicResource TextSecondary}"
-                                   VerticalAlignment="Center" Margin="32,0,0,0" IsHitTestVisible="False" />
-                    </Grid>
-                </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                        <StackPanel x:Name="QuickBar" Orientation="Horizontal" />
+                        <Button Style="{StaticResource ToolButton}" ToolTip="빠른 실행 도구 모음 사용자 지정" Click="QuickBarMenu_Click" Padding="4,4">
+                            <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10" />
+                        </Button>
+                        <Border Style="{StaticResource VSep}" Margin="4,10" />
+                        <Button x:Name="RibbonToggle" Style="{StaticResource ToolButton}" ToolTip="리본 접기 / 펼치기 (Ctrl+F1)" Click="ToggleRibbon_Click">
+                            <TextBlock x:Name="RibbonToggleIcon" Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="12" />
+                        </Button>
+                        <Grid Width="280" Margin="8,0,0,0">
+                            <TextBox x:Name="SearchBox" Padding="30,5,8,5" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"
+                                     ToolTip="파일명 · 태그 · OCR 본문 검색 (Ctrl+F)" />
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TextSecondary}"
+                                       VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" />
+                            <TextBlock x:Name="SearchPlaceholder" Text="검색" Foreground="{DynamicResource TextSecondary}"
+                                       VerticalAlignment="Center" Margin="32,0,0,0" IsHitTestVisible="False" />
+                        </Grid>
+                    </StackPanel>
+
+                    <TextBlock x:Name="CurrentFolderLabel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0"
+                               FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+
+                <!-- icon strip of the selected tab (built in MainWindow.Ribbon.cs) -->
+                <Border x:Name="RibbonBody" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0">
+                    <ContentControl x:Name="RibbonHost" Margin="6,3,6,2" Focusable="False" />
+                </Border>
             </DockPanel>
         </Border>
 

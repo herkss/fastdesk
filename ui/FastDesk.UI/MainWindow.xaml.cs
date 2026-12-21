@@ -33,7 +33,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         L.Apply(this);
-        BuildThemeAndLanguageMenus();
+        InitRibbon();
         _tiles = new TileImages(_core, capacity: 1500);
         Desk.Attach(_tiles);
         Desk.OpenRequested += d => OpenViewer(d.Id, 0);
@@ -681,7 +681,7 @@ public partial class MainWindow : Window
     private async void PrintToDesk_Click(object s, RoutedEventArgs e)
     {
         var ids = SelectedIds();
-        if (ids.Length == 0) return;
+        if (ids.Length == 0) { Status(L.T("인쇄할 문서를 선택하세요.")); return; }
         long? folder = _view == ViewKind.Folder && _folderId != _sys.Trash ? _folderId : null;
         var printed = new List<long>();
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -837,34 +837,7 @@ public partial class MainWindow : Window
 
     private void Exit_Click(object s, RoutedEventArgs e) => Close();
 
-    // ------------------------------------------------------------------ theme · language · help
-
-    private void BuildThemeAndLanguageMenus()
-    {
-        ThemeMenu.Items.Clear();
-        foreach (var t in Themes.All)
-        {
-            var item = new MenuItem { Header = L.T(t.Name), IsCheckable = true, IsChecked = t.Id == Themes.Current.Id, Tag = t.Id };
-            item.Click += (_, _) => App.SetTheme(t.Id);
-            ThemeMenu.Items.Add(item);
-        }
-        LanguageMenu.Items.Clear();
-        foreach (var (code, native) in L.Languages)
-        {
-            var header = code == "system" ? L.F("시스템 설정 따름 ({0})", L.NativeName(L.SystemCode)) : native;
-            var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = code == L.Setting };
-            item.Click += (_, _) =>
-            {
-                foreach (MenuItem m in LanguageMenu.Items) m.IsChecked = m == item;
-                App.SetLanguage(code, this);
-            };
-            LanguageMenu.Items.Add(item);
-        }
-        Themes.Changed += () =>
-        {
-            foreach (MenuItem m in ThemeMenu.Items) m.IsChecked = (string)m.Tag == Themes.Current.Id;
-        };
-    }
+    // ------------------------------------------------------------------ help
 
     private void Help_Click(object s, RoutedEventArgs e) => HelpWindow.ShowFor(this);
 

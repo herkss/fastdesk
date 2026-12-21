@@ -158,9 +158,11 @@ public sealed class HelpWindow : Window
             "[이미지]: 페이지별 PNG/JPEG/TIFF로 저장합니다. [.fdesk]: 원본과 편집 내용을 하나의 패키지로 저장합니다(.zip으로 바꾸면 원본 PDF를 꺼낼 수 있음).",
             "카드를 탐색기나 바탕화면으로 끌어내면 PDF로 복사됩니다. Shift를 누른 채 끌면 .fdesk로 복사됩니다.",
         ]),
-        new("설정",
+        new("설정 · 리본",
         [
             "[파일 → 설정…]에서 언어(시스템·한국어·English·日本語·Español·中文), 테마(기본·다크·맥·아이폰·갤럭시·종이), 감시 폴더, 프린터, OCR을 바꿉니다. [보기] 메뉴에서도 테마와 언어를 바로 고를 수 있습니다.",
+            "위쪽 탭(파일·홈·편집·폴더·보기·내 메뉴·도움말)을 누르면 아이콘 리본이 바뀝니다. 선택된 탭을 다시 누르면 리본이 접힙니다(Ctrl+F1).",
+            "아이콘을 우클릭 → [빠른 실행 도구 모음에 추가]로 오른쪽 위 빠른 실행 아이콘에 등록하고, 우클릭으로 제거·이동합니다. [내 메뉴 → 새 단축 아이콘]으로 프로그램·파일·폴더·웹 주소·FastDesk 폴더를 여는 나만의 아이콘을 만들 수 있습니다.",
         ]),
     ],
     "단축키",
@@ -177,6 +179,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+Home / Ctrl+End", "뷰어: 첫 / 마지막 페이지"),
         ("Esc", "뷰어: 선택 도구로 돌아가기"),
         ("F1", "도움말"),
+        ("Ctrl+F1", "리본 접기 / 펼치기"),
     ],
     "제작: 허경수 (헉스) · www.herks.co.kr");
 
@@ -223,9 +226,11 @@ public sealed class HelpWindow : Window
             "Images: save each page as PNG / JPEG / TIFF. .fdesk: save originals and edits as one package (rename it to .zip to get the original PDFs).",
             "Drag cards to Explorer or the desktop to copy them as PDFs; hold Shift to copy them as .fdesk.",
         ]),
-        new("Settings",
+        new("Settings · ribbon",
         [
             "File → Settings… changes the language, theme (Default, Dark, Mac, iPhone, Galaxy, Paper), watched folders, printer and OCR. Theme and language are also in the View menu.",
+            "Click a tab (File · Home · Edit · Folder · View · My Menu · Help) to switch the icon ribbon; click the selected tab again to collapse it (Ctrl+F1).",
+            "Right-click any icon → Add to Quick Access Toolbar to pin it top right; right-click there to remove or move it. My Menu → New Shortcut creates your own icons that open a program, file, folder, web address or FastDesk folder.",
         ]),
     ],
     "Keyboard shortcuts",
@@ -242,6 +247,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+Home / Ctrl+End", "Viewer: first / last page"),
         ("Esc", "Viewer: back to the select tool"),
         ("F1", "Help"),
+        ("Ctrl+F1", "Collapse / expand the ribbon"),
     ],
     "Made by 허경수 (Herks) · www.herks.co.kr");
 
@@ -288,9 +294,11 @@ public sealed class HelpWindow : Window
             "[画像]: ページごとに PNG/JPEG/TIFF で保存します。[.fdesk]: 原本と編集内容を 1 つのパッケージに保存します (.zip に変えると原本 PDF を取り出せます)。",
             "カードをエクスプローラーやデスクトップへドラッグすると PDF としてコピーされます。Shift を押しながらだと .fdesk でコピーされます。",
         ]),
-        new("設定",
+        new("設定 · リボン",
         [
             "[ファイル → 設定…] で言語、テーマ (標準・ダーク・Mac・iPhone・Galaxy・ペーパー)、監視フォルダー、プリンター、OCR を変更します。テーマと言語は [表示] メニューからも選べます。",
+            "上部のタブ (ファイル・ホーム・編集・フォルダー・表示・マイメニュー・ヘルプ) を押すとアイコンのリボンが切り替わります。選択中のタブをもう一度押すとリボンを折りたためます (Ctrl+F1)。",
+            "アイコンを右クリック → [クイック アクセス ツール バーに追加] で右上に登録し、右クリックで削除・移動できます。[マイメニュー → 新しいショートカット] でプログラム・ファイル・フォルダー・Web アドレス・FastDesk フォルダーを開く独自のアイコンを作れます。",
         ]),
     ],
     "キーボードショートカット",
@@ -307,6 +315,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+Home / Ctrl+End", "ビューアー: 最初 / 最後のページ"),
         ("Esc", "ビューアー: 選択ツールに戻る"),
         ("F1", "ヘルプ"),
+        ("Ctrl+F1", "リボンの折りたたみ / 展開"),
     ],
     "制作: 허경수 (Herks) · www.herks.co.kr");
 
@@ -353,9 +362,11 @@ public sealed class HelpWindow : Window
             "Imágenes: guarda cada página como PNG / JPEG / TIFF. .fdesk: guarda originales y cambios en un paquete (cámbielo a .zip para extraer los PDF originales).",
             "Arrastre tarjetas al Explorador o al escritorio para copiarlas como PDF; mantenga Mayús para copiarlas como .fdesk.",
         ]),
-        new("Configuración",
+        new("Configuración · cinta",
         [
             "Archivo → Configuración… cambia el idioma, el tema (Predeterminado, Oscuro, Mac, iPhone, Galaxy, Papel), las carpetas vigiladas, la impresora y el OCR. El tema y el idioma también están en el menú Ver.",
+            "Pulse una pestaña (Archivo · Inicio · Editar · Carpeta · Ver · Mi menú · Ayuda) para cambiar la cinta de iconos; pulse otra vez la pestaña activa para contraerla (Ctrl+F1).",
+            "Clic derecho en un icono → Agregar a la barra de acceso rápido para fijarlo arriba a la derecha; clic derecho allí para quitarlo o moverlo. Mi menú → Nuevo acceso directo crea iconos propios que abren un programa, archivo, carpeta, dirección web o carpeta de FastDesk.",
         ]),
     ],
     "Atajos de teclado",
@@ -372,6 +383,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+Inicio / Ctrl+Fin", "Visor: primera / última página"),
         ("Esc", "Visor: volver a la herramienta de selección"),
         ("F1", "Ayuda"),
+        ("Ctrl+F1", "Contraer / expandir la cinta"),
     ],
     "Creado por 허경수 (Herks) · www.herks.co.kr");
 
@@ -418,9 +430,11 @@ public sealed class HelpWindow : Window
             "[图像]：按页保存为 PNG/JPEG/TIFF。[.fdesk]：把原件和编辑内容保存为一个包（改名为 .zip 即可取出原始 PDF）。",
             "把卡片拖到资源管理器或桌面即可复制为 PDF；按住 Shift 拖动则复制为 .fdesk。",
         ]),
-        new("设置",
+        new("设置 · 功能区",
         [
             "在 [文件 → 设置…] 中更改语言、主题（默认、深色、Mac、iPhone、Galaxy、纸张）、监视文件夹、打印机和 OCR。也可以在 [视图] 菜单中直接选择主题和语言。",
+            "点击顶部选项卡（文件 · 开始 · 编辑 · 文件夹 · 视图 · 我的菜单 · 帮助）切换图标功能区；再次点击当前选项卡可折叠功能区（Ctrl+F1）。",
+            "右键单击图标 → [添加到快速访问工具栏] 即可固定到右上角，在那里右键可删除或移动。[我的菜单 → 新建快捷图标] 可创建打开程序、文件、文件夹、网址或 FastDesk 文件夹的自定义图标。",
         ]),
     ],
     "键盘快捷键",
@@ -437,6 +451,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+Home / Ctrl+End", "查看器：第一页 / 最后一页"),
         ("Esc", "查看器：返回选择工具"),
         ("F1", "帮助"),
+        ("Ctrl+F1", "折叠 / 展开功能区"),
     ],
     "作者：허경수 (Herks) · www.herks.co.kr");
 }
