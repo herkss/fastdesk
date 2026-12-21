@@ -64,6 +64,7 @@ public partial class MainWindow
         ("edit", "편집", new[]
         {
             ("기록", new[] { "undo", "redo" }),
+            ("클립보드", new[] { "clip_copy", "paste", "copy" }),
             ("선택 항목", new[] { "select_all", "rename", "tag", "move" }),
             ("삭제", new[] { "trash", "restore" }),
         }),
@@ -129,7 +130,7 @@ public partial class MainWindow
         C("export_pdf", "PDF", "", ExportPdf_Click, "선택 항목 PDF 내보내기…");
         C("export_images", "이미지", "", ExportImages_Click, "선택 항목 이미지 내보내기…");
         C("save_pkg", ".fdesk", "", SavePackage_Click, "선택 항목 .fdesk 저장…");
-        C("print_desk", "FastDesk로 인쇄", "", PrintToDesk_Click, "FastDesk로 인쇄 (데스크에 묶음으로)");
+        C("print_desk", "FastDesk로 인쇄", "", PrintToDesk_Click, "FastDesk로 인쇄 (데스크에 PDF로)");
         C("print_printer", "프린터로 인쇄", "", PrintToPrinter_Click, "기본 프린터로 인쇄…");
         C("install_printer", "프린터 설치", "", InstallPrinter_Click, "FastDesk 프린터 설치…");
         C("settings", "설정", "", Settings_Click, "설정…");
@@ -138,7 +139,9 @@ public partial class MainWindow
         C("open", "열기", "", Open_Click, "열기 (Enter)");
         C("preview", "미리보기", "\uE8FF", Preview_Click, "선택한 문서를 오른쪽에서 페이지를 넘기며 보기 (Ctrl+P)");
         C("sidebar", "폴더 창", "\uE700", ToggleSidebar_Click, "왼쪽 폴더 창 열기 / 닫기 (Ctrl+B)");
-        C("copy", "복사", "\uE8C8", Duplicate_Click, "선택 항목 복사 (Ctrl+D · Ctrl+드래그)");
+        C("copy", "복제", "\uE8C8", Duplicate_Click, "선택 항목 복제 (Ctrl+D · Ctrl+드래그)");
+        C("clip_copy", "복사", "\uE8C8", CopyToClipboard_Click, "클립보드로 복사 — 탐색기 · 바탕화면에 붙여넣기 (Ctrl+C)");
+        C("paste", "붙여넣기", "\uE77F", PasteFromClipboard_Click, "붙여넣기 (Ctrl+V)");
         C("delete_forever", "영구 삭제", "\uE74D", DeleteForever_Click, "휴지통에서 선택 항목을 영구 삭제");
         C("bind", "묶기", "", Bind_Click, "선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다");
         C("unbind", "풀기", "", Unbind_Click);
@@ -194,6 +197,7 @@ public partial class MainWindow
             "merge" => (sel.Count > 1 || sel.Any(d => d.IsBinder)) && !inTrash,
             "restore" or "delete_forever" => inTrash && sel.Count > 0,
             "copy" => sel.Count > 0 && !inTrash && _view == ViewKind.Folder,
+            "clip_copy" => sel.Count > 0,
             _ => true,
         };
         foreach (var (id, b) in _stateful) b.IsEnabled = Enabled(id);
@@ -201,7 +205,7 @@ public partial class MainWindow
         DockUnbind.IsEnabled = Enabled("unbind");
     }
 
-    private static readonly HashSet<string> StatefulIds = new() { "split", "unbind", "bind", "merge", "restore", "delete_forever", "copy" };
+    private static readonly HashSet<string> StatefulIds = new() { "split", "unbind", "bind", "merge", "restore", "delete_forever", "copy", "clip_copy" };
 
     private void TrackState(string id, ButtonBase b, bool quick)
     {

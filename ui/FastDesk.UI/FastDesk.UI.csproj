@@ -20,9 +20,9 @@
     <Version>0.1.0</Version>
     <Product>FastDesk</Product>
     <Description>FastDesk virtual desk document manager</Description>
-    <Authors>허경수 (Herks)</Authors>
+    <Authors>허경수</Authors>
     <Company>Herks (www.herks.co.kr)</Company>
-    <Copyright>© 2026 허경수 (Herks). All rights reserved.</Copyright>
+    <Copyright>© 2026 허경수. All rights reserved.</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
@@ -34,6 +34,9 @@
   <ItemGroup>
     <Resource Include="Assets\fastdesk.ico" />
     <Resource Include="Assets\fastdesk.png" />
+    <!-- shown in Help → About → Licenses -->
+    <EmbeddedResource Include="..\..\LICENSE.txt" LogicalName="License.txt" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="ThirdPartyNotices.txt" />
   </ItemGroup>
 
   <ItemGroup>

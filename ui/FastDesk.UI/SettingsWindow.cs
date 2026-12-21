@@ -77,7 +77,7 @@ public sealed class SettingsWindow : Window
         root.Children.Add(Header(L.T("FastDesk 가상 프린터")));
         root.Children.Add(new TextBlock
         {
-            Text = L.T("브라우저·엑셀 등 어떤 프로그램에서든 인쇄 대화상자에서 \"FastDesk\"를 고르면, 지금 FastDesk에서 보고 있는 데스크에 오늘 날짜의 인쇄 묶음(바인더)으로 들어옵니다."),
+            Text = L.T("브라우저·엑셀 등 어떤 프로그램에서든 인쇄 대화상자에서 \"FastDesk\"를 고르면, 지금 FastDesk에서 보고 있는 데스크에 PDF 문서로 들어옵니다."),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6),
         });
@@ -113,8 +113,8 @@ public sealed class SettingsWindow : Window
         root.Children.Add(pb);
         var autoBind = new CheckBox
         {
-            Content = L.T("인쇄한 문서를 날짜별 인쇄 묶음(바인더)으로 모으기"),
-            IsChecked = core.Call<string?>("settings.get", new { key = "printer.auto_bind" }) != "false",
+            Content = L.T("인쇄한 문서를 날짜별 인쇄 묶음(바인더)으로 모으기 (선택)"),
+            IsChecked = core.Call<string?>("settings.get", new { key = "printer.auto_bind" }) == "true",
             Margin = new Thickness(0, 8, 0, 0),
         };
         autoBind.Click += (_, _) => core.Do("settings.set", new { key = "printer.auto_bind", value = autoBind.IsChecked == true ? "true" : "false" });

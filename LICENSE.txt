@@ -1,0 +1,103 @@
+﻿FastDesk 소프트웨어 사용권 계약
+================================
+
+Copyright © 2026 허경수. All rights reserved.
+
+본 계약은 FastDesk 소프트웨어(프로그램, 가상 프린터, 설치 프로그램, 도움말 및 관련 문서를
+포함하며, 이하 "소프트웨어")를 설치하거나 사용하는 개인 또는 단체(이하 "사용자")와
+저작권자 허경수(이하 "저작권자") 사이의 계약입니다. 소프트웨어를 설치하거나 사용하면
+본 계약에 동의한 것으로 봅니다.
+
+1. 저작권
+   소프트웨어와 그 복제물에 대한 저작권 및 모든 지적재산권은 저작권자에게 있으며,
+   대한민국 저작권법과 국제 저작권 조약의 보호를 받습니다. 본 계약은 소프트웨어의
+   사용 권한을 허락하는 것이며 소유권을 이전하지 않습니다.
+
+2. 사용 허락
+   사용자는 본 계약과 저작권자가 별도로 정한 사용 조건(구매·라이선스 조건 등)에 따라
+   소프트웨어를 컴퓨터에 설치하여 사용할 수 있습니다.
+
+3. 금지 사항
+   사용자는 저작권자의 사전 서면 동의 없이 다음 행위를 할 수 없습니다.
+   가. 소프트웨어의 전부 또는 일부를 복제·배포·판매·대여·임대·재허락하는 행위
+   나. 소프트웨어를 수정·번역하거나 2차적 저작물을 만드는 행위
+   다. 법률이 허용하는 범위를 넘어 역설계·역컴파일·역어셈블하는 행위
+   라. 저작권 표시, 상표, 라이선스 표시를 삭제하거나 변경하는 행위
+
+4. 사용자 문서
+   소프트웨어로 관리하는 문서와 그 내용에 대한 권리와 책임은 사용자에게 있습니다.
+   소프트웨어는 가져온 원본 파일을 변경하지 않으며, 편집 내용은 사용자 컴퓨터의
+   데이터 폴더(%AppData%\FastDesk)에 저장됩니다. 중요한 문서는 별도로 백업하십시오.
+
+5. 오픈소스 구성 요소
+   소프트웨어에는 오픈소스 구성 요소가 포함되어 있으며, 각 구성 요소는 해당 라이선스의
+   조건에 따릅니다. 목록과 라이선스 전문은 THIRD-PARTY-NOTICES.txt 파일과 프로그램의
+   [도움말 → 정보 → 라이선스]에서 확인할 수 있습니다. 본 계약은 그 라이선스가 사용자에게
+   부여하는 권리를 제한하지 않습니다.
+
+6. 보증의 부인
+   소프트웨어는 "있는 그대로" 제공되며, 저작권자는 관련 법령이 허용하는 최대 범위에서
+   상품성, 특정 목적에의 적합성, 권리 비침해 등을 포함한 어떠한 명시적·묵시적 보증도
+   하지 않습니다.
+
+7. 책임의 제한
+   관련 법령이 허용하는 최대 범위에서, 저작권자는 소프트웨어의 사용 또는 사용 불능으로
+   인한 데이터 손실, 영업 손실 등 어떠한 직접·간접·부수적·결과적 손해에 대해서도
+   책임을 지지 않습니다.
+
+8. 계약의 종료
+   사용자가 본 계약을 위반하면 사용 권한은 자동으로 종료되며, 사용자는 소프트웨어와
+   모든 복제물을 삭제해야 합니다.
+
+9. 준거법
+   본 계약은 대한민국 법률에 따릅니다.
+
+문의: www.herks.co.kr
+
+
+FastDesk Software License Agreement
+===================================
+
+Copyright © 2026 허경수. All rights reserved.
+
+This agreement is between you (the "User") and the copyright holder 허경수 (the "Author")
+for the FastDesk software, including the program, virtual printer, installer, help and
+related documents (the "Software"). By installing or using the Software you agree to it.
+
+1. Copyright. The Software and all copies are owned by the Author and protected by the
+   copyright laws of the Republic of Korea and international treaties. This agreement
+   grants a right to use the Software; it does not transfer ownership.
+
+2. License. You may install and use the Software on your computers under this agreement
+   and any separate terms of use set by the Author (purchase or license terms).
+
+3. Restrictions. Without the Author's prior written consent you may not: (a) copy,
+   distribute, sell, rent, lease or sublicense the Software in whole or in part;
+   (b) modify, translate or create derivative works of it; (c) reverse engineer,
+   decompile or disassemble it except as permitted by law; (d) remove or alter any
+   copyright, trademark or license notice.
+
+4. Your documents. You keep all rights to, and responsibility for, the documents you
+   manage with the Software. The Software never modifies imported original files; your
+   edits are stored in the data folder on your computer (%AppData%\FastDesk). Keep
+   separate backups of important documents.
+
+5. Open-source components. The Software includes open-source components that are licensed
+   under their own terms, listed with their full license texts in THIRD-PARTY-NOTICES.txt
+   and in Help → About → Licenses. Nothing in this agreement limits your rights under
+   those licenses.
+
+6. No warranty. The Software is provided "AS IS" without warranty of any kind, express or
+   implied, including merchantability, fitness for a particular purpose and
+   non-infringement, to the maximum extent permitted by law.
+
+7. Limitation of liability. To the maximum extent permitted by law, the Author is not
+   liable for any direct, indirect, incidental or consequential damages, including loss
+   of data or business, arising from the use of or inability to use the Software.
+
+8. Termination. Your rights end automatically if you breach this agreement; you must then
+   delete the Software and all copies.
+
+9. Governing law. This agreement is governed by the laws of the Republic of Korea.
+
+Contact: www.herks.co.kr

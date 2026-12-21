@@ -1,5 +1,7 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using FastDesk.Core;
@@ -55,6 +57,11 @@ public partial class MainWindow
             PreviewCanvas.PageMenuRequested += _ => ShowPreviewMenu();
         }
         PreviewPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        PreviewSplitter.Visibility = PreviewPanel.Visibility;
+        if (on && _previewWidth <= 0)
+            _previewWidth = double.TryParse(GetSetting("ui.preview_width"), out var w) ? w : 460;
+        PreviewSplitterColumn.Width = new GridLength(on ? 5 : 0);
+        PreviewColumn.Width = new GridLength(on ? ClampPreview(_previewWidth) : 0);
         SetSetting("ui.preview", on ? "shown" : "hidden");
         _previewDoc = null;
         if (on) UpdatePreview();
@@ -100,6 +107,22 @@ public partial class MainWindow
         PreviewPageLabel.Text = $"{_previewIndex + 1} / {_previewPages.Count}";
     }
 
+    private double _previewWidth;
+
+    private double ClampPreview(double w) => Math.Clamp(w, 260, Math.Max(260, ActualWidth - 420));
+
+    private void PreviewSplitter_DragDelta(object s, DragDeltaEventArgs e)
+    {
+        _previewWidth = ClampPreview(PreviewColumn.ActualWidth - e.HorizontalChange);
+        PreviewColumn.Width = new GridLength(_previewWidth);
+    }
+
+    private void PreviewSplitter_DragCompleted(object s, DragCompletedEventArgs e)
+    {
+        SetSetting("ui.preview_width", ((int)_previewWidth).ToString());
+        PreviewCanvas.FitPage();
+    }
+
     private void PreviewFirst_Click(object s, RoutedEventArgs e) => PreviewGo(0);
     private void PreviewPrev_Click(object s, RoutedEventArgs e) => PreviewGo(_previewIndex - 1);
     private void PreviewNext_Click(object s, RoutedEventArgs e) => PreviewGo(_previewIndex + 1);
@@ -131,6 +154,143 @@ public partial class MainWindow
         m.Items.Add(new Separator());
         Item("미리보기 닫기", () => SetPreview(false));
         m.IsOpen = true;
+    }
+
+    // ------------------------------------------------------------------ rename in place
+
+    private TextBox? _renameBox;
+
+    /// <summary>Double-click on a card's name (or F2): edit the name right on the card.</summary>
+    private void BeginInlineRename(DeskDocument d, Rect at)
+    {
+        EndInlineRename(commit: false);
+        var box = new TextBox
+        {
+            Text = d.Name,
+            Width = Math.Max(at.Width, 140),
+            FontSize = Math.Clamp(11.5 * Desk.Zoom, 11, 18),
+            Padding = new Thickness(4, 1, 4, 1),
+            TextAlignment = TextAlignment.Center,
+            Tag = d.Id,
+        };
+        Canvas.SetLeft(box, at.X + at.Width / 2 - box.Width / 2);
+        Canvas.SetTop(box, at.Y + Math.Max(0, at.Height / 2 - 13));
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { EndInlineRename(commit: true); e.Handled = true; }
+            if (e.Key == Key.Escape) { EndInlineRename(commit: false); e.Handled = true; }
+        };
+        box.LostKeyboardFocus += (_, _) => EndInlineRename(commit: true);
+        _renameBox = box;
+        DeskOverlay.Children.Add(box);
+        box.Focus();
+        box.SelectAll();
+    }
+
+    private void EndInlineRename(bool commit)
+    {
+        if (_renameBox is not { } box) return;
+        _renameBox = null;
+        DeskOverlay.Children.Remove(box);
+        var name = box.Text.Trim();
+        if (commit && name.Length > 0 && box.Tag is long id && Desk.Find(id)?.Name != name
+            && Try(() => _core.Do("docs.rename", new { id, name })))
+        {
+            ReloadDocs();
+            if (_view == ViewKind.Tag || _previewDoc == id) UpdatePreview(force: true);
+        }
+        Desk.Focus();
+    }
+
+    // ------------------------------------------------------------------ clipboard (Ctrl+C / Ctrl+V)
+
+    private const string ClipCards = "FastDesk.Cards";
+    private const string ClipSession = "FastDesk.Session";
+    private static readonly string Session = Guid.NewGuid().ToString("N");
+
+    /// <summary>
+    /// Ctrl+C on the desk: the selection goes to the clipboard as files, so Ctrl+V in Explorer,
+    /// on the desktop or in a mail pastes PDFs — PDFs that carry the FastDesk recipe, so pasting
+    /// (or dragging) them back into FastDesk gives the editable documents and binders again.
+    /// </summary>
+    private async void CopyToClipboard_Click(object s, RoutedEventArgs e)
+    {
+        var ids = SelectedIds();
+        if (ids.Length == 0) { Status(L.T("복사할 항목을 선택하세요.")); return; }
+        var root = Path.Combine(Path.GetTempPath(), "FastDeskClipboard");
+        try
+        {
+            // previous clipboard copies are no longer needed once a new copy is made
+            foreach (var old in Directory.Exists(root) ? Directory.GetDirectories(root) : Array.Empty<string>())
+                if (Directory.GetCreationTimeUtc(old) < DateTime.UtcNow.AddHours(-12)) Directory.Delete(old, true);
+        }
+        catch (Exception) { }
+        var dir = Path.Combine(root, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+        Directory.CreateDirectory(dir);
+        var files = new List<string>();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ok = await TryAsync(async () =>
+        {
+            foreach (var id in ids)
+            {
+                var stem = ViewerWindow.DeskFileName(_core.Document(id).Name);
+                var name = stem;
+                for (int n = 2; !used.Add(name); n++) name = $"{stem} ({n})";
+                var path = Path.Combine(dir, name + ".pdf");
+                await _core.DoAsync("export.pdf_package", new { ids = new[] { id }, path });
+                files.Add(path);
+            }
+        }, L.T("클립보드로 복사하는 중…"));
+        if (!ok) return;
+        var data = new DataObject();
+        var list = new System.Collections.Specialized.StringCollection();
+        list.AddRange(files.ToArray());
+        data.SetFileDropList(list);
+        data.SetData("Preferred DropEffect", new MemoryStream(BitConverter.GetBytes((int)DragDropEffects.Copy)));
+        data.SetData(ClipCards, string.Join(",", ids));
+        data.SetData(ClipSession, Session);
+        try { Clipboard.SetDataObject(data, copy: true); }
+        catch (Exception ex) { Status(ex.Message, error: true); return; }
+        Status(L.F("{0}개 항목을 복사했습니다 — 탐색기 · 바탕화면에 Ctrl+V로 붙여넣을 수 있습니다.", ids.Length));
+    }
+
+    /// <summary>
+    /// Ctrl+V on the desk: cards copied in this FastDesk are duplicated here (any folder);
+    /// files from Explorer are imported — FastDesk PDFs come back editable.
+    /// </summary>
+    private void PasteFromClipboard_Click(object s, RoutedEventArgs e)
+    {
+        if (_view != ViewKind.Folder || InTrash) { Status(L.T("여기서는 붙여넣을 수 없습니다.")); return; }
+        IDataObject? data;
+        try { data = Clipboard.GetDataObject(); }
+        catch (Exception) { return; }
+        if (data is null) return;
+        var at = Desk.MouseWorld();
+        if (data.GetData(ClipSession) as string == Session && data.GetData(ClipCards) is string cards)
+        {
+            var ids = cards.Split(',').Select(long.Parse).Where(id => { try { _core.Document(id); return true; } catch (CoreException) { return false; } }).ToList();
+            if (ids.Count > 0)
+            {
+                var items = ids.Select((id, i) =>
+                {
+                    var d = _core.Document(id);
+                    double x = at is { } p ? p.X + i * 34 : d.X + 34, y = at is { } q ? q.Y + i * 30 : d.Y + 30;
+                    return (id, Math.Max(0, x), Math.Max(0, y));
+                }).ToList();
+                List<long> copies = new();
+                if (Try(() => copies = _core.Call<List<long>>("docs.duplicate", new { items = items.Select(i => new object[] { i.id, i.Item2, i.Item3 }), folder = _folderId })))
+                {
+                    ReloadDocs();
+                    Desk.Select(copies);
+                    BuildTree();
+                    Status(L.F("{0}개 항목을 붙여넣었습니다.", copies.Count));
+                }
+                return;
+            }
+        }
+        if (data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+            ImportFiles(files, at is { } w ? new[] { (double)w.X, w.Y } : null);
+        else Status(L.T("붙여넣을 문서가 없습니다."));
     }
 
     // ------------------------------------------------------------------ copies

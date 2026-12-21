@@ -867,17 +867,34 @@ impl RecipeDb {
     /// Copy desk items (Ctrl+drag). Each copy is placed at the given position in the
     /// source's folder; pages share the same source blobs (0 bytes copied).
     pub fn duplicate(&mut self, items: &[(Id, f64, f64)]) -> Result<Vec<Id>> {
+        self.duplicate_into(items, None)
+    }
+
+    /// Copy desk items, into `folder` when given (paste into another folder), else next to the source.
+    pub fn duplicate_into(
+        &mut self,
+        items: &[(Id, f64, f64)],
+        folder: Option<Id>,
+    ) -> Result<Vec<Id>> {
+        if let Some(f) = folder {
+            if matches!(
+                self.folder_kind(f)?,
+                FolderKind::Tags | FolderKind::Link | FolderKind::Trash
+            ) {
+                return invalid("cannot copy into this folder");
+            }
+        }
         self.step("Copy", |tx| {
             let top: i64 =
                 tx.query_row("SELECT COALESCE(MAX(z),0) FROM documents", [], |r| r.get(0))?;
             let mut out = vec![];
             for (i, (id, x, y)) in items.iter().enumerate() {
                 ensure_desk_item(tx, *id)?;
-                let folder: Option<Id> =
+                let src: Option<Id> =
                     tx.query_row("SELECT folder_id FROM documents WHERE id=?", [id], |r| {
                         r.get(0)
                     })?;
-                let nd = duplicate_document(tx, *id, folder, (*x, *y))?;
+                let nd = duplicate_document(tx, *id, folder.or(src), (*x, *y))?;
                 tx.execute(
                     "UPDATE documents SET z=? WHERE id=?",
                     params![top + 1 + i as i64, nd],

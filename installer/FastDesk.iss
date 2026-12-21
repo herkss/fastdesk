@@ -10,10 +10,10 @@
 AppId={{6C1F0E9A-7D4B-4C55-9B1E-FA57DE5C0001}
 AppName=FastDesk
 AppVersion={#AppVersion}
-AppPublisher=허경수 (Herks)
+AppPublisher=허경수
 AppPublisherURL=http://www.herks.co.kr
 AppSupportURL=http://www.herks.co.kr
-AppCopyright=© 2026 허경수 (Herks)
+AppCopyright=© 2026 허경수
 VersionInfoCompany=Herks
 DefaultDirName={autopf}\FastDesk
 DefaultGroupName=FastDesk
@@ -25,6 +25,7 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
 ChangesAssociations=yes
+LicenseFile=..\LICENSE.txt
 SetupIconFile=..\ui\FastDesk.UI\Assets\fastdesk.ico
 UninstallDisplayIcon={app}\FastDesk.exe
 

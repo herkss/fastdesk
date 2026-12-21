@@ -359,9 +359,11 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             #[derive(Deserialize)]
             struct A {
                 items: Vec<(Id, f64, f64)>,
+                #[serde(default)]
+                folder: Option<Id>,
             }
             let x: A = args(a)?;
-            ok(with_db(d, |db| db.duplicate(&x.items))?)
+            ok(with_db(d, |db| db.duplicate_into(&x.items, x.folder))?)
         }
         "docs.delete" => {
             let x: IdsArg = args(a)?;

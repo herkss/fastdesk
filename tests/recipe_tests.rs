@@ -752,6 +752,20 @@ fn trash_bound_document_copy_and_delete_permanently() {
     assert_eq!(db.pages(copies[0]).unwrap()[0].blob, blob('a'));
     db.undo().unwrap();
     assert!(db.document(copies[0]).is_err());
+    // paste into another folder (Ctrl+C / Ctrl+V)
+    let other = db
+        .create_folder(Some(ws), "다른 폴더", FolderKind::User, None)
+        .unwrap();
+    let pasted = db
+        .duplicate_into(&[(binder, 30.0, 30.0)], Some(other))
+        .unwrap();
+    assert_eq!(db.document(pasted[0]).unwrap().folder_id, Some(other));
+    assert_eq!(db.binder_children(pasted[0]).unwrap().len(), 3);
+    assert!(db
+        .duplicate_into(&[(binder, 0.0, 0.0)], Some(sys.trash))
+        .is_err());
+    db.undo().unwrap();
+    db.undo().unwrap();
 
     // Permanent delete only from the trash
     assert!(db.delete_permanently(&[binder]).is_err());

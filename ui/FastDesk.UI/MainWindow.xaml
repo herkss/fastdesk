@@ -71,7 +71,8 @@
                 <ColumnDefinition x:Name="SplitterColumn" Width="1" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="PreviewSplitterColumn" Width="0" />
+                <ColumnDefinition x:Name="PreviewColumn" Width="0" />
             </Grid.ColumnDefinitions>
 
             <!-- sidebar -->
@@ -83,6 +84,8 @@
             <!-- desk + floating dock -->
             <Grid Grid.Column="2" ClipToBounds="True">
                 <c:DeskCanvas x:Name="Desk" />
+                <!-- in-place editors over the desk (e.g. renaming a card) -->
+                <Canvas x:Name="DeskOverlay" />
 
                 <Border x:Name="DockBar" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
                     <StackPanel Orientation="Horizontal">
@@ -167,8 +170,16 @@
             </Border>
 
             <!-- preview pane: page-by-page view of the selected document / binder -->
-            <Border x:Name="PreviewPanel" Grid.Column="4" Width="460" Visibility="Collapsed" Background="{DynamicResource Surface}"
-                    BorderBrush="{DynamicResource Hairline}" BorderThickness="1,0,0,0">
+            <!-- drag the edge to make the preview wider / narrower -->
+            <Thumb x:Name="PreviewSplitter" Grid.Column="4" Visibility="Collapsed" Cursor="SizeWE" ToolTip="끌어서 미리보기 폭 조절"
+                   DragDelta="PreviewSplitter_DragDelta" DragCompleted="PreviewSplitter_DragCompleted">
+                <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,1,0" />
+                    </ControlTemplate>
+                </Thumb.Template>
+            </Thumb>
+            <Border x:Name="PreviewPanel" Grid.Column="5" Visibility="Collapsed" Background="{DynamicResource Surface}">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="14,8,6,4">
                         <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Click="Preview_Click" ToolTip="미리보기 닫기">

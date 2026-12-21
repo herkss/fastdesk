@@ -143,7 +143,7 @@ public sealed class HelpWindow : Window
         ]),
         new("인쇄와 FastDesk 프린터",
         [
-            "카드를 우클릭 → [인쇄 → FastDesk로 인쇄]를 누르면 주석이 입혀진 사본이 데스크의 「인쇄 묶음 날짜」에 들어옵니다.",
+            "카드를 우클릭 → [인쇄 → FastDesk로 인쇄]를 누르면 주석이 입혀진 PDF 문서가 원본 옆에 놓입니다(묶음은 모든 페이지가 PDF 한 개로).",
             "[파일 → FastDesk 프린터 설치…]로 Windows 프린터를 설치하면, 브라우저·엑셀 등 어떤 프로그램에서든 \"FastDesk\"로 인쇄해 지금 보고 있는 데스크로 보낼 수 있습니다.",
             "[인쇄 → 기본 프린터로 인쇄…]는 실제 프린터로 보냅니다.",
         ]),
@@ -193,7 +193,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+B", "폴더 창 열기 / 닫기"),
         ("Ctrl+C / X / V", "뷰어: 주석 복사 / 잘라내기 / 붙여넣기"),
     ],
-    "제작: 허경수 (헉스) · www.herks.co.kr");
+    "제작: 허경수 · www.herks.co.kr");
 
     private static readonly Guide En = new("Help",
     [
@@ -223,7 +223,7 @@ public sealed class HelpWindow : Window
         ]),
         new("Printing and the FastDesk printer",
         [
-            "Right-click a card → Print → Print to FastDesk to put a copy with annotations burned in into today's print binder on the desk.",
+            "Right-click a card → Print → Print to FastDesk to place a PDF with the annotations burned in next to the original (a binder prints as one PDF of all its pages).",
             "Install the Windows printer with File → Install FastDesk Printer…; then any app (browser, Excel, …) can print to \"FastDesk\" and the job lands on the desk you are viewing.",
             "Print → Print to Default Printer… sends the document to a real printer.",
         ]),
@@ -273,7 +273,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+B", "Show / hide the folder pane"),
         ("Ctrl+C / X / V", "Viewer: copy / cut / paste annotation"),
     ],
-    "Made by 허경수 (Herks) · www.herks.co.kr");
+    "Made by 허경수 · www.herks.co.kr");
 
     private static readonly Guide Ja = new("ヘルプ",
     [
@@ -303,7 +303,7 @@ public sealed class HelpWindow : Window
         ]),
         new("印刷と FastDesk プリンター",
         [
-            "カードを右クリック → [印刷 → FastDesk に印刷] で、注釈を焼き込んだコピーがデスクの「印刷バインダー 日付」に入ります。",
+            "カードを右クリック → [印刷 → FastDesk に印刷] で、注釈を焼き込んだ PDF 文書が元の文書の隣に置かれます (バインダーは全ページで 1 つの PDF)。",
             "[ファイル → FastDesk プリンターをインストール…] で Windows プリンターを入れると、ブラウザーや Excel など、どのアプリからでも「FastDesk」に印刷して表示中のデスクへ送れます。",
             "[印刷 → 既定のプリンターで印刷…] は実際のプリンターに送ります。",
         ]),
@@ -353,7 +353,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+B", "フォルダーウィンドウの表示 / 非表示"),
         ("Ctrl+C / X / V", "ビューアー: 注釈のコピー / 切り取り / 貼り付け"),
     ],
-    "制作: 허경수 (Herks) · www.herks.co.kr");
+    "制作: 허경수 · www.herks.co.kr");
 
     private static readonly Guide Es = new("Ayuda",
     [
@@ -383,7 +383,7 @@ public sealed class HelpWindow : Window
         ]),
         new("Impresión e impresora FastDesk",
         [
-            "Clic derecho en una tarjeta → Imprimir → Imprimir en FastDesk coloca una copia con las anotaciones incrustadas en el lote de impresión de hoy.",
+            "Clic derecho en una tarjeta → Imprimir → Imprimir en FastDesk coloca junto al original un PDF con las anotaciones incrustadas (una carpeta se imprime como un solo PDF con todas sus páginas).",
             "Instale la impresora de Windows con Archivo → Instalar impresora FastDesk…; así cualquier aplicación (navegador, Excel…) puede imprimir en «FastDesk» y el trabajo llega al escritorio que está viendo.",
             "Imprimir → Imprimir en la impresora predeterminada… envía el documento a una impresora real.",
         ]),
@@ -433,7 +433,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+B", "Mostrar / ocultar panel de carpetas"),
         ("Ctrl+C / X / V", "Visor: copiar / cortar / pegar anotación"),
     ],
-    "Creado por 허경수 (Herks) · www.herks.co.kr");
+    "Creado por 허경수 · www.herks.co.kr");
 
     private static readonly Guide Zh = new("帮助",
     [
@@ -463,7 +463,7 @@ public sealed class HelpWindow : Window
         ]),
         new("打印与 FastDesk 打印机",
         [
-            "右键单击卡片 → [打印 → 打印到 FastDesk]，带注释的副本会放入桌面上的“打印活页夹 日期”。",
+            "右键单击卡片 → [打印 → 打印到 FastDesk]，会在原文档旁放置一个带注释的 PDF 文档（活页夹的所有页面合为一个 PDF）。",
             "通过 [文件 → 安装 FastDesk 打印机…] 安装 Windows 打印机后，浏览器、Excel 等任何程序都可以打印到“FastDesk”，并发送到当前查看的桌面。",
             "[打印 → 使用默认打印机打印…] 会发送到实际打印机。",
         ]),
@@ -513,5 +513,5 @@ public sealed class HelpWindow : Window
         ("Ctrl+B", "显示 / 隐藏文件夹窗格"),
         ("Ctrl+C / X / V", "查看器：复制 / 剪切 / 粘贴批注"),
     ],
-    "作者：허경수 (Herks) · www.herks.co.kr");
+    "作者：허경수 · www.herks.co.kr");
 }

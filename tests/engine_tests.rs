@@ -688,32 +688,25 @@ fn inbox_and_watched_folder_cards_under_half_second() {
         "spool file consumed"
     );
 
-    // Default auto-bind: the job sits in today's print binder (묶음) on the current desk.
-    let wait_bound = |n: usize| {
-        let t = Instant::now();
-        loop {
-            let items = desk.db.lock().list_documents(current).unwrap();
-            if items.len() == 1
-                && items[0].kind == DocKind::Binder
-                && desk.db.lock().binder_children(items[0].id).unwrap().len() == n
-            {
-                return items[0].clone();
-            }
-            assert!(
-                t.elapsed() < Duration::from_secs(5),
-                "binder with {n} jobs never appeared: {items:?}"
-            );
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    };
-    let binder = wait_bound(1);
-    assert!(binder.name.starts_with("인쇄 묶음 "), "{}", binder.name);
-    assert!(
-        desk.db.lock().list_documents(sys.inbox).unwrap().is_empty(),
-        "not in the inbox"
-    );
+    // Default: the job is simply a PDF document on the current desk (no binder, no tag).
+    {
+        let db = desk.db.lock();
+        let items = db.list_documents(current).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, doc_id);
+        assert_eq!(items[0].kind, DocKind::Doc);
+        assert!(items[0].tags.is_empty(), "no automatic tag");
+        assert!(
+            db.list_documents(sys.inbox).unwrap().is_empty(),
+            "not in the inbox"
+        );
+    }
 
-    // A second print job joins the same binder.
+    // Optional (Settings): collect jobs into today's print binder on the current desk.
+    desk.db
+        .lock()
+        .set_setting("printer.auto_bind", "true")
+        .unwrap();
     std::fs::write(
         desk.inbox_dir().join("job2.json"),
         r#"{"title":"웹 페이지"}"#,
@@ -724,17 +717,26 @@ fn inbox_and_watched_folder_cards_under_half_second() {
         "job2.pdf",
         &pdf_engine::sample_pdf(&[A4; 2], "Web", None, 0).unwrap(),
     );
-    let binder = wait_bound(2);
-    let names: Vec<String> = desk
-        .db
+    let t = Instant::now();
+    let binder = loop {
+        let items = desk.db.lock().list_documents(current).unwrap();
+        if let Some(b) = items.iter().find(|d| d.kind == DocKind::Binder) {
+            if desk.db.lock().binder_children(b.id).unwrap().len() == 1 {
+                break b.clone();
+            }
+        }
+        assert!(
+            t.elapsed() < Duration::from_secs(5),
+            "print binder never appeared: {items:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(binder.name.starts_with("인쇄 묶음 "), "{}", binder.name);
+    assert_eq!(binder.page_count, 2);
+    desk.db
         .lock()
-        .binder_children(binder.id)
-        .unwrap()
-        .into_iter()
-        .map(|d| d.name)
-        .collect();
-    assert_eq!(names, vec!["견적서 인쇄", "웹 페이지"]);
-    assert_eq!(binder.page_count, 22);
+        .set_setting("printer.auto_bind", "false")
+        .unwrap();
 
     // Target unusable (trash) → falls back to the inbox.
     desk.db
@@ -903,7 +905,7 @@ fn real_tesseract_if_installed() {
 }
 
 #[test]
-fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
+fn print_to_fastdesk_makes_one_pdf_on_the_desk_with_overlays_burned_in() {
     require_pdfium!();
     let dir = tempfile::tempdir().unwrap();
     let desk = open_desk(dir.path());
@@ -956,35 +958,19 @@ fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
 
     let db = desk.db.lock();
     let p = db.document(printed).unwrap();
+    // One PDF document on the current desk, next to the original — no print binder, no tag.
     assert_eq!(
         (p.kind, p.folder_id, p.page_count),
-        (DocKind::Binder, Some(ws), 3)
+        (DocKind::Doc, Some(ws), 3)
     );
-    assert!(
-        p.name.starts_with("인쇄 묶음 "),
-        "today's print binder: {}",
-        p.name
-    );
-    assert!(db
-        .binder_children(printed)
-        .unwrap()
-        .iter()
-        .all(|c| c.tags == vec!["print".to_string()]));
+    assert_eq!(p.name, "묶음");
+    assert!(p.tags.is_empty(), "no 'print' tag");
+    let src = db.document(binder).unwrap();
+    assert_eq!((p.x, p.y), (src.x + 40.0, src.y + 40.0));
     assert_eq!(
         db.list_documents(ws).unwrap().len(),
         before + 1,
         "lands on the current desk"
-    );
-    let kids: Vec<(String, i64)> = db
-        .binder_children(printed)
-        .unwrap()
-        .into_iter()
-        .map(|d| (d.name, d.page_count))
-        .collect();
-    assert_eq!(
-        kids,
-        vec![("견적서".to_string(), 2), ("도면".to_string(), 1)],
-        "same documents, same split"
     );
     let pages = db.pages(printed).unwrap();
     assert!(
@@ -1024,44 +1010,24 @@ fn print_to_fastdesk_keeps_binder_structure_and_burns_in_overlays() {
         a_pdf
     );
 
-    // Printing a single document joins the same binder.
+    // A single document prints as its own PDF; printing is one undo step.
     let c_pdf = pdf_engine::sample_pdf(&[A4], "C", None, 0).unwrap();
     let c = desk
         .import_bytes(&c_pdf, "메모.pdf", &ImportOptions::default())
         .unwrap();
-    assert_eq!(
-        desk.print_to_desk(c, None).unwrap(),
-        printed,
-        "same daily binder"
-    );
-    let names: Vec<String> = desk
-        .db
-        .lock()
-        .binder_children(printed)
-        .unwrap()
-        .into_iter()
-        .map(|d| d.name)
-        .collect();
-    assert_eq!(names, vec!["견적서", "도면", "메모"]);
+    let pc = desk.print_to_desk(c, None).unwrap();
+    assert_ne!(pc, printed);
+    assert_eq!(desk.db.lock().document(pc).unwrap().name, "메모");
     desk.db.lock().undo().unwrap(); // removes only the last print
-    assert_eq!(desk.db.lock().binder_children(printed).unwrap().len(), 2);
+    assert!(desk.db.lock().document(pc).is_err());
+    assert!(desk.db.lock().document(printed).is_ok());
     desk.db.lock().undo().unwrap(); // import of 메모
-                                    // Printing is a single undo step.
     desk.db.lock().undo().unwrap();
     assert!(
         desk.db.lock().document(printed).is_err(),
         "printing is one undo step"
     );
     assert_eq!(desk.db.lock().list_documents(ws).unwrap().len(), before);
-
-    // The binder name follows the UI language (prefix set by the UI at startup).
-    desk.db
-        .lock()
-        .set_setting("printer.binder_prefix", "Print Binder")
-        .unwrap();
-    let en = desk.print_to_desk(a, None).unwrap();
-    let name = desk.db.lock().document(en).unwrap().name;
-    assert!(name.starts_with("Print Binder "), "{name}");
 }
 
 #[test]
@@ -1207,4 +1173,29 @@ fn editable_pdf_drag_out_and_back_restores_annotations() {
     );
     // the page source is the original PDF, not the flattened export
     assert_eq!(pages[0].blob, db.pages(d).unwrap()[0].blob);
+}
+
+#[test]
+fn editable_pdf_of_a_binder_comes_back_as_a_binder() {
+    require_pdfium!();
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(&dir.path().join("desk"));
+    let a = pdf_engine::sample_pdf(&[A4], "A", None, 0).unwrap();
+    let b = pdf_engine::sample_pdf(&[A4, A4], "B", None, 0).unwrap();
+    let da = desk
+        .import_bytes(&a, "a.pdf", &ImportOptions::default())
+        .unwrap();
+    let db_ = desk
+        .import_bytes(&b, "b.pdf", &ImportOptions::default())
+        .unwrap();
+    let binder = desk.db.lock().bind(&[da, db_], Some("묶음")).unwrap();
+    let out = dir.path().join("binder.pdf");
+    desk.export_pdf_editable_package(&[binder], &out).unwrap();
+    let back = desk.import_file(&out, &ImportOptions::default()).unwrap();
+    let db = desk.db.lock();
+    let doc = db.document(back).unwrap();
+    assert_eq!(doc.kind, DocKind::Binder, "binder must stay a binder");
+    assert_eq!(doc.name, "묶음");
+    assert_eq!(db.binder_children(back).unwrap().len(), 2);
+    assert_eq!(db.pages(back).unwrap().len(), 3);
 }

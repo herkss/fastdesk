@@ -83,18 +83,25 @@ jobs:
           Copy-Item pdfium/bin/pdfium.dll dist/FastDesk/
           Copy-Item printer/install-printer.ps1 dist/FastDesk/
           Copy-Item README.md dist/FastDesk/
+          Copy-Item LICENSE.txt dist/FastDesk/
+          Copy-Item THIRD-PARTY-NOTICES.txt dist/FastDesk/
           Compress-Archive -Path dist/FastDesk/* -DestinationPath dist/FastDesk-win-x64.zip -Force
       - uses: actions/upload-artifact@v4
         with:
           name: FastDesk-win-x64
           path: dist/FastDesk-win-x64.zip
-      - name: Installer (tags)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Installer
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
-          $ver = "${{ github.ref_name }}".TrimStart('v')
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) { $ver = "${{ github.ref_name }}".TrimStart('v') }
+          else { $ver = "0.1.0.${{ github.run_number }}" }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DSourceDir=$PWD\dist\FastDesk" "/O$PWD\dist" installer\FastDesk.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FastDesk-Setup
+          path: dist/FastDesk-Setup-*.exe
       - name: Release (tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2

@@ -87,6 +87,24 @@ public sealed class DeskCanvas : SKElement
 
     public DeskDocument? Find(long id) => _docs.FirstOrDefault(d => d.Id == id);
 
+    /// <summary>Double-click on a card's name: (card, name area in screen DIPs).</summary>
+    public event Action<DeskDocument, Rect>? RenameRequested;
+
+    /// <summary>Screen rectangle (DIPs) of a card's name label, or null when off screen.</summary>
+    public Rect? LabelRect(long id)
+    {
+        if (Find(id) is not { } d) return null;
+        var r = new Rect((d.X + 4) * _zoom + _pan.X, (d.Y + CardH - LabelH) * _zoom + _pan.Y, (CardW - 8) * _zoom, LabelH * _zoom);
+        return r.IntersectsWith(new Rect(0, 0, ActualWidth, ActualHeight)) ? r : null;
+    }
+
+    /// <summary>Mouse position on the desk in world coordinates (for pasting), or null when outside.</summary>
+    public SKPoint? MouseWorld()
+    {
+        var p = Mouse.GetPosition(this);
+        return p.X >= 0 && p.Y >= 0 && p.X <= ActualWidth && p.Y <= ActualHeight ? ToWorld(p) : null;
+    }
+
     public void SelectAll() => Select(_docs.Select(d => d.Id));
 
     public void Reveal(long id)
@@ -399,6 +417,12 @@ public sealed class DeskCanvas : SKElement
         Focus();
         _down = e.GetPosition(this);
         _downWorld = ToWorld(_down);
+        if (e.ChangedButton == MouseButton.Middle && e.ClickCount == 2)
+        {
+            // double-click with the wheel button: show the whole desk
+            ZoomToFit();
+            return;
+        }
         if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && _spaceDown))
         {
             _drag = Drag.Pan;
@@ -414,6 +438,13 @@ public sealed class DeskCanvas : SKElement
             return;
         }
         if (e.ChangedButton != MouseButton.Left) return;
+        if (e.ClickCount == 2 && hit is not null && LabelRect(hit.Id) is { } lr && lr.Contains(_down))
+        {
+            // double-click on the name: rename in place
+            Select(new[] { hit.Id });
+            RenameRequested?.Invoke(hit, lr);
+            return;
+        }
         if (e.ClickCount == 2 && hit is not null)
         {
             OpenRequested?.Invoke(hit);

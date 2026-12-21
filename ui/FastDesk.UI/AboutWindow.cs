@@ -65,7 +65,7 @@ public sealed class AboutWindow : Window
         };
         root.Children.Add(tile);
         root.Children.Add(Centered(new TextBlock { Text = "FastDesk", FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) }));
-        root.Children.Add(Centered(Secondary(L.T("가상 데스크 문서 관리"))));
+        root.Children.Add(Centered(Secondary(L.T("PDF 가상 데스크 문서 관리 시스템"))));
         root.Children.Add(Centered(new TextBlock
         {
             Text = L.F("버전 {0}", version) + (build is null ? "" : $"  ({build})"),
@@ -92,23 +92,25 @@ public sealed class AboutWindow : Window
             grid.Children.Add(l);
             grid.Children.Add(value);
         }
-        Row(0, L.T("제작자"), new TextBlock { Text = L.T("허경수 (헉스)"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 3) });
+        Row(0, L.T("제작자"), new TextBlock { Text = "허경수", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 3) });
         var link = new Hyperlink(new Run(HomepageLabel)) { NavigateUri = new Uri(HomepageUrl) };
         link.SetResourceReference(TextElement.ForegroundProperty, "Accent");
         link.RequestNavigate += (_, e) => { OpenHomepage(); e.Handled = true; };
         Row(1, L.T("홈페이지"), new TextBlock(link) { Margin = new Thickness(0, 3, 0, 3) });
         root.Children.Add(grid);
 
-        var oss = Secondary(L.T("오픈소스 구성 요소") + ": PDFium (BSD-3-Clause) · SQLite (Public Domain) · SkiaSharp (MIT) · " +
-                            "Rust crates (MIT / Apache-2.0) · Tesseract OCR (Apache-2.0)", 11);
+        var oss = Secondary(L.T("오픈소스 구성 요소") + ": PDFium (BSD-3-Clause / Apache-2.0) · SQLite (Public Domain) · SkiaSharp (MIT) · " +
+                            ".NET (MIT) · Rust crates (MIT / Apache-2.0 …)", 11);
         oss.TextWrapping = TextWrapping.Wrap;
         oss.Margin = new Thickness(0, 14, 0, 0);
         root.Children.Add(oss);
-        var copy = Secondary(L.T("© 2026 허경수 (헉스). All rights reserved."), 11);
+        var copy = Secondary("© 2026 허경수. All rights reserved.", 11);
         copy.Margin = new Thickness(0, 6, 0, 0);
         root.Children.Add(copy);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+        var licenses = new Button { Content = L.T("라이선스"), MinWidth = 90, Margin = new Thickness(0, 0, 6, 0) };
+        licenses.Click += (_, _) => new LicenseWindow { Owner = this }.ShowDialog();
         var copyInfo = new Button { Content = L.T("정보 복사"), MinWidth = 90 };
         copyInfo.Click += (_, _) =>
         {
@@ -121,6 +123,7 @@ public sealed class AboutWindow : Window
         };
         var close = new Button { Content = L.T("닫기"), MinWidth = 90, IsDefault = true, IsCancel = true };
         close.Click += (_, _) => Close();
+        buttons.Children.Add(licenses);
         buttons.Children.Add(copyInfo);
         buttons.Children.Add(close);
         root.Children.Add(buttons);

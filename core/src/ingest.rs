@@ -220,14 +220,8 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
     // Printed jobs land on the desk the user is looking at (the UI records it in
     // `printer.target_folder`); without one, or if it's gone/trash, they go to the Inbox.
     let folder = print_target_folder(d)?;
-    let mut tags = info.tags.clone();
-    if p.extension()
-        .map(|e| e.eq_ignore_ascii_case("pdf"))
-        .unwrap_or(false)
-        && !tags.iter().any(|t| t == "print")
-    {
-        tags.push("print".into());
-    }
+    // A print job is simply a PDF document on the desk (no automatic tag).
+    let tags = info.tags.clone();
     let opts = ImportOptions {
         folder: Some(folder),
         name: info.title.clone(),
@@ -237,14 +231,14 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         source: Some("printer".into()),
     };
     let doc = d.import_file(p, &opts)?;
-    // Default ON: print jobs are collected into the day's binder (묶음) on that desk.
+    // Optional (Settings, default off): collect print jobs into the day's binder on that desk.
     let auto_bind = info.auto_bind.unwrap_or_else(|| {
         d.db.lock()
             .setting("printer.auto_bind")
             .ok()
             .flatten()
             .as_deref()
-            != Some("false")
+            == Some("true")
     });
     if auto_bind {
         let mut db = d.db.lock();

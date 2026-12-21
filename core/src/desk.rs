@@ -617,22 +617,13 @@ impl Desk {
 
     /// "Print to FastDesk": render a desk item exactly as displayed (annotations, masks,
     /// rotation, crop, page numbers burned in) into a new standard PDF original and place the
-    /// result on the desk next to it. A binder prints as a binder with the same documents.
+    /// result on the desk next to it as one PDF document (a binder prints all its pages).
     /// The whole operation is one undo step.
     pub fn print_to_desk(&self, id: Id, folder: Option<Id>) -> Result<Id> {
         let t0 = Instant::now();
-        let (doc, children, sys) = {
+        let (doc, sys) = {
             let db = self.db.lock();
-            let doc = db.document(id)?;
-            let children: Vec<(String, usize)> = if doc.kind == DocKind::Binder {
-                db.binder_children(id)?
-                    .into_iter()
-                    .map(|c| Ok((c.name.clone(), db.pages(c.id)?.len())))
-                    .collect::<Result<_>>()?
-            } else {
-                vec![]
-            };
-            (doc, children, db.system_folders()?)
+            (db.document(id)?, db.system_folders()?)
         };
         let pdf = self.export_pdf_bytes(&[id], AnnotationMode::Flatten)?;
         let probe = pdf_engine::probe(&pdf, false)?;
@@ -641,38 +632,22 @@ impl Desk {
             Some(f) if f != sys.trash => f,
             _ => sys.workspace,
         };
-        let page = |i: usize| RestorePage {
-            blob: put.sha256.clone(),
-            src_index: i as u32,
-            width: probe.pages[i].0,
-            height: probe.pages[i].1,
-            ..Default::default()
-        };
-        let mut next = 0usize;
-        let mut take = |n: usize| -> Vec<RestorePage> {
-            let v = (next..next + n).map(page).collect();
-            next += n;
-            v
-        };
-        let tags = vec!["print".to_string()];
-        // Printed documents: one per source document (a binder prints all of its documents).
-        let docs: Vec<RestoreDoc> = if children.is_empty() {
-            vec![RestoreDoc {
-                name: doc.name.clone(),
-                tags: tags.clone(),
-                pages: take(probe.pages.len()),
+        // One standard PDF document on the desk, right next to the original (a binder prints
+        // as one PDF of all its pages) — no print binder, no tag.
+        let pages: Vec<RestorePage> = (0..probe.pages.len())
+            .map(|i| RestorePage {
+                blob: put.sha256.clone(),
+                src_index: i as u32,
+                width: probe.pages[i].0,
+                height: probe.pages[i].1,
                 ..Default::default()
-            }]
-        } else {
-            children
-                .iter()
-                .map(|(name, n)| RestoreDoc {
-                    name: name.clone(),
-                    tags: tags.clone(),
-                    pages: take(*n),
-                    ..Default::default()
-                })
-                .collect()
+            })
+            .collect();
+        let printed = RestoreDoc {
+            name: doc.name.clone(),
+            pos: Some((doc.x + 40.0, doc.y + 40.0)),
+            pages,
+            ..Default::default()
         };
         let (ids, page_ids) = {
             let mut db = self.db.lock();
@@ -684,39 +659,7 @@ impl Desk {
                 probe.pages.len() as u32,
             )?;
             db.register_blob_pages(&put.sha256, &probe.pages)?;
-            let auto_bind = db.setting("printer.auto_bind")?.as_deref() != Some("false");
-            if auto_bind {
-                // Same as printing from any other app: into today's print binder on this desk.
-                let offset: i64 = db
-                    .setting("tz_offset_minutes")?
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(0);
-                let name = crate::ingest::print_binder_name(
-                    &db,
-                    crate::model::now_millis() + offset * 60_000,
-                );
-                let (binder, pages) = db.restore_into_binder(
-                    folder,
-                    &name,
-                    (doc.x + 40.0, doc.y + 40.0),
-                    &docs,
-                    "Print to FastDesk",
-                )?;
-                (vec![binder], pages)
-            } else if children.is_empty() {
-                let mut d = docs.into_iter().next().unwrap();
-                d.pos = Some((doc.x + 40.0, doc.y + 40.0));
-                db.restore_documents(folder, &[d])?
-            } else {
-                let b = RestoreDoc {
-                    name: doc.name.clone(),
-                    pos: Some((doc.x + 40.0, doc.y + 40.0)),
-                    tags,
-                    children: docs,
-                    ..Default::default()
-                };
-                db.restore_documents(folder, &[b])?
-            }
+            db.restore_documents(folder, &[printed])?
         };
         let keys: Vec<(String, u32)> = (0..probe.pages.len() as u32)
             .map(|i| (put.sha256.clone(), i))

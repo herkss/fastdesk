@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         };
         Desk.BindRequested += BindOnto;
         Desk.CopyRequested += CopyCards;
+        Desk.RenameRequested += (d, r) => { if (_view == ViewKind.Folder || _view == ViewKind.Tag) BeginInlineRename(d, r); };
         Desk.FilesDropped += (files, at, binder) => ImportFiles(files, new[] { (double)at.X, at.Y }, binder);
         Desk.DragOutRequested += DragCardsOut;
         Desk.SelectionChanged += () =>
@@ -138,7 +139,7 @@ public partial class MainWindow : Window
                     {
                         var where = _folders.FirstOrDefault(f => f.Id == e.FolderId) is { } tf
                             ? tf.Kind switch { "workspace" => L.T("작업 공간"), "inbox" => L.T("수신함"), _ => tf.Name } : "";
-                        Status(L.F("인쇄 도착: {0} → {1} 인쇄 묶음 ({2:0} ms)", e.Name, where, e.ElapsedMs));
+                        Status(L.F("인쇄 도착: {0} → {1} ({2:0} ms)", e.Name, where, e.ElapsedMs));
                         FlashTaskbar();
                     }
                     else Status(L.F("가져옴: {0} ({1:0} ms)", e.Name, e.ElapsedMs));
@@ -313,7 +314,7 @@ public partial class MainWindow : Window
             if (!PrinterSetup.AgentAvailable || _core.Call<string?>("settings.get", new { key = "printer.prompted" }) == "1") return;
             _core.Do("settings.set", new { key = "printer.prompted", value = "1" });
             if (MessageBox.Show(this,
-                    L.T("FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, 인쇄한 문서가 지금 보고 있는 데스크에 인쇄 묶음으로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)"),
+                    L.T("FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, 인쇄한 문서가 지금 보고 있는 데스크에 PDF 문서로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)"),
                     L.T("FastDesk 프린터"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             await InstallPrinter();
         }
@@ -387,6 +388,8 @@ public partial class MainWindow : Window
             case Key.Delete: Trash_Click(this, e); e.Handled = true; break;
             case Key.D when ctrl: Duplicate_Click(this, e); e.Handled = true; break;
             case Key.F2: Rename_Click(this, e); e.Handled = true; break;
+            case Key.C when ctrl: CopyToClipboard_Click(this, e); e.Handled = true; break;
+            case Key.V when ctrl: PasteFromClipboard_Click(this, e); e.Handled = true; break;
             case Key.A when ctrl: Desk.SelectAll(); e.Handled = true; break;
             case Key.Enter: Open_Click(this, e); e.Handled = true; break;
             case Key.OemPlus when ctrl: Desk.ZoomBy(1.2f); e.Handled = true; break;
@@ -410,6 +413,7 @@ public partial class MainWindow : Window
         else if (doc is null)
         {
             Item(L.T("가져오기…"), Import_Click);
+            Item(L.T("붙여넣기"), PasteFromClipboard_Click);
             Item(L.T("격자 정렬"), ArrangeGrid_Click);
             Item(L.T("겹치기"), ArrangeStack_Click);
             Item(L.T("전체 보기"), ZoomFit_Click);
@@ -432,10 +436,11 @@ public partial class MainWindow : Window
             Item(L.T("열기"), Open_Click);
             Item(L.T("미리보기"), (_, _) => SetPreview(true));
             Item(L.T("이름 바꾸기"), Rename_Click);
-            Item(L.T("복사"), Duplicate_Click, _view == ViewKind.Folder);
+            Item(L.T("복사"), CopyToClipboard_Click);
+            Item(L.T("복제"), Duplicate_Click, _view == ViewKind.Folder);
             m.Items.Add(new Separator());
             var print = new MenuItem { Header = L.T("인쇄"), IsEnabled = !inTrash };
-            var toDesk = new MenuItem { Header = L.T("FastDesk로 인쇄 (데스크에 묶음으로)") };
+            var toDesk = new MenuItem { Header = L.T("FastDesk로 인쇄 (데스크에 PDF로)") };
             toDesk.Click += PrintToDesk_Click;
             var toPrinter = new MenuItem { Header = L.T("기본 프린터로 인쇄…") };
             toPrinter.Click += PrintToPrinter_Click;
@@ -483,6 +488,12 @@ public partial class MainWindow : Window
         foreach (var id in SelectedIds().Take(5)) OpenViewer(id, 0);
     }
 
+    private bool IsBinderId(long id)
+    {
+        try { return _core.Document(id).IsBinder; }
+        catch (CoreException) { return false; }
+    }
+
     private async void ImportFiles(string[] files, double[]? pos, long? intoBinder = null)
     {
         var packages = files.Where(f => f.EndsWith(".fdesk", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -492,11 +503,14 @@ public partial class MainWindow : Window
         ImportResult? r = null;
         await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = docs, folder = TargetFolder(), pos }), L.F("{0}개 파일 가져오는 중…", docs.Length));
         if (r is null) return;
-        if (intoBinder is { } b && r.Ids.Count > 0 && Try(() => _core.Do("docs.add_to_binder", new { binder = b, ids = r.Ids })))
+        // Dropped onto a binder: plain documents join it, but a binder that came back from a
+        // FastDesk PDF stays a binder of its own (it is never taken apart).
+        var plain = intoBinder is null ? new List<long>() : r.Ids.Where(id => !IsBinderId(id)).ToList();
+        if (intoBinder is { } b && plain.Count > 0 && Try(() => _core.Do("docs.add_to_binder", new { binder = b, ids = plain })))
         {
             ReloadDocs();
-            Desk.Select(new[] { b });
-            Status(L.F("{0}개 문서를 묶음에 추가했습니다.", r.Ids.Count));
+            Desk.Select(r.Ids.Except(plain).Append(b));
+            Status(L.F("{0}개 문서를 묶음에 추가했습니다.", plain.Count));
             return;
         }
         ReloadDocs();
@@ -693,6 +707,7 @@ public partial class MainWindow : Window
     {
         var d = Desk.SelectedDocs.FirstOrDefault();
         if (d is null) return;
+        if (_view == ViewKind.Folder && Desk.LabelRect(d.Id) is { } rect) { BeginInlineRename(d, rect); return; }
         var name = Dialogs.Prompt(this, L.T("이름 바꾸기"), L.T("새 이름:"), d.Name);
         if (!string.IsNullOrWhiteSpace(name) && Try(() => _core.Do("docs.rename", new { id = d.Id, name }))) ReloadDocs();
     }
@@ -760,7 +775,7 @@ public partial class MainWindow : Window
         if (_view == ViewKind.Folder) ReloadDocs();
         Desk.Select(printed);
         BuildTree();
-        Status(L.F("FastDesk로 인쇄 완료: 인쇄 묶음에 {0}개 추가 ({1} ms) — Ctrl+Z로 취소", ids.Length, sw.ElapsedMilliseconds));
+        Status(L.F("FastDesk로 인쇄 완료: PDF {0}개를 데스크에 놓았습니다 ({1} ms) — Ctrl+Z로 취소", ids.Length, sw.ElapsedMilliseconds));
     }
 
     /// <summary>Print to a physical/system printer via a flattened temp PDF and the shell "print" verb.</summary>

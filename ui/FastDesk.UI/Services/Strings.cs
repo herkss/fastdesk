@@ -82,7 +82,6 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
-        ["FastDesk로 인쇄 (데스크에 묶음으로)"] = ["Print to FastDesk (as a binder on the desk)", "FastDesk に印刷 (デスクにバインダーとして)", "Imprimir en FastDesk (como carpeta en el escritorio)", "打印到 FastDesk（作为活页夹放到桌面）"],
         ["기본 프린터로 인쇄…"] = ["Print to Default Printer…", "既定のプリンターで印刷…", "Imprimir en la impresora predeterminada…", "使用默认打印机打印…"],
         ["하나로 합치기"] = ["Merge into One", "1 つに結合", "Combinar en uno", "合并为一个"],
         ["오른쪽으로 회전"] = ["Rotate Right", "右に回転", "Girar a la derecha", "向右旋转"],
@@ -98,7 +97,6 @@ public static partial class L
         ["{0}개 문서를 묶었습니다."] = ["Bound {0} documents.", "{0} 件の文書を綴じました。", "Se encuadernaron {0} documentos.", "已装订 {0} 个文档。"],
         ["{0}개 선택"] = ["{0} selected", "{0} 件選択", "{0} seleccionados", "已选择 {0} 个"],
         ["엔진 {0} · PDFium {1} · OCR {2} · 타일 캐시 {3}/{4} MB · 대기 {5}"] = ["Engine {0} · PDFium {1} · OCR {2} · Tile cache {3}/{4} MB · Queued {5}", "エンジン {0} · PDFium {1} · OCR {2} · タイルキャッシュ {3}/{4} MB · 待機 {5}", "Motor {0} · PDFium {1} · OCR {2} · Caché de mosaicos {3}/{4} MB · En cola {5}", "引擎 {0} · PDFium {1} · OCR {2} · 瓦片缓存 {3}/{4} MB · 排队 {5}"],
-        ["인쇄 도착: {0} → {1} 인쇄 묶음 ({2:0} ms)"] = ["Print received: {0} → {1} print binder ({2:0} ms)", "印刷を受信: {0} → {1} の印刷バインダー ({2:0} ms)", "Impresión recibida: {0} → lote de impresión de {1} ({2:0} ms)", "已收到打印：{0} → {1} 打印活页夹 ({2:0} ms)"],
         ["가져옴: {0} ({1:0} ms)"] = ["Imported: {0} ({1:0} ms)", "取り込み: {0} ({1:0} ms)", "Importado: {0} ({1:0} ms)", "已导入：{0} ({1:0} ms)"],
         ["{0}개 파일 가져오는 중…"] = ["Importing {0} files…", "{0} 件のファイルを取り込み中…", "Importando {0} archivos…", "正在导入 {0} 个文件…"],
         ["{0}개 문서를 묶음에 추가했습니다."] = ["Added {0} documents to the binder.", "{0} 件の文書をバインダーに追加しました。", "Se añadieron {0} documentos a la carpeta.", "已将 {0} 个文档添加到活页夹。"],
@@ -132,7 +130,6 @@ public static partial class L
         ["Windows OCR 완료: {0}페이지"] = ["Windows OCR done: {0} pages", "Windows OCR 完了: {0} ページ", "Windows OCR completado: {0} páginas", "Windows OCR 完成：{0} 页"],
         ["Windows OCR: {0}페이지 처리 중…"] = ["Windows OCR: processing {0} pages…", "Windows OCR: {0} ページを処理中…", "Windows OCR: procesando {0} páginas…", "Windows OCR：正在处理 {0} 页…"],
         ["FastDesk로 인쇄 중… ({0}개)"] = ["Printing to FastDesk… ({0})", "FastDesk に印刷中… ({0} 件)", "Imprimiendo en FastDesk… ({0})", "正在打印到 FastDesk…（{0} 个）"],
-        ["FastDesk로 인쇄 완료: 인쇄 묶음에 {0}개 추가 ({1} ms) — Ctrl+Z로 취소"] = ["Printed to FastDesk: {0} added to the print binder ({1} ms) — Ctrl+Z to undo", "FastDesk に印刷しました: 印刷バインダーに {0} 件追加 ({1} ms) — Ctrl+Z で取り消し", "Impreso en FastDesk: {0} añadidos al lote de impresión ({1} ms) — Ctrl+Z para deshacer", "已打印到 FastDesk：{0} 个已添加到打印活页夹（{1} ms）— Ctrl+Z 撤销"],
         ["인쇄용 PDF 만드는 중…"] = ["Creating PDF for printing…", "印刷用 PDF を作成中…", "Creando PDF para imprimir…", "正在生成打印用 PDF…"],
         ["기본 프린터로 인쇄를 보냈습니다."] = ["Sent to the default printer.", "既定のプリンターに送信しました。", "Enviado a la impresora predeterminada.", "已发送到默认打印机。"],
         ["인쇄 동사를 지원하는 PDF 프로그램이 없어 PDF를 엽니다: "] = ["No PDF app supports printing directly, opening the PDF instead: ", "印刷に対応した PDF アプリがないため PDF を開きます: ", "Ninguna aplicación PDF admite imprimir directamente; se abrirá el PDF: ", "没有支持直接打印的 PDF 程序，将打开 PDF："],
@@ -166,13 +163,6 @@ public static partial class L
         ["'{0}' — {1}건 ({2:0.0} ms)"] = ["'{0}' — {1} results ({2:0.0} ms)", "「{0}」— {1} 件 ({2:0.0} ms)", "«{0}» — {1} resultados ({2:0.0} ms)", "“{0}”— {1} 条结果（{2:0.0} ms）"],
 
         // printer
-        ["FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, 인쇄한 문서가 지금 보고 있는 데스크에 인쇄 묶음으로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)"] =
-        [
-            "Install the FastDesk virtual printer?\n\n\"FastDesk\" will then appear in the print dialog of every app (browsers, Excel, …), and printed documents land on the desk you are viewing as a print binder.\n(An administrator prompt is shown once.)",
-            "FastDesk 仮想プリンターをインストールしますか?\n\nブラウザーや Excel などすべてのアプリの印刷画面に「FastDesk」が表示され、印刷した文書は表示中のデスクに印刷バインダーとして届きます。\n(管理者の確認画面が一度表示されます)",
-            "¿Instalar la impresora virtual FastDesk?\n\n«FastDesk» aparecerá en el cuadro de impresión de todas las aplicaciones (navegadores, Excel…) y los documentos impresos llegarán al escritorio que esté viendo como un lote de impresión.\n(Se mostrará una vez una solicitud de administrador).",
-            "要安装 FastDesk 虚拟打印机吗？\n\n安装后，浏览器、Excel 等所有程序的打印窗口中都会出现“FastDesk”，打印的文档将作为打印活页夹进入当前查看的桌面。\n（将显示一次管理员确认窗口）",
-        ],
         ["FastDesk 프린터"] = ["FastDesk Printer", "FastDesk プリンター", "Impresora FastDesk", "FastDesk 打印机"],
         ["프린터 설정: "] = ["Printer setup: ", "プリンター設定: ", "Configuración de impresora: ", "打印机设置："],
         ["FastDesk 프린터 설치 중… (관리자 확인 창에서 '예'를 눌러 주세요)"] = ["Installing the FastDesk printer… (click \"Yes\" in the administrator prompt)", "FastDesk プリンターをインストール中… (管理者の確認画面で「はい」を押してください)", "Instalando la impresora FastDesk… (pulse «Sí» en la solicitud de administrador)", "正在安装 FastDesk 打印机…（请在管理员确认窗口中点击“是”）"],
@@ -207,20 +197,12 @@ public static partial class L
         ["추가…"] = ["Add…", "追加…", "Añadir…", "添加…"],
         ["제거"] = ["Remove", "削除", "Quitar", "移除"],
         ["FastDesk 가상 프린터"] = ["FastDesk virtual printer", "FastDesk 仮想プリンター", "Impresora virtual FastDesk", "FastDesk 虚拟打印机"],
-        ["브라우저·엑셀 등 어떤 프로그램에서든 인쇄 대화상자에서 \"FastDesk\"를 고르면, 지금 FastDesk에서 보고 있는 데스크에 오늘 날짜의 인쇄 묶음(바인더)으로 들어옵니다."] =
-        [
-            "Choose \"FastDesk\" in the print dialog of any app (browser, Excel, …) and the job lands on the desk you are viewing in FastDesk, in today's print binder.",
-            "ブラウザーや Excel など、どのアプリでも印刷画面で「FastDesk」を選ぶと、FastDesk で表示中のデスクに今日の日付の印刷バインダーとして届きます。",
-            "Elija «FastDesk» en el cuadro de impresión de cualquier aplicación (navegador, Excel…) y el trabajo llegará al escritorio que esté viendo en FastDesk, dentro del lote de impresión de hoy.",
-            "在任何程序（浏览器、Excel 等）的打印对话框中选择“FastDesk”，文档就会进入 FastDesk 当前查看的桌面，归入今天日期的打印活页夹。",
-        ],
         ["상태: "] = ["Status: ", "状態: ", "Estado: ", "状态："],
         ["설치 / 복구"] = ["Install / Repair", "インストール / 修復", "Instalar / Reparar", "安装 / 修复"],
         ["설치 중… (관리자 확인 창에서 '예'를 눌러 주세요)"] = ["Installing… (click \"Yes\" in the administrator prompt)", "インストール中… (管理者の確認画面で「はい」を押してください)", "Instalando… (pulse «Sí» en la solicitud de administrador)", "正在安装…（请在管理员确认窗口中点击“是”）"],
         ["설치하지 못했습니다. 관리자 권한을 허용했는지 확인하세요.\n로그: %TEMP%\\FastDeskPrinter.log"] = ["Installation failed. Make sure administrator permission was granted.\nLog: %TEMP%\\FastDeskPrinter.log", "インストールできませんでした。管理者権限を許可したか確認してください。\nログ: %TEMP%\\FastDeskPrinter.log", "No se pudo instalar. Compruebe que concedió permisos de administrador.\nRegistro: %TEMP%\\FastDeskPrinter.log", "安装失败。请确认已允许管理员权限。\n日志：%TEMP%\\FastDeskPrinter.log"],
         ["테스트 인쇄"] = ["Print Test Page", "テスト印刷", "Imprimir página de prueba", "打印测试页"],
         ["FastDesk 프린터를 제거할까요?"] = ["Remove the FastDesk printer?", "FastDesk プリンターを削除しますか?", "¿Quitar la impresora FastDesk?", "要移除 FastDesk 打印机吗？"],
-        ["인쇄한 문서를 날짜별 인쇄 묶음(바인더)으로 모으기"] = ["Collect printed documents into a daily print binder", "印刷した文書を日付ごとの印刷バインダーにまとめる", "Reunir los documentos impresos en un lote de impresión diario", "将打印的文档按日期归入打印活页夹"],
         ["엔진: Tesseract (로컬)"] = ["Engine: Tesseract (local)", "エンジン: Tesseract (ローカル)", "Motor: Tesseract (local)", "引擎：Tesseract（本地）"],
         ["엔진: Windows OCR (Tesseract 미설치)"] = ["Engine: Windows OCR (Tesseract not installed)", "エンジン: Windows OCR (Tesseract 未インストール)", "Motor: Windows OCR (Tesseract no instalado)", "引擎：Windows OCR（未安装 Tesseract）"],
         ["Tesseract 언어 (예: kor+jpn+eng)"] = ["Tesseract languages (e.g. kor+jpn+eng)", "Tesseract 言語 (例: kor+jpn+eng)", "Idiomas de Tesseract (p. ej. kor+jpn+eng)", "Tesseract 语言（例如 kor+jpn+eng）"],
@@ -244,10 +226,8 @@ public static partial class L
         ["버전 {0}"] = ["Version {0}", "バージョン {0}", "Versión {0}", "版本 {0}"],
         ["엔진 {0} · PDFium {1}"] = ["Engine {0} · PDFium {1}", "エンジン {0} · PDFium {1}", "Motor {0} · PDFium {1}", "引擎 {0} · PDFium {1}"],
         ["제작자"] = ["Author", "制作者", "Autor", "作者"],
-        ["허경수 (헉스)"] = ["허경수 (Herks)", "허경수 (Herks)", "허경수 (Herks)", "허경수 (Herks)"],
         ["홈페이지"] = ["Website", "ホームページ", "Sitio web", "网站"],
         ["오픈소스 구성 요소"] = ["Open-source components", "オープンソース コンポーネント", "Componentes de código abierto", "开源组件"],
-        ["© 2026 허경수 (헉스). All rights reserved."] = ["© 2026 허경수 (Herks). All rights reserved.", "© 2026 허경수 (Herks). All rights reserved.", "© 2026 허경수 (Herks). Todos los derechos reservados.", "© 2026 허경수 (Herks). 保留所有权利。"],
         ["정보 복사"] = ["Copy Info", "情報をコピー", "Copiar información", "复制信息"],
 
         // ---------------------------------------------------------------- ribbon · quick access · shortcuts
@@ -492,5 +472,27 @@ public static partial class L
         ["현재 도구 스타일 적용"] = ["Apply Current Tool Style", "現在のツールのスタイルを適用", "Aplicar estilo de la herramienta actual", "应用当前工具样式"],
         ["휴지통에서 선택 항목을 영구 삭제"] = ["Permanently delete the selected items in the Trash", "ごみ箱の選択項目を完全に削除", "Eliminar definitivamente los elementos seleccionados de la papelera", "永久删除回收站中的所选项"],
         ["휴지통에서만 영구 삭제할 수 있습니다."] = ["Permanent deletion is only possible in the Trash.", "完全な削除はごみ箱でのみ行えます。", "Solo se puede eliminar definitivamente desde la papelera.", "只能在回收站中永久删除。"],
+        ["FastDesk로 인쇄 (데스크에 PDF로)"] = ["Print to FastDesk (as a PDF on the desk)", "FastDesk に印刷 (デスクに PDF として)", "Imprimir en FastDesk (como PDF en el escritorio)", "打印到 FastDesk（以 PDF 放到桌面）"],
+        ["인쇄 도착: {0} → {1} ({2:0} ms)"] = ["Print received: {0} → {1} ({2:0} ms)", "印刷を受信: {0} → {1} ({2:0} ms)", "Impresión recibida: {0} → {1} ({2:0} ms)", "已收到打印：{0} → {1}（{2:0} ms）"],
+        ["FastDesk로 인쇄 완료: PDF {0}개를 데스크에 놓았습니다 ({1} ms) — Ctrl+Z로 취소"] = ["Printed to FastDesk: {0} PDF(s) placed on the desk ({1} ms) — Ctrl+Z to undo", "FastDesk に印刷しました: PDF {0} 件をデスクに置きました ({1} ms) — Ctrl+Z で取り消し", "Impreso en FastDesk: {0} PDF colocados en el escritorio ({1} ms) — Ctrl+Z para deshacer", "已打印到 FastDesk：{0} 个 PDF 已放到桌面（{1} ms）— Ctrl+Z 撤销"],
+        ["FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, 인쇄한 문서가 지금 보고 있는 데스크에 PDF 문서로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)"] = ["Install the FastDesk virtual printer?\n\n\"FastDesk\" will then appear in the print dialog of every app (browsers, Excel, …), and printed documents land on the desk you are viewing as PDF documents.\n(An administrator prompt is shown once.)", "FastDesk 仮想プリンターをインストールしますか?\n\nブラウザーや Excel などすべてのアプリの印刷画面に「FastDesk」が表示され、印刷した文書は表示中のデスクに PDF 文書として届きます。\n(管理者の確認画面が一度表示されます)", "¿Instalar la impresora virtual FastDesk?\n\n«FastDesk» aparecerá en el cuadro de impresión de todas las aplicaciones (navegadores, Excel…) y los documentos impresos llegarán como PDF al escritorio que está viendo.\n(Se mostrará una vez una solicitud de administrador).", "要安装 FastDesk 虚拟打印机吗？\n\n安装后，浏览器、Excel 等所有程序的打印窗口中都会出现“FastDesk”，打印的文档会以 PDF 文档的形式放到当前查看的桌面。\n（会显示一次管理员确认窗口）"],
+        ["브라우저·엑셀 등 어떤 프로그램에서든 인쇄 대화상자에서 \"FastDesk\"를 고르면, 지금 FastDesk에서 보고 있는 데스크에 PDF 문서로 들어옵니다."] = ["Choose \"FastDesk\" in the print dialog of any app (browser, Excel, …) and the job lands as a PDF document on the desk you are viewing in FastDesk.", "ブラウザーや Excel など、どのアプリでも印刷画面で「FastDesk」を選ぶと、FastDesk で表示中のデスクに PDF 文書として届きます。", "Elija «FastDesk» en el cuadro de impresión de cualquier aplicación (navegador, Excel…) y el trabajo llegará como documento PDF al escritorio que está viendo en FastDesk.", "在任何程序（浏览器、Excel 等）的打印对话框中选择“FastDesk”，打印内容会以 PDF 文档的形式放到您在 FastDesk 中查看的桌面。"],
+        ["인쇄한 문서를 날짜별 인쇄 묶음(바인더)으로 모으기 (선택)"] = ["Collect printed documents into a daily print binder (optional)", "印刷した文書を日付ごとの印刷バインダーにまとめる (任意)", "Reunir los documentos impresos en un lote de impresión diario (opcional)", "将打印的文档按日期归入打印活页夹（可选）"],
+        ["PDF 가상 데스크 문서 관리 시스템"] = ["PDF Virtual Desk Document Management System", "PDF 仮想デスク文書管理システム", "Sistema de gestión documental de escritorio virtual PDF", "PDF 虚拟桌面文档管理系统"],
+        ["FastDesk에 포함된 오픈소스 구성 요소와 라이선스 전문입니다."] = ["Open-source components included in FastDesk and their full license texts.", "FastDesk に含まれるオープンソースコンポーネントとライセンス全文です。", "Componentes de código abierto incluidos en FastDesk y el texto completo de sus licencias.", "FastDesk 中包含的开源组件及其许可证全文。"],
+        ["{0}개 항목을 복사했습니다 — 탐색기 · 바탕화면에 Ctrl+V로 붙여넣을 수 있습니다."] = ["Copied {0} item(s) — paste them in Explorer or on the desktop with Ctrl+V.", "{0} 個の項目をコピーしました — エクスプローラーやデスクトップに Ctrl+V で貼り付けられます。", "Se copiaron {0} elemento(s): péguelos en el Explorador o en el escritorio con Ctrl+V.", "已复制 {0} 项 — 可在资源管理器或桌面上按 Ctrl+V 粘贴。"],
+        ["{0}개 항목을 붙여넣었습니다."] = ["Pasted {0} item(s).", "{0} 個の項目を貼り付けました。", "Se pegaron {0} elemento(s).", "已粘贴 {0} 项。"],
+        ["끌어서 미리보기 폭 조절"] = ["Drag to resize the preview", "ドラッグしてプレビューの幅を調整", "Arrastre para cambiar el ancho de la vista previa", "拖动以调整预览宽度"],
+        ["라이선스"] = ["Licenses", "ライセンス", "Licencias", "许可证"],
+        ["복사할 항목을 선택하세요."] = ["Select the items to copy.", "コピーする項目を選択してください。", "Seleccione los elementos que desea copiar.", "请选择要复制的项。"],
+        ["붙여넣기 (Ctrl+V)"] = ["Paste (Ctrl+V)", "貼り付け (Ctrl+V)", "Pegar (Ctrl+V)", "粘贴 (Ctrl+V)"],
+        ["붙여넣을 문서가 없습니다."] = ["Nothing to paste.", "貼り付ける文書がありません。", "No hay nada que pegar.", "没有可粘贴的文档。"],
+        ["선택 항목 복제 (Ctrl+D · Ctrl+드래그)"] = ["Duplicate selection (Ctrl+D · Ctrl+drag)", "選択項目を複製 (Ctrl+D・Ctrl+ドラッグ)", "Duplicar selección (Ctrl+D · Ctrl+arrastrar)", "创建所选项的副本（Ctrl+D · Ctrl+拖动）"],
+        ["여기서는 붙여넣을 수 없습니다."] = ["You can't paste here.", "ここには貼り付けできません。", "Aquí no se puede pegar.", "此处无法粘贴。"],
+        ["오픈소스 라이선스"] = ["Open-Source Licenses", "オープンソースライセンス", "Licencias de código abierto", "开源许可证"],
+        ["클립보드로 복사 — 탐색기 · 바탕화면에 붙여넣기 (Ctrl+C)"] = ["Copy to the clipboard — paste in Explorer or on the desktop (Ctrl+C)", "クリップボードにコピー — エクスプローラーやデスクトップに貼り付け (Ctrl+C)", "Copiar al portapapeles: pegar en el Explorador o en el escritorio (Ctrl+C)", "复制到剪贴板 — 可粘贴到资源管理器或桌面（Ctrl+C）"],
+        ["클립보드로 복사하는 중…"] = ["Copying to the clipboard…", "クリップボードにコピーしています…", "Copiando al portapapeles…", "正在复制到剪贴板…"],
+        ["프로그램 사용권 계약"] = ["License Agreement", "使用許諾契約", "Contrato de licencia", "软件许可协议"],
+        ["클립보드"] = ["Clipboard", "クリップボード", "Portapapeles", "剪贴板"],
     };
 }
