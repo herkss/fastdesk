@@ -67,7 +67,9 @@ jobs:
       - name: Core build + tests
         run: |
           cargo build --release
-          cargo test --release --all
+          cargo test --release --all -- --skip perf_500
+          # latency acceptance (< 5 ms) measured alone, not while other tests share the CPU/disk
+          cargo test --release --test recipe_tests perf_500 -- --nocapture --test-threads=1
       - name: UI
         run: |
           dotnet restore ui/FastDesk.UI.sln
