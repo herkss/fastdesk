@@ -102,6 +102,8 @@ jobs:
           else { $ver = "0.1.0.${{ github.run_number }}" }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DSourceDir=$PWD\dist\FastDesk" "/O$PWD\dist" installer\FastDesk.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # stable name for "latest release" download links
+          Copy-Item (Get-ChildItem dist/FastDesk-Setup-*.exe | Select-Object -First 1).FullName dist/FastDesk-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: FastDesk-Setup
@@ -121,3 +123,4 @@ jobs:
           files: |
             dist/FastDesk-win-x64.zip
             dist/FastDesk-Setup-*.exe
+            dist/FastDesk-Setup.exe

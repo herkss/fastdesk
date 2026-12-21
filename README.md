@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| **설치 프로그램 (권장)** | [FastDesk-Setup-0.1.0.exe](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-Setup-0.1.0.exe) |
+| **설치 프로그램 (권장)** | [FastDesk-Setup.exe](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-Setup.exe) |
 | 압축 버전 (설치 없이 실행) | [FastDesk-win-x64.zip](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-win-x64.zip) |
 | 모든 버전 | [Releases](https://github.com/herkss/fastdesk/releases) |
 
