@@ -15,6 +15,10 @@ pub enum FolderKind {
     Link,
     Tags,
     Trash,
+    /// 받은 문서 — documents collaborators sent to this desk.
+    Received,
+    /// 보낸 문서 — a copy of every document sent to a collaborator.
+    Sent,
 }
 
 impl FolderKind {
@@ -26,6 +30,8 @@ impl FolderKind {
             FolderKind::Link => "link",
             FolderKind::Tags => "tags",
             FolderKind::Trash => "trash",
+            FolderKind::Received => "received",
+            FolderKind::Sent => "sent",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -36,6 +42,8 @@ impl FolderKind {
             "link" => FolderKind::Link,
             "tags" => FolderKind::Tags,
             "trash" => FolderKind::Trash,
+            "received" => FolderKind::Received,
+            "sent" => FolderKind::Sent,
             _ => return None,
         })
     }

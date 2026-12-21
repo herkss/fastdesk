@@ -20,6 +20,8 @@ public sealed class SystemFolders
     public long Links { get; set; }
     public long Tags { get; set; }
     public long Trash { get; set; }
+    public long Received { get; set; }
+    public long Sent { get; set; }
 }
 
 public sealed class CropRect
@@ -231,6 +233,9 @@ public sealed class CoreEvent
     public long? PageId { get; set; }
     public string? What { get; set; }
     public string? Message { get; set; }
+    /// <summary>share events: collaborator or transfer id, and who it came from.</summary>
+    public long? Id { get; set; }
+    public string? From { get; set; }
 }
 
 public sealed class ImportResult
@@ -281,4 +286,81 @@ public sealed class SourceInfo
     public long Size { get; set; }
     public string Sha256 { get; set; } = "";
     public int Pages { get; set; }
+}
+
+// ---------------------------------------------------------------------------- sharing
+
+public sealed class ShareIdentity
+{
+    public string Device { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Public { get; set; } = "";
+    public bool Running { get; set; }
+    public int Port { get; set; }
+    public List<string> Addrs { get; set; } = new();
+    public bool Receive { get; set; } = true;
+}
+
+public sealed class Collaborator
+{
+    public long Id { get; set; }
+    public string? Device { get; set; }
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    /// <summary>invited · pending · active · blocked</summary>
+    public string Status { get; set; } = "";
+    public string Message { get; set; } = "";
+    public bool Online { get; set; }
+    public long LastSeen { get; set; }
+    public List<string> Addrs { get; set; } = new();
+    public long Created { get; set; }
+    public long Sent { get; set; }
+    public long Received { get; set; }
+    public string Fingerprint { get; set; } = "";
+    [JsonIgnore] public string Display => Name.Length > 0 ? Name : Email.Length > 0 ? Email : "?";
+}
+
+public sealed class ShareItem
+{
+    public long Id { get; set; }
+    public string Transfer { get; set; } = "";
+    public string Direction { get; set; } = "";
+    public long CollaboratorId { get; set; }
+    public string PeerName { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string Format { get; set; } = "";
+    public long Pages { get; set; }
+    public long Size { get; set; }
+    /// <summary>out: queued · delivered · exported · cancelled — in: received</summary>
+    public string Status { get; set; } = "";
+    public string? Error { get; set; }
+    public long? DocId { get; set; }
+    public bool Unread { get; set; }
+    public long Attempts { get; set; }
+    public long Created { get; set; }
+    public long Updated { get; set; }
+}
+
+public sealed class NearbyPeer
+{
+    public string Device { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Addr { get; set; } = "";
+    public long? CollaboratorId { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed class InviteCode
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";
+}
+
+public sealed class AcceptResult
+{
+    public bool Delivered { get; set; }
+    public string Code { get; set; } = "";
 }

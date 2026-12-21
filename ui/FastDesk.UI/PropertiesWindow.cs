@@ -123,6 +123,8 @@ public sealed class PropertiesWindow : Window
         "@inbox" => L.T("가상 프린터 수신함"),
         "@trash" => L.T("휴지통"),
         "@link" => L.T("링크 폴더"),
+        "@received" => L.T("받은 문서"),
+        "@sent" => L.T("보낸 문서"),
         _ => name,
     };
 

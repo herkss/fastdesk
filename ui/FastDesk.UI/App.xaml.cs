@@ -1,5 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Pipes;
+using System.Text;
+using System.Threading;
 using System.Windows;
 using FastDesk.Core;
 using FastDesk.UI.Services;
@@ -11,6 +14,7 @@ public partial class App : Application
     public static FastDeskCore Core { get; private set; } = null!;
     public static string DataRoot { get; private set; } = "";
     private static bool _restart;
+    private static Mutex? _single;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -24,6 +28,17 @@ public partial class App : Application
         // %AppData%\FastDesk holds the recipe DB, blob store, tile cache and the printer Inbox spool.
         DataRoot = Environment.GetEnvironmentVariable("FASTDESK_ROOT")
                    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FastDesk");
+        // One FastDesk per desk: a second start (e.g. double-clicking a received .fdshare
+        // attachment) hands its files to the running window and exits.
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(DataRoot.ToLowerInvariant())))[..16];
+        _single = new Mutex(true, @"Local\FastDesk." + key, out bool first);
+        if (!first && Forward(key, e.Args))
+        {
+            _single.Dispose();
+            _single = null;
+            Shutdown(0);
+            return;
+        }
         var exeDir = AppContext.BaseDirectory;
         try
         {
@@ -54,6 +69,46 @@ public partial class App : Application
         main.Show();
         // `FastDesk.exe file.pdf …` or `FastDesk.exe work.fdesk` from Explorer.
         if (e.Args.Length > 0) main.OpenFromCommandLine(e.Args);
+        Listen(key, main);
+    }
+
+    /// <summary>Send the command line to the running instance. False if none answers.</summary>
+    private static bool Forward(string key, string[] args)
+    {
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", "FastDesk.Open." + key, PipeDirection.Out);
+            pipe.Connect(3000);
+            var bytes = Encoding.UTF8.GetBytes(string.Join("\n", args.Select(Path.GetFullPath)));
+            pipe.Write(bytes);
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    private static void Listen(string key, MainWindow main)
+    {
+        var t = new Thread(() =>
+        {
+            while (true)
+            {
+                try
+                {
+                    using var pipe = new NamedPipeServerStream("FastDesk.Open." + key, PipeDirection.In, 1);
+                    pipe.WaitForConnection();
+                    using var ms = new MemoryStream();
+                    pipe.CopyTo(ms);
+                    var args = Encoding.UTF8.GetString(ms.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                    main.Dispatcher.BeginInvoke(() =>
+                    {
+                        main.BringToFront();
+                        if (args.Length > 0) main.OpenFromCommandLine(args);
+                    });
+                }
+                catch (Exception) { Thread.Sleep(500); }
+            }
+        }) { IsBackground = true, Name = "FastDesk open-file pipe" };
+        t.Start();
     }
 
     private static string? GetSetting(string key)
@@ -90,6 +145,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         Core?.Dispose();
+        _single?.Dispose();
         base.OnExit(e);
         // Start the new instance only after the engine has released the desk database.
         if (_restart && Environment.ProcessPath is { } exe)

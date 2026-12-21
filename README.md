@@ -40,6 +40,7 @@ Made by 허경수 · http://www.herks.co.kr
 **UI languages:** follows Windows by default; Korean, English, Japanese, Spanish and Chinese (Simplified) can be picked in Settings or View → Language. Korean is the source text. Translations live in `ui/FastDesk.UI/Services/Strings.cs`, and a language change takes effect after a restart.
 **Themes:** Default (Windows 11), Dark, Mac, iPhone, Galaxy and Paper. They switch live from Settings or View → Theme (`Services/Themes.cs`).
 **Help:** Help → View Help (F1), Visit Website, About FastDesk (version, engine, author).
+**공유 / Collaboration:** invite collaborators on the same network (found automatically) or by an e‑mail invite code. Once they accept, you can send each other documents, either editable FastDesk documents or flattened PDFs. Documents go directly between PCs, end‑to‑end encrypted, with no server. A transfer to an offline collaborator waits and is delivered when they come online. If you are not on the same network, save an encrypted `.fdshare` file and send it by e‑mail or messenger. Received documents land in **받은 문서**, and a copy of everything sent is kept in **보낸 문서**.
 
 ## Build & test
 
@@ -74,4 +75,8 @@ dotnet publish printer/FastDeskPrinter/FastDeskPrinter.csproj -c Release -r win-
 * **Virtual printer:** uses Windows' built‑in *Microsoft Print To PDF* driver with a Local Port named `\\.\pipe\FastDeskPrinter`. No kernel or C++ driver is needed. It is built with `dotnet` instead of `msbuild`. XPS/EMF spool files are rejected with a clear message.
 * **Scanning:** WIA 2.0, which covers TWAIN scanners through their WIA drivers. A native TWAIN source can plug into `IScanSource`.
 * **OCR:** uses Tesseract when it is installed; otherwise the UI uses the built‑in Windows OCR. Both write into the same FTS5 index.
+* **Sharing** (`core/src/share.rs`) works without any server.
+  * **Pairing:** each desk has an X25519 identity. An invite carries a one‑time token, and the acceptance must prove it with the pair key, so nobody else can pair.
+  * **Encryption:** documents are XChaCha20‑Poly1305 sealed with the pair key and travel over TCP 47811 (discovery on UDP 47810). The installer adds a firewall rule for private and domain networks.
+  * **No undo:** received documents and the 보낸 문서 copy are not undo steps.
 * **Image DPI:** images without reliable DPI metadata are sized so their long side is A4.

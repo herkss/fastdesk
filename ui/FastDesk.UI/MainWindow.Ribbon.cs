@@ -39,7 +39,7 @@ public partial class MainWindow
 
     /// <summary>Commands offered in the quick-access drop-down (like Excel's short list).</summary>
     private static readonly string[] QuickMenuIds =
-        { "undo", "redo", "import", "open", "preview", "sidebar", "print_desk", "export_pdf", "bind", "unbind", "ocr", "trash", "settings", "help" };
+        { "undo", "redo", "import", "open", "preview", "sidebar", "print_desk", "export_pdf", "send", "collaborators", "bind", "unbind", "ocr", "trash", "settings", "help" };
 
     private const string MineGroup = "내 단축 아이콘";
 
@@ -67,6 +67,12 @@ public partial class MainWindow
             ("클립보드", new[] { "clip_copy", "paste", "copy" }),
             ("선택 항목", new[] { "select_all", "rename", "properties", "tag", "move" }),
             ("삭제", new[] { "trash", "restore" }),
+        }),
+        ("share", "공유", new[]
+        {
+            ("보내기", new[] { "send", "open_share" }),
+            ("협업자", new[] { "collaborators", "invite", "redeem" }),
+            ("기록", new[] { "share_in", "share_out" }),
         }),
         ("folder", "폴더", new[]
         {
@@ -180,6 +186,14 @@ public partial class MainWindow
 
         D("shortcut_new", "새 단축 아이콘", "", _ => EditShortcut(null), "프로그램 · 파일 · 폴더 · 웹 주소를 여는 단축 아이콘 만들기");
         D("customize", "사용자 지정", "", _ => ShowCustomize(), "빠른 실행 도구 모음과 단축 아이콘 관리");
+        C("send", "보내기", "\uE724", Send_Click, "선택한 문서를 협업자에게 보내기…");
+        C("open_share", "공유 파일 열기", "\uE8E5", OpenShareFile_Click, "받은 공유 파일(.fdshare) 열기…");
+        C("collaborators", "협업자", "\uE716", Collaborators_Click, "협업자 · 같은 네트워크 · 주고받은 문서");
+        C("invite", "이메일로 초대", "\uE715", InviteByMail_Click, "이메일로 협업자 초대…");
+        C("redeem", "초대 코드 입력", "\uE77F", RedeemCode_Click, "받은 초대 코드 · 수락 코드 붙여넣기…");
+        C("share_in", "받은 문서", "\uE896", ShareHistoryIn_Click, "받은 문서 기록");
+        C("share_out", "보낸 문서", "\uE898", ShareHistoryOut_Click, "보낸 문서 기록 · 전송 상태");
+
 
         C("help", "도움말", "", Help_Click, "도움말 보기 (F1)");
         C("homepage", "홈페이지", "", Homepage_Click, "홈페이지 방문 (www.herks.co.kr)");
@@ -200,6 +214,7 @@ public partial class MainWindow
             "restore" or "delete_forever" => inTrash && sel.Count > 0,
             "copy" => sel.Count > 0 && !inTrash && _view == ViewKind.Folder,
             "clip_copy" => sel.Count > 0,
+            "send" => sel.Count > 0 && !inTrash,
             _ => true,
         };
         foreach (var (id, b) in _stateful) b.IsEnabled = Enabled(id);
@@ -207,7 +222,7 @@ public partial class MainWindow
         DockUnbind.IsEnabled = Enabled("unbind");
     }
 
-    private static readonly HashSet<string> StatefulIds = new() { "split", "unbind", "bind", "merge", "restore", "delete_forever", "copy", "clip_copy" };
+    private static readonly HashSet<string> StatefulIds = new() { "split", "unbind", "bind", "merge", "restore", "delete_forever", "copy", "clip_copy", "send" };
 
     private void TrackState(string id, ButtonBase b, bool quick)
     {

@@ -229,6 +229,7 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         auto_ocr: false,
         pos: None,
         source: Some("printer".into()),
+        untracked: false,
     };
     let doc = d.import_file(p, &opts)?;
     // Optional (Settings, default off): collect print jobs into the day's binder on that desk.
@@ -319,6 +320,7 @@ fn import_watched(d: &Desk, p: &Path, cfg: &WatchCfg, size: u64, mtime: i64) -> 
         auto_ocr: cfg.auto_ocr,
         pos: None,
         source: Some("watch".into()),
+        untracked: false,
     };
     let doc = d.import_file(p, &opts)?;
     d.db.lock().mark_imported(&key, size, mtime, doc)?;

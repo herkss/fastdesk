@@ -117,6 +117,39 @@ CREATE TABLE IF NOT EXISTS watched_folders(
 );
 CREATE TABLE IF NOT EXISTS imported_files(path TEXT PRIMARY KEY, size INTEGER, mtime INTEGER, doc_id INTEGER);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS collaborators(
+    id INTEGER PRIMARY KEY,
+    device TEXT UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    public TEXT,
+    status TEXT NOT NULL,
+    token TEXT,
+    addrs TEXT NOT NULL DEFAULT '[]',
+    message TEXT NOT NULL DEFAULT '',
+    last_seen INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS share_items(
+    id INTEGER PRIMARY KEY,
+    transfer TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    collab_id INTEGER NOT NULL,
+    peer_name TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    message TEXT NOT NULL DEFAULT '',
+    format TEXT NOT NULL,
+    pages INTEGER NOT NULL DEFAULT 0,
+    size INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    error TEXT,
+    doc_id INTEGER,
+    unread INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL,
+    UNIQUE(transfer, direction, collab_id)
+);
 CREATE TABLE IF NOT EXISTS undo_log(seq INTEGER PRIMARY KEY AUTOINCREMENT, sql TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS undo_stack(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -160,6 +193,9 @@ END;
 pub struct RecipeDb {
     conn: Connection,
     max_undo: i64,
+    /// While set, steps commit without an undo entry (documents arriving from collaborators,
+    /// the 보낸 문서 copy): Ctrl+Z must never make a received document disappear.
+    untracked: bool,
 }
 
 /// Well-known folder ids created on first open.
@@ -170,6 +206,8 @@ pub struct SystemFolders {
     pub links: Id,
     pub tags: Id,
     pub trash: Id,
+    pub received: Id,
+    pub sent: Id,
 }
 
 fn row_page(r: &rusqlite::Row) -> rusqlite::Result<Page> {
@@ -229,6 +267,7 @@ impl RecipeDb {
         let mut db = Self {
             conn,
             max_undo: DEFAULT_MAX_UNDO,
+            untracked: false,
         };
         db.install_undo_triggers()?;
         db.ensure_system_folders()?;
@@ -300,7 +339,46 @@ impl RecipeDb {
             tx.execute("DELETE FROM undo_log", [])?;
             tx.commit()?;
         }
+        // 받은 문서 / 보낸 문서 arrived with collaboration; add them to older desks too.
+        for (kind, name) in [
+            (FolderKind::Received, "Received"),
+            (FolderKind::Sent, "Sent"),
+        ] {
+            let n: i64 = self.conn.query_row(
+                "SELECT COUNT(*) FROM folders WHERE kind=? AND parent_id IS NULL",
+                [kind.as_str()],
+                |r| r.get(0),
+            )?;
+            if n == 0 {
+                let tx = self.conn.transaction()?;
+                let before = max_seq(&tx)?;
+                insert_folder(&tx, None, name, kind, None, 1)?;
+                tx.execute("DELETE FROM undo_log WHERE seq > ?", [before])?;
+                tx.commit()?;
+            }
+        }
         Ok(())
+    }
+
+    /// Run `f` without recording undo steps (see [`Self::untracked`] field).
+    pub fn untracked<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let prev = std::mem::replace(&mut self.untracked, true);
+        let r = f(self);
+        self.untracked = prev;
+        r
+    }
+
+    /// Copy desk items into `folder` at its next free slots (one step).
+    pub fn copy_into_folder(&mut self, ids: &[Id], folder: Id) -> Result<Vec<Id>> {
+        self.step("Copy", |tx| {
+            let mut out = vec![];
+            for id in ids {
+                ensure_desk_item(tx, *id)?;
+                let pos = next_free_slot(tx, folder)?;
+                out.push(duplicate_document(tx, *id, Some(folder), pos)?);
+            }
+            Ok(out)
+        })
     }
 
     /// One-time fix-up for desks created before the left/top edges were closed.
@@ -331,6 +409,8 @@ impl RecipeDb {
             links: get("link")?,
             tags: get("tags")?,
             trash: get("trash")?,
+            received: get("received")?,
+            sent: get("sent")?,
         })
     }
 
@@ -344,7 +424,9 @@ impl RecipeDb {
         let start = max_seq(&tx)?;
         let out = f(&tx)?;
         let end = max_seq(&tx)?;
-        if end > start {
+        if self.untracked {
+            tx.execute("DELETE FROM undo_log WHERE seq > ?", [start])?;
+        } else if end > start {
             clear_stack(&tx, "redo")?;
             tx.execute(
                 "INSERT INTO undo_stack(kind, label, after_seq, last_seq) VALUES('undo', ?, ?, ?)",

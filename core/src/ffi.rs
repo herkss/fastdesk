@@ -66,6 +66,7 @@ pub unsafe extern "C" fn fd_close(h: *mut Handle) {
         let _ = catch_unwind(AssertUnwindSafe(|| {
             let hb = Box::from_raw(h);
             hb.desk.stop_ingest();
+            crate::share::stop(&hb.desk);
             drop(hb);
         }));
     }
@@ -218,12 +219,151 @@ fn new_pages_from_file(d: &Desk, path: &str) -> Result<Vec<NewPage>> {
         .collect())
 }
 
+/// `share.*` — collaborators and document sharing (see [`crate::share`]).
+fn share_dispatch(d: &Arc<Desk>, m: &str, a: &str) -> Result<Value> {
+    use crate::share;
+    let v: Value = if a.trim().is_empty() {
+        json!({})
+    } else {
+        serde_json::from_str(a).map_err(|e| FdError::Invalid(format!("bad arguments: {e}")))?
+    };
+    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let id = || -> Result<Id> {
+        v.get("id")
+            .and_then(|x| x.as_i64())
+            .ok_or_else(|| FdError::Invalid("missing id".into()))
+    };
+    let ids = |k: &str| -> Vec<Id> {
+        v.get(k)
+            .and_then(|x| x.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
+            .unwrap_or_default()
+    };
+    let format = || {
+        if s("format") == "pdf" {
+            "pdf".to_string()
+        } else {
+            "fdesk".to_string()
+        }
+    };
+    match m {
+        "start" => {
+            let o: share::StartOptions = serde_json::from_value(v.clone())?;
+            ok(share::start(d, &o)?)
+        }
+        "stop" => {
+            share::stop(d);
+            ok(())
+        }
+        "identity" => ok(share::identity(d)?),
+        "set_identity" => ok(share::set_identity(
+            d,
+            v.get("name").and_then(|x| x.as_str()),
+            v.get("email").and_then(|x| x.as_str()),
+            v.get("receive").and_then(|x| x.as_bool()),
+        )?),
+        "collaborators" => ok(share::collaborators(d)?),
+        "nearby" => ok(share::nearby(d)?),
+        "invite_nearby" => {
+            let r = share::invite_nearby(d, &s("device"), &s("message"))?;
+            changed(d, "share");
+            ok(r)
+        }
+        "create_invite" => {
+            let (id, code) = share::create_invite(d, &s("name"), &s("email"), &s("message"))?;
+            changed(d, "share");
+            ok(json!({"id": id, "code": code}))
+        }
+        "redeem" => {
+            let r = share::redeem(d, &s("code"))?;
+            changed(d, "share");
+            ok(r)
+        }
+        "accept" => {
+            let (delivered, code) = share::accept(d, id()?)?;
+            changed(d, "share");
+            ok(json!({"delivered": delivered, "code": code}))
+        }
+        "remove" => {
+            share::remove(d, id()?)?;
+            changed(d, "share");
+            ok(())
+        }
+        "block" => {
+            share::set_blocked(
+                d,
+                id()?,
+                v.get("blocked").and_then(|x| x.as_bool()).unwrap_or(true),
+            )?;
+            changed(d, "share");
+            ok(())
+        }
+        "rename" => ok(share::rename(d, id()?, &s("name"))?),
+        "send" => {
+            let r = share::send(d, &ids("ids"), &ids("to"), &s("message"), &format())?;
+            changed(d, "share");
+            ok(r)
+        }
+        "export_file" => {
+            let to = v
+                .get("to")
+                .and_then(|x| x.as_i64())
+                .ok_or_else(|| FdError::Invalid("missing to".into()))?;
+            let r = share::export_file(
+                d,
+                id()?,
+                to,
+                &s("message"),
+                &format(),
+                std::path::Path::new(&s("path")),
+            )?;
+            changed(d, "share");
+            ok(r)
+        }
+        "import_file" => ok(share::import_file(d, std::path::Path::new(&s("path")))?),
+        "items" => ok(share::items(
+            d,
+            v.get("direction").and_then(|x| x.as_str()),
+            v.get("collaborator").and_then(|x| x.as_i64()),
+            v.get("limit").and_then(|x| x.as_i64()).unwrap_or(500),
+        )?),
+        "unread" => ok(share::unread(d)?),
+        "mark_read" => {
+            share::mark_read(
+                d,
+                &ids("ids"),
+                v.get("all").and_then(|x| x.as_bool()).unwrap_or(false),
+            )?;
+            changed(d, "share");
+            ok(())
+        }
+        "mark_doc_read" => {
+            let r = share::mark_doc_read(d, id()?)?;
+            if r {
+                changed(d, "share");
+            }
+            ok(r)
+        }
+        "retry" => ok(share::retry(d, id()?)?),
+        "cancel" => ok(share::cancel(d, id()?)?),
+        "forget" => {
+            share::forget(d, &ids("ids"))?;
+            changed(d, "share");
+            ok(())
+        }
+        _ => Err(FdError::Invalid(format!("unknown method share.{m}"))),
+    }
+}
+
 fn changed(d: &Desk, what: &str) {
     d.events
         .emit(crate::events::Event::Changed { what: what.into() });
 }
 
 pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
+    if let Some(m) = method.strip_prefix("share.") {
+        return share_dispatch(d, m, a);
+    }
     match method {
         "status" => ok(d.status()),
         "events.poll" => {

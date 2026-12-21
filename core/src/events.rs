@@ -27,6 +27,13 @@ pub enum Event {
     Changed {
         what: String,
     },
+    /// Collaboration: `what` = invite | paired | declined | received | delivered | failed.
+    Share {
+        what: String,
+        id: Id,
+        name: String,
+        from: String,
+    },
     Error {
         message: String,
     },

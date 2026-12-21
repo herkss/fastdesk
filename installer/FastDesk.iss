@@ -59,10 +59,18 @@ Root: HKA; Subkey: "Software\Classes\.fdesk"; ValueType: string; ValueData: "Fas
 Root: HKA; Subkey: "Software\Classes\FastDesk.Package"; ValueType: string; ValueData: "FastDesk Package"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\FastDesk.Package\DefaultIcon"; ValueType: string; ValueData: """{app}\FastDesk.exe"",0"
 Root: HKA; Subkey: "Software\Classes\FastDesk.Package\shell\open\command"; ValueType: string; ValueData: """{app}\FastDesk.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.fdshare"; ValueType: string; ValueData: "FastDesk.Share"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\FastDesk.Share"; ValueType: string; ValueData: "FastDesk 공유 문서"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\FastDesk.Share\DefaultIcon"; ValueType: string; ValueData: """{app}\FastDesk.exe"",0"
+Root: HKA; Subkey: "Software\Classes\FastDesk.Share\shell\open\command"; ValueType: string; ValueData: """{app}\FastDesk.exe"" ""%1"""
 
 [Run]
+; 공유: let collaborators on private/work networks reach FastDesk (TCP 47811, discovery UDP 47810).
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""FastDesk"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""FastDesk"" dir=in action=allow program=""{app}\FastDesk.exe"" profile=private,domain enable=yes"; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
 Filename: "{app}\FastDeskPrinter.exe"; Parameters: "install"; Tasks: printer; Flags: runhidden waituntilterminated
 Filename: "{app}\FastDesk.exe"; Description: "FastDesk 실행"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""FastDesk"""; Flags: runhidden; RunOnceId: "RemoveFirewall"; Check: IsAdminInstallMode
 Filename: "{app}\FastDeskPrinter.exe"; Parameters: "uninstall"; Flags: runhidden; RunOnceId: "RemovePrinter"

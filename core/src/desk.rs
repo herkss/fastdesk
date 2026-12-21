@@ -124,6 +124,8 @@ pub struct Desk {
     pyramid: bool,
     inbox_dir: PathBuf,
     ingest: Mutex<Option<Ingestor>>,
+    /// Collaboration service (LAN discovery, encrypted transfers), started by `share.start`.
+    pub(crate) share: Mutex<Option<Arc<crate::share::ShareService>>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -136,6 +138,9 @@ pub struct ImportOptions {
     pub pos: Option<(f64, f64)>,
     /// Origin label for the `DocumentImported` event (file, printer, watch, scan, …).
     pub source: Option<String>,
+    /// Not an undoable step (documents received from collaborators).
+    #[serde(skip)]
+    pub untracked: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -211,6 +216,7 @@ impl Desk {
             pyramid: opts.pyramid,
             inbox_dir,
             ingest: Mutex::new(None),
+            share: Mutex::new(None),
         });
         if opts.start_ingest {
             desk.start_ingest()?;
@@ -335,7 +341,11 @@ impl Desk {
                 Some(f) => f,
                 None => db.system_folders()?.workspace,
             };
-            let doc = db.create_document(folder, &name, &pages, opts.pos)?;
+            let doc = if opts.untracked {
+                db.untracked(|db| db.create_document(folder, &name, &pages, opts.pos))?
+            } else {
+                db.create_document(folder, &name, &pages, opts.pos)?
+            };
             if !opts.tags.is_empty() {
                 db.tag_quiet(&[doc], &opts.tags)?;
             }
@@ -380,6 +390,7 @@ impl Desk {
             auto_ocr,
             pos: None,
             source: Some("scan".into()),
+            untracked: false,
         };
         let first = self.import_file(&files[0], &opts)?;
         if files.len() > 1 {
@@ -391,6 +402,7 @@ impl Desk {
                         folder: Some(inbox),
                         auto_ocr,
                         source: Some("scan".into()),
+                        untracked: false,
                         ..Default::default()
                     },
                 )?);
@@ -565,7 +577,7 @@ impl Desk {
         Ok(Some(ids[0]))
     }
 
-    fn temp_path(&self, ext: &str) -> PathBuf {
+    pub(crate) fn temp_path(&self, ext: &str) -> PathBuf {
         let dir = self.root.join("tmp");
         let _ = std::fs::create_dir_all(&dir);
         let n = std::time::SystemTime::now()
@@ -611,13 +623,26 @@ impl Desk {
     }
 
     pub fn restore_package(&self, path: &Path, folder: Option<Id>) -> Result<Vec<Id>> {
+        self.restore_package_with(path, folder, false)
+    }
+
+    pub(crate) fn restore_package_with(
+        &self,
+        path: &Path,
+        folder: Option<Id>,
+        untracked: bool,
+    ) -> Result<Vec<Id>> {
         let ids = {
             let mut db = self.db.lock();
             let folder = match folder {
                 Some(f) => f,
                 None => db.system_folders()?.workspace,
             };
-            package::restore(&mut db, &self.blobs, path, folder)?
+            if untracked {
+                db.untracked(|db| package::restore(db, &self.blobs, path, folder))?
+            } else {
+                package::restore(&mut db, &self.blobs, path, folder)?
+            }
         };
         let pages: Vec<(String, u32)> = {
             let db = self.db.lock();
@@ -807,7 +832,7 @@ pub fn sanitize_file_name(s: &str) -> String {
     }
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(p) = path.parent() {
         if !p.as_os_str().is_empty() {
             std::fs::create_dir_all(p)?;

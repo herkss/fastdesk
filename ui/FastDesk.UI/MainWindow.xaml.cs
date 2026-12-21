@@ -78,6 +78,7 @@ public partial class MainWindow : Window
             _statusTimer.Start();
             RefreshEngineStatus();
             Dispatcher.BeginInvoke(SetUpPrinter, DispatcherPriority.ApplicationIdle);
+            Dispatcher.BeginInvoke(StartSharing, DispatcherPriority.ApplicationIdle);
             if (GetSetting("ui.sidebar") == "hidden") SetSidebar(false, save: false);
             if (GetSetting("ui.preview") == "shown") SetPreview(true);
             UpdateCommandStates();
@@ -147,8 +148,12 @@ public partial class MainWindow : Window
                     else Status(L.F("가져옴: {0} ({1:0} ms)", e.Name, e.ElapsedMs));
                     break;
                 case "changed":
+                    if (e.What == "nearby") break;
                     reload = true;
-                    if (e.What is "inbox" or "desk") BuildTree();
+                    if (e.What is "inbox" or "desk" or "share") BuildTree();
+                    break;
+                case "share":
+                    OnShareEvent(e);
                     break;
                 case "error":
                     Status(e.Message ?? "error", error: true);
@@ -229,6 +234,7 @@ public partial class MainWindow : Window
                     int count = 0;
                     try { count = _core.Documents(f.Id).Count; } catch (CoreException) { }
                     FolderTree.Items.Add(Node(L.T("가상 프린터 수신함"), ("folder", f.Id), "\uE749", count > 0 ? count.ToString() : null));
+                    FolderTree.Items.Add(ShareNode((h, t, g, b) => Node(h, t, g, b)));
                     break;
                 }
                 case "link":
@@ -346,7 +352,7 @@ public partial class MainWindow : Window
                 case ViewKind.Folder:
                     Desk.SetDocuments(_core.Documents(_folderId), keepSelection);
                     CurrentFolderLabel.Text = _folders.FirstOrDefault(f => f.Id == _folderId) is { } f
-                        ? f.Kind switch { "workspace" => L.T("작업 공간"), "inbox" => L.T("가상 프린터 수신함"), "trash" => L.T("휴지통"), _ => f.Name }
+                        ? f.Kind switch { "workspace" => L.T("작업 공간"), "inbox" => L.T("가상 프린터 수신함"), "trash" => L.T("휴지통"), "received" => L.T("받은 문서"), "sent" => L.T("보낸 문서"), _ => f.Name }
                         : "";
                     break;
                 case ViewKind.Tag:
@@ -446,6 +452,7 @@ public partial class MainWindow : Window
             Item(L.T("복사"), CopyToClipboard_Click);
             Item(L.T("복제"), Duplicate_Click, _view == ViewKind.Folder);
             m.Items.Add(new Separator());
+            AddShareMenu(m, doc);
             var print = new MenuItem { Header = L.T("인쇄"), IsEnabled = !inTrash };
             var toDesk = new MenuItem { Header = L.T("FastDesk로 인쇄 (데스크에 PDF로)") };
             toDesk.Click += PrintToDesk_Click;
@@ -497,6 +504,7 @@ public partial class MainWindow : Window
     private void Open_Click(object s, RoutedEventArgs e)
     {
         foreach (var id in SelectedIds().Take(5)) OpenViewer(id, 0);
+        MarkRead(SelectedIds());
     }
 
     private bool IsBinderId(long id)
@@ -507,9 +515,11 @@ public partial class MainWindow : Window
 
     private async void ImportFiles(string[] files, double[]? pos, long? intoBinder = null)
     {
+        var shares = files.Where(f => f.EndsWith(".fdshare", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (shares.Length > 0) ImportShareFiles(shares);
         var packages = files.Where(f => f.EndsWith(".fdesk", StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (var p in packages) await RestorePackage(p);
-        var docs = files.Except(packages).ToArray();
+        var docs = files.Except(packages).Except(shares).ToArray();
         if (docs.Length == 0) return;
         ImportResult? r = null;
         await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = docs, folder = TargetFolder(), pos }), L.F("{0}개 파일 가져오는 중…", docs.Length));
@@ -581,7 +591,7 @@ public partial class MainWindow : Window
 
     private void Import_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Multiselect = true, Filter = L.T("문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp;*.fdesk|모든 파일|*.*") };
+        var dlg = new OpenFileDialog { Multiselect = true, Filter = L.T("문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp;*.fdesk;*.fdshare|모든 파일|*.*") };
         if (dlg.ShowDialog(this) == true) ImportFiles(dlg.FileNames, null);
     }
 
