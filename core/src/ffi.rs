@@ -701,6 +701,23 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             }
             ok(json!({ "ids": ids, "errors": errors }))
         }
+        "docs.create_blank" => {
+            #[derive(Deserialize)]
+            struct A {
+                name: String,
+                width: f64,
+                height: f64,
+                #[serde(default = "one")]
+                count: usize,
+                #[serde(flatten)]
+                opts: ImportOptions,
+            }
+            fn one() -> usize {
+                1
+            }
+            let x: A = args(a)?;
+            ok(d.create_blank(&x.name, (x.width, x.height), x.count, &x.opts)?)
+        }
         "import.scan" => {
             #[derive(Deserialize)]
             struct A {

@@ -1667,6 +1667,25 @@ pub fn encode_image(img: &RgbaImage, fmt: ImageFormat) -> Result<Vec<u8>> {
 /// Fixture generator used by tests/benchmarks: each page gets a black box over its top
 /// half, a text label, and optionally a large embedded raster (to mimic scanned drawings).
 #[doc(hidden)]
+/// A PDF of empty white pages of the given sizes in points (for "new blank page").
+pub fn blank_pdf(pages: &[(f64, f64)]) -> Result<Vec<u8>> {
+    if pages.is_empty() {
+        return Err(FdError::Invalid("no pages".into()));
+    }
+    let _guard = PDF_LOCK.lock();
+    let mut doc = pdfium()?.create_new_pdf()?;
+    for (w, h) in pages {
+        if !(36.0..=14400.0).contains(w) || !(36.0..=14400.0).contains(h) {
+            return Err(FdError::Invalid(format!(
+                "page size {w}x{h} pt out of range"
+            )));
+        }
+        doc.pages_mut()
+            .create_page_at_end(PdfPagePaperSize::Custom(pts(*w), pts(*h)))?;
+    }
+    Ok(doc.save_to_bytes()?)
+}
+
 pub fn sample_pdf(
     pages: &[(f64, f64)],
     label: &str,

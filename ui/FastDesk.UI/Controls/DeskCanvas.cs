@@ -101,6 +101,9 @@ public sealed class DeskCanvas : SKElement
         return r.IntersectsWith(new Rect(0, 0, ActualWidth, ActualHeight)) ? r : null;
     }
 
+    /// <summary>Desk (world) coordinates of a point on the control.</summary>
+    public SKPoint ScreenToWorld(Point p) => ToWorld(p);
+
     /// <summary>Mouse position on the desk in world coordinates (for pasting), or null when outside.</summary>
     public SKPoint? MouseWorld()
     {
@@ -409,9 +412,20 @@ public sealed class DeskCanvas : SKElement
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        // Wheel = zoom (one notch ≈ 12%; smooth for high-resolution wheels) around the selected
-        // document when one is selected and visible, otherwise around the cursor.
-        ZoomBy(MathF.Pow(1.12f, e.Delta / 120f), SelectionAnchor() ?? e.GetPosition(this));
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            // Ctrl+wheel = zoom (one notch ≈ 12%; smooth for high-resolution wheels) around the
+            // selected document when one is selected and visible, otherwise around the cursor.
+            ZoomBy(MathF.Pow(1.12f, e.Delta / 120f), SelectionAnchor() ?? e.GetPosition(this));
+        }
+        else
+        {
+            // Wheel alone scrolls the desk (Shift+wheel: sideways); it never zooms.
+            float step = e.Delta / 120f * 60f;
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) _pan.X += step; else _pan.Y += step;
+            ClampPan();
+            InvalidateVisual();
+        }
         e.Handled = true;
     }
 

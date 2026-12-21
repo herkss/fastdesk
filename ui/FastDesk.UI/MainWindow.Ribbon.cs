@@ -47,14 +47,14 @@ public partial class MainWindow
     {
         ("file", "파일", new[]
         {
-            ("가져오기", new[] { "import", "scan", "open_pkg" }),
+            ("가져오기", new[] { "import", "blank", "scan", "open_pkg" }),
             ("내보내기", new[] { "export_pdf", "export_images", "save_pkg" }),
             ("인쇄", new[] { "print_desk", "print_printer", "install_printer" }),
             ("프로그램", new[] { "settings", "exit" }),
         }),
         ("home", "홈", new[]
         {
-            ("문서", new[] { "import", "open", "preview", "copy" }),
+            ("문서", new[] { "import", "blank", "open", "preview", "copy" }),
             ("묶음", new[] { "bind", "unbind", "merge", "split" }),
             ("회전", new[] { "rotate_l", "rotate_r" }),
             ("정렬", new[] { "grid", "stack" }),
@@ -125,6 +125,7 @@ public partial class MainWindow
             _commands[id] = new(id, L.T(label), glyph, tip is null ? null : L.T(tip), run);
 
         C("import", "가져오기", "", Import_Click, "가져오기…");
+        C("blank", "빈 페이지", "\uE8A5", NewBlank_Click, "빈 페이지 만들기 (용지 크기 선택)…");
         C("scan", "스캔", "", Scan_Click, "스캔…");
         C("open_pkg", ".fdesk 열기", "", OpenPackage_Click, ".fdesk 열기…");
         C("export_pdf", "PDF", "", ExportPdf_Click, "선택 항목 PDF 내보내기…");

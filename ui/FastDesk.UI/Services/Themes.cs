@@ -67,14 +67,17 @@ public static class Themes
             6, 12, 4, 13, WinFont),
     };
 
-    public static ThemeSpec Current { get; private set; } = All[0];
+    /// <summary>Theme used until the user picks one (Settings / View → Theme).</summary>
+    public const string DefaultId = "dark";
+
+    public static ThemeSpec Current { get; private set; } = All.First(x => x.Id == DefaultId);
     public static event Action? Changed;
 
     private static ResourceDictionary? _dict;
 
     public static void Apply(string? id)
     {
-        var t = All.FirstOrDefault(x => x.Id == id) ?? All[0];
+        var t = All.FirstOrDefault(x => x.Id == id) ?? All.First(x => x.Id == DefaultId);
         Current = t;
         var d = new ResourceDictionary();
         void B(string key, Color c)

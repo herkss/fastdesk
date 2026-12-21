@@ -1,6 +1,6 @@
 ﻿; Inno Setup script — built by CI on every push (FastDesk-Setup artifact) and on version tags.
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\FastDesk"

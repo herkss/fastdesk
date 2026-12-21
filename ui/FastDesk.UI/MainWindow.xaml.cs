@@ -61,7 +61,7 @@ public partial class MainWindow : Window
             if (e.Key == Key.B) { ToggleSidebar_Click(this, e); e.Handled = true; }
             if (e.Key == Key.P) { Preview_Click(this, e); e.Handled = true; }
         };
-        Desk.ContextRequested += (doc, pt) => ShowCardMenu(doc);
+        Desk.ContextRequested += (doc, pt) => { _menuAt = Desk.ScreenToWorld(pt); ShowCardMenu(doc); };
         Desk.KeyDown += Desk_KeyDown;
 
         SourceInitialized += (_, _) => WindowStyling.Apply(this);
@@ -415,6 +415,8 @@ public partial class MainWindow : Window
         }
         else if (doc is null)
         {
+            Item(L.T("빈 페이지 만들기…"), NewBlank_Click, _view == ViewKind.Folder);
+            m.Items.Add(new Separator());
             Item(L.T("가져오기…"), Import_Click);
             Item(L.T("붙여넣기"), PasteFromClipboard_Click);
             Item(L.T("격자 정렬"), ArrangeGrid_Click);
@@ -628,6 +630,23 @@ public partial class MainWindow : Window
             Status(L.F("{0}개 문서를 묶었습니다.", order.Length + 1));
         }
         else ReloadDocs();
+    }
+
+    private SkiaSharp.SKPoint? _menuAt;
+
+    /// <summary>New document of blank pages in the chosen paper size, where the desk was right-clicked.</summary>
+    private void NewBlank_Click(object s, RoutedEventArgs e)
+    {
+        if (_view != ViewKind.Folder || InTrash) { Status(L.T("여기서는 만들 수 없습니다.")); return; }
+        var at = _menuAt;
+        _menuAt = null;
+        if (BlankPageDialog.Show(this, _core) is not { } r) return;
+        double[]? pos = at is { } p ? new[] { (double)p.X, p.Y } : null;
+        long id = 0;
+        if (!Try(() => id = _core.Call<long>("docs.create_blank", new { name = r.Name, width = r.WidthPt, height = r.HeightPt, count = r.Count, folder = _folderId, pos }))) return;
+        ReloadDocs();
+        Desk.Select(new[] { id });
+        Status(L.F("빈 문서를 만들었습니다: {0} ({1}페이지)", r.Name, r.Count));
     }
 
     private void Bind_Click(object s, RoutedEventArgs e)

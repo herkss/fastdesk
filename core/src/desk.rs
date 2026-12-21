@@ -490,6 +490,22 @@ impl Desk {
         Ok(out)
     }
 
+    /// New document of blank pages (paper size in points) on a desk, e.g. to write on with
+    /// annotations. Imported like any PDF (one undo step).
+    pub fn create_blank(
+        &self,
+        name: &str,
+        size: (f64, f64),
+        count: usize,
+        opts: &ImportOptions,
+    ) -> Result<Id> {
+        let pdf = pdf_engine::blank_pdf(&vec![size; count.clamp(1, 500)])?;
+        let mut o = opts.clone();
+        o.name = Some(name.to_string());
+        o.source.get_or_insert_with(|| "blank".into());
+        self.import_bytes(&pdf, &format!("{}.pdf", sanitize_file_name(name)), &o)
+    }
+
     /// Standard PDF of the given desk items (in order).
     pub fn export_pdf_bytes(&self, doc_ids: &[Id], mode: AnnotationMode) -> Result<Vec<u8>> {
         let data = self.export_pages(doc_ids)?;

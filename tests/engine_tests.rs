@@ -1199,3 +1199,36 @@ fn editable_pdf_of_a_binder_comes_back_as_a_binder() {
     assert_eq!(db.binder_children(back).unwrap().len(), 2);
     assert_eq!(db.pages(back).unwrap().len(), 3);
 }
+
+#[test]
+fn blank_document_has_the_chosen_paper_size() {
+    require_pdfium!();
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(&dir.path().join("desk"));
+    let ws = desk.db.lock().system_folders().unwrap().workspace;
+    // A3 landscape, 3 pages, at a given spot
+    let id = desk
+        .create_blank(
+            "빈 문서",
+            (1190.55, 841.89),
+            3,
+            &ImportOptions {
+                folder: Some(ws),
+                pos: Some((300.0, 120.0)),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let db = desk.db.lock();
+    let d = db.document(id).unwrap();
+    assert_eq!(
+        (d.name.as_str(), d.page_count, d.x, d.y),
+        ("빈 문서", 3, 300.0, 120.0)
+    );
+    let p = db.pages(id).unwrap();
+    assert!((p[0].width - 1190.55).abs() < 0.5 && (p[0].height - 841.89).abs() < 0.5);
+    drop(db);
+    assert!(desk
+        .create_blank("x", (1.0, 1.0), 1, &ImportOptions::default())
+        .is_err());
+}

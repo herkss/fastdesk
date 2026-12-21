@@ -524,5 +524,18 @@ public static partial class L
         ["원본 파일"] = ["Original files", "元のファイル", "Archivos originales", "原始文件"],
         ["가로"] = ["landscape", "横", "horizontal", "横向"],
         ["세로"] = ["portrait", "縦", "vertical", "纵向"],
+        ["만들기"] = ["Create", "作成", "Crear", "创建"],
+        ["방향"] = ["Orientation", "向き", "Orientación", "方向"],
+        ["빈 문서"] = ["Blank document", "空白の文書", "Documento en blanco", "空白文档"],
+        ["빈 문서를 만들었습니다: {0} ({1}페이지)"] = ["Created a blank document: {0} ({1} pages)", "空白の文書を作成しました: {0} ({1} ページ)", "Documento en blanco creado: {0} ({1} páginas)", "已创建空白文档：{0}（{1} 页）"],
+        ["빈 페이지"] = ["Blank Page", "空白ページ", "Página en blanco", "空白页"],
+        ["빈 페이지 만들기"] = ["New Blank Page", "空白ページを作成", "Nueva página en blanco", "新建空白页"],
+        ["빈 페이지 만들기 (용지 크기 선택)…"] = ["New blank page (choose the paper size)…", "空白ページを作成 (用紙サイズを選択)…", "Nueva página en blanco (elegir tamaño de papel)…", "新建空白页（选择纸张大小）…"],
+        ["빈 페이지 만들기…"] = ["New Blank Page…", "空白ページを作成…", "Nueva página en blanco…", "新建空白页…"],
+        ["여기서는 만들 수 없습니다."] = ["You can't create documents here.", "ここでは作成できません。", "Aquí no se puede crear.", "此处无法创建。"],
+        ["용지"] = ["Paper", "用紙", "Papel", "纸张"],
+        ["용지 크기를 확인하세요 (13 ~ 5000 mm)."] = ["Check the paper size (13 – 5000 mm).", "用紙サイズを確認してください (13 ~ 5000 mm)。", "Revise el tamaño del papel (13 – 5000 mm).", "请检查纸张大小（13 ~ 5000 mm）。"],
+        ["페이지 수는 1 ~ 500 사이로 입력하세요."] = ["Enter a page count from 1 to 500.", "ページ数は 1 ~ 500 の範囲で入力してください。", "Introduzca un número de páginas entre 1 y 500.", "请输入 1 ~ 500 之间的页数。"],
+        ["직접 입력"] = ["Custom", "カスタム", "Personalizado", "自定义"],
     };
 }
