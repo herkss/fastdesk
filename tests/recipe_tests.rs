@@ -789,3 +789,55 @@ fn split_every_fans_out_like_unbind() {
         assert_eq!((doc.x, doc.y), (x + k * 34.0, y + k * 30.0));
     }
 }
+
+#[test]
+fn document_properties_summarise_sources_sizes_and_annotations() {
+    let (mut db, ws) = setup();
+    db.register_blob(&blob('a'), 12345, SourceKind::Pdf, "견적서.pdf", 2)
+        .unwrap();
+    let a = db
+        .create_document(ws, "견적서", &pages(&blob('a'), 2), None)
+        .unwrap();
+    let b = db
+        .create_document(ws, "도면", &pages(&blob('b'), 1), None)
+        .unwrap();
+    let p = db.pages(a).unwrap();
+    db.rotate_pages(&[p[1].id], 90).unwrap();
+    db.add_annotation(
+        p[0].id,
+        &AnnotationKind::Mask {
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+            color: "#ffffffff".into(),
+        },
+    )
+    .unwrap();
+    db.add_tag(&[a], "계약").unwrap();
+    let binder = db.bind(&[a, b], Some("묶음")).unwrap();
+
+    let pa = db.document_properties(a).unwrap();
+    assert_eq!(pa.in_binder.as_deref(), Some("묶음"));
+    assert_eq!(pa.folder_kind, Some(FolderKind::Workspace));
+    assert_eq!(pa.folder_path, vec!["@workspace".to_string()]);
+    assert_eq!(pa.page_count, 2);
+    assert_eq!(pa.rotated_pages, 1);
+    assert_eq!(pa.tags, vec!["계약".to_string()]);
+    assert_eq!(pa.annotations, vec![("mask".to_string(), 1)]);
+    assert_eq!(pa.sources.len(), 1);
+    assert_eq!(
+        (pa.sources[0].name.as_str(), pa.sources[0].size),
+        ("견적서.pdf", 12345)
+    );
+    // A4 portrait + A4 landscape (rotated)
+    assert_eq!(pa.page_sizes, vec![(595.0, 842.0, 1), (842.0, 595.0, 1)]);
+
+    let pb = db.document_properties(binder).unwrap();
+    assert_eq!(pb.kind, DocKind::Binder);
+    assert_eq!(
+        pb.children,
+        vec![("견적서".to_string(), 2), ("도면".to_string(), 1)]
+    );
+    assert_eq!(pb.page_count, 3);
+}

@@ -19,7 +19,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Version>0.1.0</Version>
     <Product>FastDesk</Product>
-    <Description>FastDesk virtual desk document manager</Description>
+    <!-- FileDescription: the name Windows shows for the exe (Task Manager, Open with, prompts) -->
+    <AssemblyTitle>FastDesk</AssemblyTitle>
+    <Description>FastDesk — PDF virtual desk document management system</Description>
     <Authors>허경수</Authors>
     <Company>Herks (www.herks.co.kr)</Company>
     <Copyright>© 2026 허경수. All rights reserved.</Copyright>

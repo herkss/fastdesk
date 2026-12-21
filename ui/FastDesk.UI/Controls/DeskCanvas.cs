@@ -89,6 +89,9 @@ public sealed class DeskCanvas : SKElement
 
     /// <summary>Double-click on a card's name: (card, name area in screen DIPs).</summary>
     public event Action<DeskDocument, Rect>? RenameRequested;
+    /// <summary>Space pressed and released without panning (Shift held = backwards).</summary>
+    public event Action<bool>? SpaceTapped;
+    private bool _spacePanned;
 
     /// <summary>Screen rectangle (DIPs) of a card's name label, or null when off screen.</summary>
     public Rect? LabelRect(long id)
@@ -489,6 +492,7 @@ public sealed class DeskCanvas : SKElement
         switch (_drag)
         {
             case Drag.Pan:
+                if (_spaceDown) _spacePanned = true;
                 _pan.X += (float)(p.X - _down.X);
                 _pan.Y += (float)(p.Y - _down.Y);
                 _down = p;
@@ -580,14 +584,19 @@ public sealed class DeskCanvas : SKElement
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Space) { _spaceDown = true; Cursor = Cursors.Hand; }
+        if (e.Key == Key.Space && !e.IsRepeat) { _spaceDown = true; _spacePanned = false; Cursor = Cursors.Hand; }
         if ((e.Key is Key.LeftCtrl or Key.RightCtrl) && _drag == Drag.Move) RefreshDragTarget();
         base.OnKeyDown(e);
     }
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
-        if (e.Key == Key.Space) { _spaceDown = false; Cursor = Cursors.Arrow; }
+        if (e.Key == Key.Space)
+        {
+            _spaceDown = false;
+            Cursor = Cursors.Arrow;
+            if (!_spacePanned) SpaceTapped?.Invoke(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        }
         if ((e.Key is Key.LeftCtrl or Key.RightCtrl) && _drag == Drag.Move) RefreshDragTarget();
         base.OnKeyUp(e);
     }

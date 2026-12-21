@@ -1,4 +1,4 @@
-﻿; Inno Setup script — built by CI on version tags.
+﻿; Inno Setup script — built by CI on every push (FastDesk-Setup artifact) and on version tags.
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
@@ -10,6 +10,14 @@
 AppId={{6C1F0E9A-7D4B-4C55-9B1E-FA57DE5C0001}
 AppName=FastDesk
 AppVersion={#AppVersion}
+; Name shown in Windows Settings → Apps / Control Panel and in the uninstaller
+AppVerName=FastDesk {#AppVersion}
+UninstallDisplayName=FastDesk
+; Version resource of FastDesk-Setup-*.exe (file properties, UAC/SmartScreen prompts)
+VersionInfoProductName=FastDesk
+VersionInfoDescription=FastDesk Setup
+VersionInfoProductTextVersion={#AppVersion}
+VersionInfoCopyright=© 2026 허경수
 AppPublisher=허경수
 AppPublisherURL=http://www.herks.co.kr
 AppSupportURL=http://www.herks.co.kr

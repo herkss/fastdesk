@@ -65,7 +65,7 @@ public partial class MainWindow
         {
             ("기록", new[] { "undo", "redo" }),
             ("클립보드", new[] { "clip_copy", "paste", "copy" }),
-            ("선택 항목", new[] { "select_all", "rename", "tag", "move" }),
+            ("선택 항목", new[] { "select_all", "rename", "properties", "tag", "move" }),
             ("삭제", new[] { "trash", "restore" }),
         }),
         ("folder", "폴더", new[]
@@ -159,6 +159,7 @@ public partial class MainWindow
         C("redo", "다시실행", "", Redo_Click, "다시실행 (Ctrl+Y)");
         C("select_all", "모두 선택", "", SelectAll_Click, "모두 선택 (Ctrl+A)");
         C("rename", "이름 바꾸기", "", Rename_Click, "이름 바꾸기 (F2)");
+        C("properties", "등록정보", "\uE946", Properties_Click, "선택한 문서의 등록정보 (Alt+Enter)");
         C("move", "폴더로 이동", "", MoveToFolder_Click, "다른 폴더로 이동…");
         C("restore", "복원", "", Restore_Click, "휴지통에서 복원");
 

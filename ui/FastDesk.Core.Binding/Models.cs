@@ -250,3 +250,35 @@ public sealed class TagCount
     public string Name { get; set; } = "";
     public long Count { get; set; }
 }
+
+/// <summary>docs.properties (core/src/model.rs DocProperties). Tuples arrive as JSON arrays.</summary>
+public sealed class DocProperties
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "doc";
+    public List<string> FolderPath { get; set; } = new();
+    public string? FolderKind { get; set; }
+    public string? InBinder { get; set; }
+    public long Created { get; set; }
+    public long Modified { get; set; }
+    public int PageCount { get; set; }
+    public List<string> Tags { get; set; } = new();
+    public bool PageNumbering { get; set; }
+    public List<System.Text.Json.JsonElement[]> Children { get; set; } = new();
+    public List<SourceInfo> Sources { get; set; } = new();
+    public List<double[]> PageSizes { get; set; } = new();
+    public int RotatedPages { get; set; }
+    public int CroppedPages { get; set; }
+    public List<System.Text.Json.JsonElement[]> Annotations { get; set; } = new();
+    public int TextPages { get; set; }
+}
+
+public sealed class SourceInfo
+{
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "pdf";
+    public long Size { get; set; }
+    public string Sha256 { get; set; } = "";
+    public int Pages { get; set; }
+}

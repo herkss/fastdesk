@@ -298,6 +298,10 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: IdArg = args(a)?;
             ok(d.db.lock().document(x.id)?)
         }
+        "docs.properties" => {
+            let x: IdArg = args(a)?;
+            ok(d.db.lock().document_properties(x.id)?)
+        }
         "docs.children" => {
             let x: IdArg = args(a)?;
             ok(d.db.lock().binder_children(x.id)?)

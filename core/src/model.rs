@@ -524,3 +524,41 @@ pub fn now_millis() -> i64 {
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
 }
+
+/// Everything the "Properties" dialog shows for a desk item.
+#[derive(Debug, Clone, Serialize)]
+pub struct DocProperties {
+    pub id: Id,
+    pub name: String,
+    pub kind: DocKind,
+    /// Folder path, e.g. ["@workspace", "프로젝트"] (system folders as "@kind").
+    pub folder_path: Vec<String>,
+    pub folder_kind: Option<FolderKind>,
+    /// Binder holding this document, when it is bound.
+    pub in_binder: Option<String>,
+    pub created: i64,
+    pub modified: i64,
+    pub page_count: usize,
+    pub tags: Vec<String>,
+    pub page_numbering: bool,
+    /// Binder members: (name, pages).
+    pub children: Vec<(String, usize)>,
+    /// Original files (deduplicated): what was imported.
+    pub sources: Vec<SourceInfo>,
+    /// Distinct displayed page sizes in points: (width, height, count).
+    pub page_sizes: Vec<(f64, f64, usize)>,
+    pub rotated_pages: usize,
+    pub cropped_pages: usize,
+    /// Annotation counts by kind (sticky, highlight, …).
+    pub annotations: Vec<(String, usize)>,
+    pub text_pages: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SourceInfo {
+    pub name: String,
+    pub kind: SourceKind,
+    pub size: u64,
+    pub sha256: String,
+    pub pages: usize,
+}

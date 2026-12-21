@@ -729,6 +729,113 @@ impl RecipeDb {
         Ok(docs)
     }
 
+    /// Properties of a desk item (document or binder) for the Properties dialog.
+    pub fn document_properties(&self, id: Id) -> Result<DocProperties> {
+        let doc = self.document(id)?;
+        let in_binder: Option<(Id, String)> = self
+            .conn
+            .query_row(
+                "SELECT d.id, d.name FROM binders b JOIN documents d ON d.id=b.binder_id WHERE b.doc_id=?",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        // folder path (a bound document lives where its binder lives)
+        let folder_id = match (doc.folder_id, &in_binder) {
+            (Some(f), _) => Some(f),
+            (None, Some((b, _))) => self.document(*b)?.folder_id,
+            _ => None,
+        };
+        let folders = self.list_folders()?;
+        let mut folder_path = vec![];
+        let mut cur = folder_id;
+        while let Some(f) = cur.and_then(|c| folders.iter().find(|x| x.id == c)) {
+            // system folders are named by the UI in its language
+            folder_path.insert(
+                0,
+                match f.kind {
+                    FolderKind::User | FolderKind::Link => f.name.clone(),
+                    k => format!("@{}", k.as_str()),
+                },
+            );
+            cur = f.parent_id;
+        }
+        let folder_kind =
+            folder_id.and_then(|f| folders.iter().find(|x| x.id == f).map(|x| x.kind));
+        let children = if doc.kind == DocKind::Binder {
+            self.binder_children(id)?
+                .into_iter()
+                .map(|c| (c.name, c.page_count as usize))
+                .collect()
+        } else {
+            vec![]
+        };
+        let pages = self.pages(id)?;
+        let mut sources: Vec<SourceInfo> = vec![];
+        let mut sizes: Vec<(f64, f64, usize)> = vec![];
+        let mut ann: HashMap<String, usize> = HashMap::new();
+        let (mut rotated, mut cropped, mut text) = (0, 0, 0);
+        for p in &pages {
+            if let Some(s) = sources.iter_mut().find(|s| s.sha256 == p.blob) {
+                s.pages += 1;
+            } else if let Ok((kind, name, size)) = self.blob_info(&p.blob) {
+                sources.push(SourceInfo {
+                    name,
+                    kind,
+                    size,
+                    sha256: p.blob.clone(),
+                    pages: 1,
+                });
+            }
+            let (w, h) = p.display_size();
+            let (w, h) = ((w * 10.0).round() / 10.0, (h * 10.0).round() / 10.0);
+            match sizes
+                .iter_mut()
+                .find(|s| (s.0 - w).abs() < 1.5 && (s.1 - h).abs() < 1.5)
+            {
+                Some(s) => s.2 += 1,
+                None => sizes.push((w, h, 1)),
+            }
+            if p.rotation % 360 != 0 {
+                rotated += 1;
+            }
+            if p.crop.is_some() {
+                cropped += 1;
+            }
+            for a in self.annotations(p.id)? {
+                *ann.entry(a.kind.kind_name().to_string()).or_default() += 1;
+            }
+            if self
+                .page_text(p.id)?
+                .is_some_and(|(t, _)| !t.trim().is_empty())
+            {
+                text += 1;
+            }
+        }
+        let mut annotations: Vec<(String, usize)> = ann.into_iter().collect();
+        annotations.sort();
+        Ok(DocProperties {
+            id,
+            name: doc.name,
+            kind: doc.kind,
+            folder_path,
+            folder_kind,
+            in_binder: in_binder.map(|b| b.1),
+            created: doc.created,
+            modified: doc.modified,
+            page_count: pages.len(),
+            tags: doc.tags,
+            page_numbering: doc.page_numbering.is_some(),
+            children,
+            sources,
+            page_sizes: sizes,
+            rotated_pages: rotated,
+            cropped_pages: cropped,
+            annotations,
+            text_pages: text,
+        })
+    }
+
     pub fn rename_document(&mut self, id: Id, name: &str) -> Result<()> {
         self.step("Rename", |tx| {
             let n = tx.execute(

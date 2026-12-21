@@ -44,6 +44,8 @@ public partial class MainWindow : Window
         };
         Desk.BindRequested += BindOnto;
         Desk.CopyRequested += CopyCards;
+        // Space tapped on the desk turns the preview's page (Shift+Space: back)
+        Desk.SpaceTapped += back => { if (PreviewOn) PreviewGo(_previewIndex + (back ? -1 : 1)); };
         Desk.RenameRequested += (d, r) => { if (_view == ViewKind.Folder || _view == ViewKind.Tag) BeginInlineRename(d, r); };
         Desk.FilesDropped += (files, at, binder) => ImportFiles(files, new[] { (double)at.X, at.Y }, binder);
         Desk.DragOutRequested += DragCardsOut;
@@ -391,6 +393,7 @@ public partial class MainWindow : Window
             case Key.C when ctrl: CopyToClipboard_Click(this, e); e.Handled = true; break;
             case Key.V when ctrl: PasteFromClipboard_Click(this, e); e.Handled = true; break;
             case Key.A when ctrl: Desk.SelectAll(); e.Handled = true; break;
+            case Key.System when e.SystemKey == Key.Enter: Properties_Click(this, e); e.Handled = true; break;
             case Key.Enter: Open_Click(this, e); e.Handled = true; break;
             case Key.OemPlus when ctrl: Desk.ZoomBy(1.2f); e.Handled = true; break;
             case Key.OemMinus when ctrl: Desk.ZoomBy(1 / 1.2f); e.Handled = true; break;
@@ -430,6 +433,8 @@ public partial class MainWindow : Window
                 Item(L.T("영구 삭제"), DeleteForever_Click);
                 m.Items.Add(new Separator());
                 Item(L.T("휴지통 비우기"), EmptyTrash_Click);
+                m.Items.Add(new Separator());
+                Item(L.T("등록정보…"), Properties_Click);
                 m.IsOpen = true;
                 return;
             }
@@ -463,6 +468,10 @@ public partial class MainWindow : Window
             Item(L.T("OCR 실행"), Ocr_Click);
             m.Items.Add(new Separator());
             Item(L.T("휴지통으로"), Trash_Click);
+            m.Items.Add(new Separator());
+            var props = new MenuItem { Header = L.T("등록정보…"), InputGestureText = "Alt+Enter" };
+            props.Click += Properties_Click;
+            m.Items.Add(props);
         }
         m.IsOpen = true;
     }
@@ -701,6 +710,17 @@ public partial class MainWindow : Window
         if (ids.Length == 0) return;
         if (Dialogs.ChooseFolder(this, _folders) is not { } f) return;
         if (Try(() => _core.Do("docs.move_to_folder", new { ids, folder = f }))) { ReloadDocs(); BuildTree(); }
+    }
+
+    /// <summary>Right-click → 등록정보 (Alt+Enter): properties of the selected card.</summary>
+    private void Properties_Click(object s, RoutedEventArgs e)
+    {
+        var d = Desk.SelectedDocs.FirstOrDefault();
+        if (d is null) { Status(L.T("문서를 선택하세요.")); return; }
+        DocProperties? p = null;
+        if (!Try(() => p = _core.Call<DocProperties>("docs.properties", new { id = d.Id })) || p is null) return;
+        Action? rename = _view == ViewKind.Folder ? () => Rename_Click(this, new RoutedEventArgs()) : null;
+        new PropertiesWindow(p, rename) { Owner = this }.ShowDialog();
     }
 
     private void Rename_Click(object s, RoutedEventArgs e)

@@ -589,9 +589,11 @@ public sealed class PageCanvas : SKElement
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Space) _spaceDown = true;
+        if (e.Key == Key.Space && !ReadOnly) _spaceDown = true;
         if (ReadOnly)
         {
+            // Space / Shift+Space turn pages in the preview (like a viewer)
+            if (e.Key == Key.Space) { FlipRequested?.Invoke(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1); e.Handled = true; return; }
             if (e.Key is Key.Right or Key.Down or Key.PageDown) { FlipRequested?.Invoke(1); e.Handled = true; }
             if (e.Key is Key.Left or Key.Up or Key.PageUp) { FlipRequested?.Invoke(-1); e.Handled = true; }
             if (e.Key == Key.Enter) { OpenRequested?.Invoke(); e.Handled = true; }
