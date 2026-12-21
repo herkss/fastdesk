@@ -1,4 +1,21 @@
+<img src="docs/icon.png" width="96" align="right" alt="FastDesk icon">
+
 # FastDesk
+
+**PDF 가상 데스크 문서 관리 시스템** — Windows 10/11 (x64)
+
+## ⬇ 다운로드 / Download
+
+| | |
+|---|---|
+| **설치 프로그램 (권장)** | [FastDesk-Setup-0.1.0.exe](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-Setup-0.1.0.exe) |
+| 압축 버전 (설치 없이 실행) | [FastDesk-win-x64.zip](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-win-x64.zip) |
+| 모든 버전 | [Releases](https://github.com/herkss/fastdesk/releases) |
+
+처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요 (코드 서명 전).
+If Windows SmartScreen appears on first run, choose **More info → Run anyway** (the installer is not code-signed yet).
+
+---
 
 A DocuWorks‑style virtual desk for Windows 10/11. Its Rust core keeps originals immutable and stores every edit as a recipe in SQLite. The spec is in [CLAUDE.md](CLAUDE.md).
 
@@ -7,7 +24,7 @@ core/      Rust engine (cdylib, C ABI): blob store · recipe DB (WAL/FTS5, undo)
 ui/        WPF + SkiaSharp desktop (FastDesk.UI) and the P/Invoke binding (FastDesk.Core.Binding)
 printer/   User‑mode virtual printer agent (named‑pipe port → Inbox spool)
 tests/     Rust acceptance tests + C# binding smoke test
-installer/ Inno Setup script (built by CI on tags)
+installer/ Inno Setup script (built by CI on every push; tags publish a Release)
 ```
 
 Made by 허경수 · http://www.herks.co.kr
