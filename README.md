@@ -8,15 +8,17 @@
 
 [![Windows용 FastDesk 다운로드 (최신 설치 파일)](https://img.shields.io/badge/%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-Windows%2010%2F11%20%EC%84%A4%EC%B9%98%20%ED%8C%8C%EC%9D%BC-d62026?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-Setup.exe)
 [![최신 버전](https://img.shields.io/github/v/release/herkss/fastdesk?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&style=for-the-badge&color=444)](https://github.com/herkss/fastdesk/releases/latest)
-<img width="1910" height="1019" alt="스크린샷 2026-12-21 225839" src="https://github.com/user-attachments/assets/cb1c0b83-d2ac-459c-999b-1b9551b7bef6" />
-<img width="1919" height="1025" alt="스크린샷 2026-12-21 225809" src="https://github.com/user-attachments/assets/2e711b24-ba3b-48c2-be6b-bcd3500826db" />
-<img width="1918" height="1016" alt="스크린샷 2026-12-21 225746" src="https://github.com/user-attachments/assets/cdf20e3f-7d41-4762-91a5-c9fc12e0920a" />
+
 
 | | |
 |---|---|
 | **설치 프로그램 (권장)** | **[⬇ FastDesk-Setup.exe 다운로드 (최신 버전)](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-Setup.exe)** |
 | 압축 버전 (설치 없이 실행) | [⬇ FastDesk-win-x64.zip](https://github.com/herkss/fastdesk/releases/latest/download/FastDesk-win-x64.zip) |
 | 변경 내역 · 이전 버전 | [Releases](https://github.com/herkss/fastdesk/releases) |
+
+<img width="1910" height="1019" alt="스크린샷 2026-12-21 225839" src="https://github.com/user-attachments/assets/cb1c0b83-d2ac-459c-999b-1b9551b7bef6" />
+<img width="1919" height="1025" alt="스크린샷 2026-12-21 225809" src="https://github.com/user-attachments/assets/2e711b24-ba3b-48c2-be6b-bcd3500826db" />
+<img width="1918" height="1016" alt="스크린샷 2026-12-21 225746" src="https://github.com/user-attachments/assets/cdf20e3f-7d41-4762-91a5-c9fc12e0920a" />
 
 처음 실행할 때 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요 (코드 서명 전).
 If Windows SmartScreen appears on first run, choose **More info → Run anyway** (the installer is not code-signed yet).
