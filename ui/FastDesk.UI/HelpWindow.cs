@@ -172,7 +172,7 @@ public sealed class HelpWindow : Window
         new("작업 요령",
         [
             "문서를 선택하고 Ctrl+휠을 돌리면 그 문서를 중심으로 확대/축소됩니다. Ctrl을 누른 채 끌면 복사됩니다(Ctrl+D도 복사).",
-            "묶음 카드는 왼쪽 위에 클립이 붙어 있고, 여러 페이지 카드 위쪽의 ‹ 1/10 › 작은 화살표를 누르면 카드에 보이는 페이지가 넘어갑니다(미리보기도 같이, 열면 그 페이지부터).",
+            "묶음 문서와 여러 페이지 문서의 카드는 왼쪽 위에 클립이 붙어 있고, 위쪽의 ‹ 1/10 › 작은 화살표를 누르면 카드에 보이는 페이지가 넘어갑니다(미리보기도 같이, 열면 그 페이지부터).",
             "카드를 다른 카드 위로 끌면 아래 카드가 어두워지며 묶을 곳을 보여 줍니다. 끈 문서가 1번, 아래 문서가 2번이 되고, 묶음 위로 더 끌어오면 뒤에 차례로 붙습니다.",
             "[미리보기](Ctrl+P)를 켜면 선택한 문서·묶음을 오른쪽에서 휠이나 ←/→로 넘겨 봅니다. 왼쪽 위 ☰ 버튼(Ctrl+B)으로 폴더 창을 닫고 엽니다.",
             "뷰어의 도구(포스트잇·형광펜·사각형…)를 우클릭하면 배경색·투명도·모양·선 색·선 종류·채우기 등 옵션이 열립니다. 주석을 우클릭 → [속성…]으로 이미 그린 주석도 바꿀 수 있습니다.",
@@ -268,7 +268,7 @@ public sealed class HelpWindow : Window
         new("Tips",
         [
             "Select a card and turn Ctrl+wheel to zoom around that card. Hold Ctrl while dragging to copy (Ctrl+D copies too).",
-            "Binder cards carry a paper clip on the top-left. On a multi-page card, the tiny ‹ 1/10 › arrows on top turn the page the card shows (the preview follows; opening starts at that page).",
+            "Binder and multi-page cards carry a paper clip on the top-left. On them, the tiny ‹ 1/10 › arrows on top turn the page the card shows (the preview follows; opening starts at that page).",
             "Drag cards onto another card: the card underneath darkens to show where they will be bound. The dragged document becomes no. 1 and the one underneath no. 2; more cards dragged onto the binder are added in order.",
             "Turn on Preview (Ctrl+P) to page through the selected document or binder on the right with the wheel or ←/→. The ☰ button at the top left (Ctrl+B) hides and shows the folder pane.",
             "Right-click a viewer tool (post-it, highlighter, rectangle…) for its options: background, opacity, shape, line colour and style, fill and more. Right-click an annotation → Properties… to change one you already drew.",
@@ -364,7 +364,7 @@ public sealed class HelpWindow : Window
         new("使い方のこつ",
         [
             "カードを選択して Ctrl+ホイールを回すと、そのカードを中心に拡大/縮小します。Ctrl を押しながらドラッグするとコピーします (Ctrl+D でもコピー)。",
-            "バインダーのカードは左上にクリップが付きます。複数ページのカード上部の小さな ‹ 1/10 › 矢印でカードに表示するページをめくれます (プレビューも連動、開くとそのページから)。",
+            "バインダーと複数ページ文書のカードは左上にクリップが付きます。カード上部の小さな ‹ 1/10 › 矢印でカードに表示するページをめくれます (プレビューも連動、開くとそのページから)。",
             "カードを別のカードの上にドラッグすると、下のカードが暗くなり綴じ先を示します。ドラッグした文書が 1 番、下の文書が 2 番になり、バインダーにさらにドラッグすると順に後ろへ追加されます。",
             "[プレビュー] (Ctrl+P) をオンにすると、選択した文書やバインダーを右側でホイールや ←/→ でめくって見られます。左上の ☰ ボタン (Ctrl+B) でフォルダーウィンドウを開閉します。",
             "ビューアーのツール (付箋・蛍光ペン・四角形…) を右クリックすると、背景色・不透明度・形・線の色・線の種類・塗りつぶしなどのオプションが開きます。注釈を右クリック → [プロパティ…] で描いた注釈も変更できます。",
@@ -460,7 +460,7 @@ public sealed class HelpWindow : Window
         new("Consejos",
         [
             "Seleccione una tarjeta y gire Ctrl+rueda para hacer zoom alrededor de ella. Mantenga Ctrl al arrastrar para copiar (Ctrl+D también copia).",
-            "Las tarjetas de carpeta llevan un clip arriba a la izquierda. En una tarjeta de varias páginas, las pequeñas flechas ‹ 1/10 › de arriba pasan la página que muestra la tarjeta (la vista previa la sigue; al abrir empieza en esa página).",
+            "Las tarjetas de carpeta y de varias páginas llevan un clip arriba a la izquierda. En ellas, las pequeñas flechas ‹ 1/10 › de arriba pasan la página que muestra la tarjeta (la vista previa la sigue; al abrir empieza en esa página).",
             "Arrastre tarjetas sobre otra: la de abajo se oscurece para indicar dónde se encuadernarán. El documento arrastrado pasa a ser el n.º 1 y el de abajo el n.º 2; las tarjetas que arrastre después a la carpeta se añaden en orden.",
             "Active Vista previa (Ctrl+P) para hojear a la derecha el documento o carpeta seleccionado con la rueda o ←/→. El botón ☰ de arriba a la izquierda (Ctrl+B) oculta y muestra el panel de carpetas.",
             "Haga clic derecho en una herramienta del visor (nota, resaltador, rectángulo…) para ver sus opciones: fondo, opacidad, forma, color y estilo de línea, relleno, etc. Clic derecho en una anotación → Propiedades… para cambiar una ya dibujada.",
@@ -556,7 +556,7 @@ public sealed class HelpWindow : Window
         new("使用技巧",
         [
             "选中卡片后转动 Ctrl+滚轮，会以该卡片为中心缩放。按住 Ctrl 拖动可复制（Ctrl+D 也可复制）。",
-            "装订卡片左上角带有回形针。多页卡片上方的小箭头 ‹ 1/10 › 可翻动卡片显示的页面（预览同步，打开时从该页开始）。",
+            "装订和多页文档的卡片左上角带有回形针。卡片上方的小箭头 ‹ 1/10 › 可翻动卡片显示的页面（预览同步，打开时从该页开始）。",
             "把卡片拖到另一张卡片上时，下面的卡片会变暗，表示将装订到那里。拖动的文档为第 1 个，下面的文档为第 2 个；之后再拖到活页夹上的文档会依次追加。",
             "打开 [预览]（Ctrl+P）后，可在右侧用滚轮或 ←/→ 逐页查看所选文档或活页夹。左上角的 ☰ 按钮（Ctrl+B）可显示或隐藏文件夹窗格。",
             "右键单击查看器中的工具（便笺、荧光笔、矩形…）可打开选项：背景色、不透明度、形状、线条颜色与线型、填充等。右键单击批注 → [属性…] 可修改已绘制的批注。",

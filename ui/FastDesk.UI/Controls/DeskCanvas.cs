@@ -239,7 +239,10 @@ public sealed class DeskCanvas : SKElement
 
     private SKPoint ToWorld(Point p) => new((float)((p.X - _pan.X) / _zoom), (float)((p.Y - _pan.Y) / _zoom));
 
-    private bool Copying => _drag == Drag.Move && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && _moved;
+    /// <summary>Ctrl+drag copies: Ctrl held when the drag started or when the cards are dropped.</summary>
+    private bool Copying => _drag == Drag.Move && _moved && CtrlCopy;
+    private bool CtrlCopy => _ctrlAtDown || Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+    private bool _ctrlAtDown;
     private bool _moved;
 
     private SKRect CardRect(DeskDocument d, bool moved = false)
@@ -327,9 +330,9 @@ public sealed class DeskCanvas : SKElement
                 c.Restore();
             }
             c.DrawRoundRect(fit, radius, radius, border);
-            if (d.IsBinder)
+            if (d.IsBinder || d.PageCount > 1)
             {
-                // paper clip on the top-left corner = 묶음 문서
+                // paper clip on the top-left corner = several sheets held together (binder or multi-page)
                 c.Save();
                 c.Translate(fit.Left + 7, fit.Top - 7);
                 c.RotateDegrees(-12);
@@ -579,6 +582,7 @@ public sealed class DeskCanvas : SKElement
         else
         {
             _ctrlToggle = null;
+            _ctrlAtDown = mods.HasFlag(ModifierKeys.Control) && !ReadOnly;
             if (mods.HasFlag(ModifierKeys.Control))
             {
                 // Ctrl+click toggles (decided on mouse-up); Ctrl+drag copies the selection.
@@ -655,7 +659,8 @@ public sealed class DeskCanvas : SKElement
         _drag = Drag.None;
         ReleaseMouseCapture();
         if (drag == Drag.Pan) Cursor = _spaceDown ? Cursors.Hand : Cursors.Arrow;
-        bool copy = drag == Drag.Move && _moved && Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        bool copy = drag == Drag.Move && _moved && CtrlCopy;
+        _ctrlAtDown = false;
         _bindTarget = null;
         if (drag == Drag.Move && !_moved && _ctrlToggle is { } toggle)
         {
