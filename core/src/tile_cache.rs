@@ -13,7 +13,7 @@ use crate::pdf_engine;
 use image::RgbaImage;
 use lru::LruCache;
 use parking_lot::{Condvar, Mutex};
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
@@ -143,6 +143,9 @@ struct Shared {
     events: EventBus,
     provider: Arc<dyn SourceProvider>,
     rendered: AtomicU64,
+    /// Pages whose source lives on a collaborator's desk (shared canvas): their tiles come over
+    /// the network (`import_level`) and are never rendered here. Value = page size in points.
+    foreign: Mutex<HashMap<(String, u32), (f64, f64)>>,
 }
 
 pub struct TileCache {
@@ -185,6 +188,7 @@ impl TileCache {
             events,
             provider,
             rendered: AtomicU64::new(0),
+            foreign: Mutex::new(HashMap::new()),
         });
         let workers = (0..workers.max(1))
             .map(|i| {
@@ -310,10 +314,58 @@ impl TileCache {
         self.sh.l1.lock().lru.contains(key)
     }
 
+    /// A page whose tiles came from a collaborator (see `import_level`).
+    pub fn is_foreign(&self, blob: &str, page: u32) -> bool {
+        self.sh
+            .foreign
+            .lock()
+            .contains_key(&(blob.to_string(), page))
+    }
+
     pub fn has_l2_level(&self, blob: &str, page: u32, level: u8) -> bool {
         level_dir(&self.sh, blob, page, level)
             .join("done")
             .is_file()
+    }
+
+    /// A level of a local page as one lossless WebP image (for a collaborator browsing this desk)
+    /// and the page size in points.
+    pub fn export_level(&self, blob: &str, page: u32, level: u8) -> Result<(Vec<u8>, f64, f64)> {
+        let level = level.min(LEVELS - 1);
+        let (w, h) = self.sh.provider.page_size(blob, page)?;
+        let img = render_raster(&self.sh, blob, page, level)?;
+        Ok((encode_tile(L2Format::WebP, &img)?, w, h))
+    }
+
+    /// Store a level received from a collaborator (see `export_level`) as if rendered here;
+    /// a `TileReady` event follows like for any other tile.
+    pub fn import_level(
+        &self,
+        blob: &str,
+        page: u32,
+        level: u8,
+        webp: &[u8],
+        size: (f64, f64),
+    ) -> Result<()> {
+        if !crate::blob_store::is_valid_hash(blob) || level >= LEVELS {
+            return Err(FdError::Invalid("bad tile".into()));
+        }
+        let img = image::load_from_memory_with_format(webp, image::ImageFormat::WebP)?.to_rgba8();
+        let (w, h, _, _) = level_dims(size.0, size.1, level);
+        if img.width() != w || img.height() != h {
+            return Err(FdError::Invalid("tile size does not match the page".into()));
+        }
+        self.sh
+            .foreign
+            .lock()
+            .insert((blob.to_string(), page), size);
+        store_level(&self.sh, blob, page, level, &img, true)?;
+        self.sh.events.emit(Event::TileReady {
+            blob: blob.to_string(),
+            page,
+            level,
+        });
+        Ok(())
     }
 
     /// Block until the queue is empty and workers are idle (tests / shutdown).
@@ -366,8 +418,16 @@ fn worker(sh: Arc<Shared>) {
                 let cached = to_l1
                     && (sh.l1.lock().lru.contains(&key0)
                         || load_level_l2_into_l1(&sh, &job.blob, job.page, level).unwrap_or(false));
+                let foreign = sh
+                    .foreign
+                    .lock()
+                    .contains_key(&(job.blob.clone(), job.page));
                 if cached {
                     Ok(())
+                } else if foreign {
+                    // not here yet: the shared canvas fetches it from the collaborator
+                    sh.inflight.lock().remove(&(job.blob, job.page, job.level));
+                    continue;
                 } else {
                     render_level(&sh, &job.blob, job.page, level, to_l1)
                 }
@@ -381,16 +441,26 @@ fn worker(sh: Arc<Shared>) {
                     }
                 })
             }
+            None if sh
+                .foreign
+                .lock()
+                .contains_key(&(job.blob.clone(), job.page)) =>
+            {
+                Ok(())
+            }
             None => render_pyramid(&sh, &job.blob, job.page),
         };
-        if let Err(e) = res {
-            sh.events.emit(Event::Error {
+        // NotFound = the page's source is not on this desk (a collaborator's shared canvas whose
+        // tiles are still on their way, or a deleted blob): nothing to report.
+        match res {
+            Err(FdError::NotFound(_)) | Ok(()) => {}
+            Err(e) => sh.events.emit(Event::Error {
                 message: format!(
                     "tile {}#{}: {e}",
                     &job.blob[..8.min(job.blob.len())],
                     job.page
                 ),
-            });
+            }),
         }
         sh.inflight.lock().remove(&(job.blob, job.page, job.level));
     }
@@ -478,7 +548,11 @@ fn encode_tile(fmt: L2Format, img: &RgbaImage) -> Result<Vec<u8>> {
 }
 
 fn load_level_l2_into_l1(sh: &Shared, blob: &str, page: u32, level: u8) -> Result<bool> {
-    let (w_pt, h_pt) = sh.provider.page_size(blob, page)?;
+    let foreign = sh.foreign.lock().get(&(blob.to_string(), page)).copied();
+    let (w_pt, h_pt) = match foreign {
+        Some(s) => s,
+        None => sh.provider.page_size(blob, page)?,
+    };
     let (_, _, cols, rows) = level_dims(w_pt, h_pt, level);
     let mut tiles = vec![];
     for ty in 0..rows {

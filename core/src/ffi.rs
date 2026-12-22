@@ -239,6 +239,11 @@ fn share_dispatch(d: &Arc<Desk>, m: &str, a: &str) -> Result<Value> {
             .map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
             .unwrap_or_default()
     };
+    let num = |k: &str| -> Result<i64> {
+        v.get(k)
+            .and_then(|x| x.as_i64())
+            .ok_or_else(|| FdError::Invalid(format!("missing {k}")))
+    };
     let format = || {
         if s("format") == "pdf" {
             "pdf".to_string()
@@ -321,6 +326,52 @@ fn share_dispatch(d: &Arc<Desk>, m: &str, a: &str) -> Result<Value> {
             ok(r)
         }
         "import_file" => ok(share::import_file(d, std::path::Path::new(&s("path")))?),
+        // shared canvas
+        "shared_folders" => ok(share::shared_folders(d)?),
+        "share_folder" => {
+            share::set_folder_shared(
+                d,
+                id()?,
+                v.get("on").and_then(|x| x.as_bool()).unwrap_or(true),
+            )?;
+            changed(d, "share");
+            ok(())
+        }
+        "remote_folders" => ok(share::remote_folders(d, num("collab")?)?),
+        "remote_docs" => ok(share::remote_docs(d, num("collab")?, num("folder")?)?),
+        "remote_pages" => ok(share::remote_pages(d, num("collab")?, num("doc")?)?),
+        "remote_annots" => ok(share::remote_annots(
+            d,
+            num("collab")?,
+            num("doc")?,
+            num("page")?,
+        )?),
+        "remote_tile" => ok(share::remote_tile(
+            d,
+            num("collab")?,
+            num("doc")?,
+            &s("blob"),
+            num("src")? as u32,
+            num("level").unwrap_or(0).clamp(0, 2) as u8,
+        )?),
+        "remote_take" => {
+            let at = match (
+                v.get("x").and_then(|x| x.as_f64()),
+                v.get("y").and_then(|x| x.as_f64()),
+            ) {
+                (Some(x), Some(y)) => Some((x, y)),
+                _ => None,
+            };
+            let r = share::remote_take(
+                d,
+                num("collab")?,
+                &ids("ids"),
+                v.get("folder").and_then(|x| x.as_i64()),
+                at,
+            )?;
+            changed(d, "desk");
+            ok(r)
+        }
         "items" => ok(share::items(
             d,
             v.get("direction").and_then(|x| x.as_str()),

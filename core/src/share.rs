@@ -11,6 +11,10 @@
 //!   messengers or USB sticks.
 //! * **Records.** Received documents land in 받은 문서, a copy of every sent document is kept
 //!   in 보낸 문서, and every transfer is listed with its status. Neither is an undo step.
+//! * **Shared canvas.** A desk can share chosen folders with its collaborators. They browse
+//!   those canvases live over the network (cards, pages, thumbnails — every request and reply
+//!   sealed with the pair key) and copy documents to their own canvas. Nothing on the sharing
+//!   desk is ever changed by a collaborator.
 
 use crate::desk::{Desk, ImportOptions};
 use crate::error::{invalid, FdError, Result};
@@ -1246,19 +1250,24 @@ fn read_frame(s: &mut impl Read) -> Result<(Value, Vec<u8>)> {
 
 /// One request/response round trip, trying each address in turn.
 fn request(addrs: &[String], header: &Value, body: &[u8]) -> Result<Value> {
+    Ok(request_full(addrs, header, body)?.0)
+}
+
+/// As `request`, also returning the reply body.
+fn request_full(addrs: &[String], header: &Value, body: &[u8]) -> Result<(Value, Vec<u8>)> {
     let mut last = FdError::NotFound("no address for this collaborator".into());
     for a in addrs {
         let Ok(sa) = a.parse::<SocketAddr>() else {
             continue;
         };
-        let r = (|| -> Result<Value> {
+        let r = (|| -> Result<(Value, Vec<u8>)> {
             let mut s = TcpStream::connect_timeout(&sa, Duration::from_millis(1500))?;
             s.set_write_timeout(Some(Duration::from_secs(60)))?;
             s.set_read_timeout(Some(Duration::from_secs(120)))?;
             write_frame(&mut s, header, body)?;
-            let (resp, _) = read_frame(&mut s)?;
+            let (resp, rbody) = read_frame(&mut s)?;
             if resp.get("ok").and_then(|v| v.as_bool()) == Some(true) {
-                Ok(resp)
+                Ok((resp, rbody))
             } else if resp.get("skip").and_then(|v| v.as_bool()) == Some(true) {
                 // Another desk answered at this address (e.g. 127.0.0.1 on the wrong PC): keep looking.
                 Err(FdError::NotFound("a different desk answered".into()))
@@ -1362,6 +1371,293 @@ fn handle(d: &Desk, peer_ip: IpAddr, header: &Value, body: &[u8]) -> Result<Valu
         }
         _ => invalid(format!("unknown request {kind}")),
     }
+}
+
+// ---------------------------------------------------------------------------- shared canvas
+
+/// A folder this desk shares with its collaborators, as they see it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteFolder {
+    pub id: Id,
+    pub name: String,
+    pub kind: String,
+    pub count: i64,
+}
+
+/// Folders shared with the collaborators (setting `share.folders`, a JSON id list).
+pub fn shared_folders(d: &Desk) -> Result<Vec<Id>> {
+    let ids: Vec<Id> = setting(d, "share.folders")?
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    let db = d.db.lock();
+    let existing: Vec<Id> = db.list_folders()?.into_iter().map(|f| f.id).collect();
+    let trash = db.system_folders()?.trash;
+    Ok(ids
+        .into_iter()
+        .filter(|i| existing.contains(i) && *i != trash)
+        .collect())
+}
+
+/// Share a folder's canvas with the collaborators (or stop sharing it).
+pub fn set_folder_shared(d: &Desk, folder: Id, shared: bool) -> Result<()> {
+    let mut ids = shared_folders(d)?;
+    ids.retain(|i| *i != folder);
+    if shared {
+        let db = d.db.lock();
+        if db.folder_kind(folder)? == crate::model::FolderKind::Trash {
+            return invalid("the trash cannot be shared");
+        }
+        drop(db);
+        ids.push(folder);
+    }
+    d.db.lock()
+        .set_setting("share.folders", &serde_json::to_string(&ids)?)?;
+    Ok(())
+}
+
+/// u32 JSON length · JSON · bytes.
+fn pack(v: &Value, bytes: &[u8]) -> Result<Vec<u8>> {
+    let j = serde_json::to_vec(v)?;
+    let mut out = Vec::with_capacity(4 + j.len() + bytes.len());
+    out.extend_from_slice(&(j.len() as u32).to_be_bytes());
+    out.extend_from_slice(&j);
+    out.extend_from_slice(bytes);
+    Ok(out)
+}
+
+fn unpack(p: &[u8]) -> Result<(Value, Vec<u8>)> {
+    if p.len() < 4 {
+        return invalid("empty reply");
+    }
+    let n = u32::from_be_bytes(p[..4].try_into().unwrap()) as usize;
+    if p.len() < 4 + n {
+        return invalid("truncated reply");
+    }
+    Ok((serde_json::from_slice(&p[4..4 + n])?, p[4 + n..].to_vec()))
+}
+
+/// A document a collaborator may look at: on the canvas of a shared folder.
+fn shared_doc(d: &Desk, doc: Id) -> Result<()> {
+    let folder = d.db.lock().document(doc)?.folder_id;
+    match folder {
+        Some(f) if shared_folders(d)?.contains(&f) => Ok(()),
+        _ => invalid("this document is not shared"),
+    }
+}
+
+/// Answer one browse request of a collaborator (only shared folders, read-only).
+fn serve(d: &Desk, req: &Value) -> Result<Vec<u8>> {
+    let op = req.get("op").and_then(|v| v.as_str()).unwrap_or("");
+    let num = |k: &str| req.get(k).and_then(|v| v.as_i64()).unwrap_or(-1);
+    match op {
+        "folders" => {
+            let shared = shared_folders(d)?;
+            let db = d.db.lock();
+            let mut out = vec![];
+            for f in db.list_folders()? {
+                if shared.contains(&f.id) {
+                    out.push(RemoteFolder {
+                        id: f.id,
+                        count: db.list_documents(f.id)?.len() as i64,
+                        name: f.name,
+                        kind: serde_json::to_value(f.kind)?
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string(),
+                    });
+                }
+            }
+            pack(&serde_json::to_value(out)?, &[])
+        }
+        "docs" => {
+            let folder = num("folder");
+            if !shared_folders(d)?.contains(&folder) {
+                return invalid("this folder is not shared");
+            }
+            pack(
+                &serde_json::to_value(d.db.lock().list_documents(folder)?)?,
+                &[],
+            )
+        }
+        "pages" => {
+            let doc = num("doc");
+            shared_doc(d, doc)?;
+            pack(&serde_json::to_value(d.db.lock().pages(doc)?)?, &[])
+        }
+        "annots" => {
+            let (doc, page) = (num("doc"), num("page"));
+            shared_doc(d, doc)?;
+            let db = d.db.lock();
+            if !db.pages(doc)?.iter().any(|p| p.id == page) {
+                return invalid("no such page");
+            }
+            pack(&serde_json::to_value(db.annotations(page)?)?, &[])
+        }
+        "tile" => {
+            let doc = num("doc");
+            shared_doc(d, doc)?;
+            let blob = req.get("blob").and_then(|v| v.as_str()).unwrap_or("");
+            let src = num("src");
+            if !d
+                .db
+                .lock()
+                .pages(doc)?
+                .iter()
+                .any(|p| p.blob == blob && p.src_index as i64 == src)
+            {
+                return invalid("no such page");
+            }
+            let level = num("level").clamp(0, 2) as u8;
+            let (img, w, h) = d.tiles.export_level(blob, src as u32, level)?;
+            pack(&json!({"w": w, "h": h, "level": level}), &img)
+        }
+        "fetch" => {
+            let doc = num("doc");
+            shared_doc(d, doc)?;
+            let (_, payload) = build_payload(d, doc, "fdesk", "")?;
+            pack(&json!({}), &payload)
+        }
+        _ => invalid(format!("unknown browse request {op}")),
+    }
+}
+
+fn handle_browse(
+    d: &Desk,
+    peer_ip: IpAddr,
+    header: &Value,
+    body: &[u8],
+) -> Result<(Value, Vec<u8>)> {
+    if header.get("to").and_then(|v| v.as_str()) != Some(device(d)?.as_str()) {
+        return Ok((
+            json!({"ok": false, "skip": true, "error": "wrong desk"}),
+            vec![],
+        ));
+    }
+    let from = header.get("from").and_then(|v| v.as_str()).unwrap_or("");
+    let nonce = header.get("nonce").and_then(|v| v.as_str()).unwrap_or("");
+    if nonce.is_empty() || nonce.len() > 64 {
+        return invalid("bad request");
+    }
+    let row: Option<(Option<String>, String)> =
+        d.db.lock()
+            .conn()
+            .query_row(
+                "SELECT public, status FROM collaborators WHERE device=?",
+                [from],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+    let Some((Some(public), status)) = row else {
+        return invalid("not a collaborator of this desk");
+    };
+    if status != "active" {
+        return invalid("not a collaborator of this desk");
+    }
+    let key = pair_key(&secret(d)?, &public)?;
+    let req: Value =
+        serde_json::from_slice(&open(&key, format!("browse:{nonce}").as_bytes(), body)?)?;
+    if let Some(p) = header.get("port").and_then(|v| v.as_u64()) {
+        note_seen(d, from, &[format!("{peer_ip}:{p}")])?;
+    }
+    let reply = serve(d, &req)?;
+    Ok((
+        json!({"ok": true}),
+        seal(&key, format!("reply:{nonce}").as_bytes(), &reply)?,
+    ))
+}
+
+/// One sealed browse round trip to a collaborator's desk.
+fn browse(d: &Desk, collab: Id, req: Value) -> Result<(Value, Vec<u8>)> {
+    let (dev, public, addrs, _) = peer(d, collab)?;
+    let key = pair_key(&secret(d)?, &public)?;
+    let nonce = hex::encode(random::<12>());
+    let body = seal(
+        &key,
+        format!("browse:{nonce}").as_bytes(),
+        &serde_json::to_vec(&req)?,
+    )?;
+    let port = d
+        .share
+        .lock()
+        .as_ref()
+        .map(|s| s.port.load(Ordering::Relaxed));
+    let (_, rbody) = request_full(
+        &addrs,
+        &json!({"kind": "browse", "from": device(d)?, "to": dev, "nonce": nonce, "port": port}),
+        &body,
+    )?;
+    unpack(&open(&key, format!("reply:{nonce}").as_bytes(), &rbody)?)
+}
+
+/// Folders a collaborator shares with this desk.
+pub fn remote_folders(d: &Desk, collab: Id) -> Result<Vec<RemoteFolder>> {
+    Ok(serde_json::from_value(
+        browse(d, collab, json!({"op": "folders"}))?.0,
+    )?)
+}
+
+/// Cards on a collaborator's shared canvas (their ids are only meaningful on their desk).
+pub fn remote_docs(d: &Desk, collab: Id, folder: Id) -> Result<Value> {
+    Ok(browse(d, collab, json!({"op": "docs", "folder": folder}))?.0)
+}
+
+pub fn remote_pages(d: &Desk, collab: Id, doc: Id) -> Result<Value> {
+    Ok(browse(d, collab, json!({"op": "pages", "doc": doc}))?.0)
+}
+
+pub fn remote_annots(d: &Desk, collab: Id, doc: Id, page: Id) -> Result<Value> {
+    Ok(browse(d, collab, json!({"op": "annots", "doc": doc, "page": page}))?.0)
+}
+
+/// Make a page of a collaborator's document drawable here: its tiles at `level` (0 = card
+/// thumbnail … 2) go into the local tile cache (a `tile_ready` event follows). Pages whose
+/// source this desk already has render locally. Returns whether anything was fetched.
+pub fn remote_tile(d: &Desk, collab: Id, doc: Id, blob: &str, src: u32, level: u8) -> Result<bool> {
+    if d.blobs.contains(blob)
+        || (d.tiles.is_foreign(blob, src) && d.tiles.has_l2_level(blob, src, level))
+    {
+        return Ok(false);
+    }
+    let (v, img) = browse(
+        d,
+        collab,
+        json!({"op": "tile", "doc": doc, "blob": blob, "src": src, "level": level}),
+    )?;
+    let f = |k: &str| v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0);
+    let level = v.get("level").and_then(|x| x.as_u64()).unwrap_or(0) as u8;
+    d.tiles
+        .import_level(blob, src, level, &img, (f("w"), f("h")))?;
+    Ok(true)
+}
+
+/// Copy documents from a collaborator's shared canvas onto a canvas of this desk (an undo
+/// step like any import). Returns the new document ids.
+pub fn remote_take(
+    d: &Desk,
+    collab: Id,
+    docs: &[Id],
+    folder: Option<Id>,
+    at: Option<(f64, f64)>,
+) -> Result<Vec<Id>> {
+    let mut out = vec![];
+    for (i, doc) in docs.iter().enumerate() {
+        let (_, payload) = browse(d, collab, json!({"op": "fetch", "doc": doc}))?;
+        let (_, bytes) = split_payload(&payload)?;
+        let tmp = d.temp_path("fdesk");
+        crate::desk::write_atomic(&tmp, bytes)?;
+        let ids = d.restore_package_with(&tmp, folder, false);
+        let _ = std::fs::remove_file(&tmp);
+        let ids = ids?;
+        if let Some((x, y)) = at {
+            let moves: Vec<(Id, f64, f64)> = ids
+                .iter()
+                .map(|id| (*id, x + i as f64 * 24.0, y + i as f64 * 24.0))
+                .collect();
+            d.db.lock().untracked(|db| db.set_positions(&moves))?;
+        }
+        out.extend(ids);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------- service
@@ -1484,12 +1780,18 @@ fn listen(svc: Arc<ShareService>, listener: TcpListener) {
                 .peer_addr()
                 .map(|a| a.ip())
                 .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST));
-            let resp = match read_frame(&mut s) {
-                Ok((h, body)) => handle(&d, ip, &h, &body)
-                    .unwrap_or_else(|e| json!({"ok": false, "error": e.to_string()})),
-                Err(e) => json!({"ok": false, "error": e.to_string()}),
+            let fail = |e: FdError| (json!({"ok": false, "error": e.to_string()}), vec![]);
+            let (resp, rbody) = match read_frame(&mut s) {
+                Ok((h, body)) if h.get("kind").and_then(|v| v.as_str()) == Some("browse") => {
+                    handle_browse(&d, ip, &h, &body).unwrap_or_else(fail)
+                }
+                Ok((h, body)) => (
+                    handle(&d, ip, &h, &body).unwrap_or_else(|e| fail(e).0),
+                    vec![],
+                ),
+                Err(e) => fail(e),
             };
-            let _ = write_frame(&mut s, &resp, &[]);
+            let _ = write_frame(&mut s, &resp, &rbody);
         });
     }
 }

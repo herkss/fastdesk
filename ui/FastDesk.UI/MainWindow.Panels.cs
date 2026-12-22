@@ -71,7 +71,7 @@ public partial class MainWindow
     private void UpdatePreview(bool force = false)
     {
         if (!PreviewOn) return;
-        var d = Desk.SelectedDocs.FirstOrDefault();
+        var d = (_remote is null ? Desk : RemoteDesk).SelectedDocs.FirstOrDefault();
         if (d is null)
         {
             _previewDoc = null;
@@ -82,6 +82,7 @@ public partial class MainWindow
             PreviewCanvas.Visibility = Visibility.Hidden;
             return;
         }
+        if (_remote is not null) { RemotePreview(d, force); return; }
         bool same = _previewDoc == d.Id;
         if (same && !force) return;
         try { _previewPages = _core.Pages(d.Id); }
@@ -98,6 +99,7 @@ public partial class MainWindow
     private void PreviewGo(int i, bool refit = true)
     {
         if (_previewPages.Count == 0) return;
+        if (_remote is not null) { RemotePreviewGo(i, refit); return; }
         _previewIndex = Math.Clamp(i, 0, _previewPages.Count - 1);
         var p = _previewPages[_previewIndex];
         List<Annotation> anns;
@@ -130,6 +132,8 @@ public partial class MainWindow
 
     private void PreviewOpen_Click(object s, RoutedEventArgs e)
     {
+        // a shared card is not on my desk: its id means nothing here
+        if (_remote is not null) { Status(L.T("협업자의 문서는 [내 캔버스로 가져오기] 후에 열고 편집할 수 있습니다."), error: true); return; }
         if (_previewDoc is { } id) OpenViewer(id, _previewIndex);
     }
 
@@ -369,6 +373,8 @@ public partial class MainWindow
             case ValueTuple<string, long> { Item1: "folder" } f:
             {
                 var kind = _folders.FirstOrDefault(x => x.Id == f.Item2)?.Kind;
+                AddShareFolderItem(m, f.Item2);
+                m.Items.Add(new Separator());
                 Item("가져오기…", Import_Click);
                 Item("새 폴더…", NewFolder_Click, kind is "workspace" or "user");
                 if (kind == "user")

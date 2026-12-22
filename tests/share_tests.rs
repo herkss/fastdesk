@@ -479,3 +479,117 @@ fn pdf_format_arrives_as_a_flattened_pdf() {
     share::stop(&a);
     share::stop(&b);
 }
+
+#[test]
+fn shared_canvas_is_browsed_live_and_copied_to_my_canvas() {
+    let (da, db, dc) = (
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+    );
+    let (a, b, c) = (
+        open_desk(da.path()),
+        open_desk(db.path()),
+        open_desk(dc.path()),
+    );
+    start(&a, free_port());
+    start(&b, free_port());
+    start(&c, free_port());
+    let (_, b_alice) = pair(&a, &b);
+    let doc = add_doc(&a, "공정표");
+    let asys = a.db.lock().system_folders().unwrap();
+
+    // nothing is shared until Alice chooses a folder
+    assert!(share::remote_folders(&b, b_alice).unwrap().is_empty());
+    assert!(share::remote_docs(&b, b_alice, asys.workspace).is_err());
+    share::set_folder_shared(&a, asys.workspace, true).unwrap();
+    assert!(share::set_folder_shared(&a, asys.trash, true).is_err());
+    let folders = share::remote_folders(&b, b_alice).unwrap();
+    assert_eq!(folders.len(), 1);
+    assert_eq!(
+        (folders[0].id, folders[0].kind.as_str(), folders[0].count),
+        (asys.workspace, "workspace", 1)
+    );
+
+    // cards, pages, annotations and thumbnails of the shared canvas
+    let docs = share::remote_docs(&b, b_alice, asys.workspace).unwrap();
+    assert_eq!(docs[0]["name"], "공정표");
+    assert_eq!(docs[0]["id"], doc);
+    let pages = share::remote_pages(&b, b_alice, doc).unwrap();
+    let (page, blob) = (
+        pages[0]["id"].as_i64().unwrap(),
+        pages[0]["blob"].as_str().unwrap().to_string(),
+    );
+    let anns = share::remote_annots(&b, b_alice, doc, page).unwrap();
+    assert_eq!(anns[0]["text"], "검토 부탁");
+    assert!(!b.blobs.contains(&blob));
+    assert!(share::remote_tile(&b, b_alice, doc, &blob, 0, 0).unwrap());
+    let key = fastdesk_core::tile_cache::TileKey {
+        blob: blob.clone(),
+        page: 0,
+        level: 0,
+        tx: 0,
+        ty: 0,
+    };
+    assert!(
+        b.tiles.get(&key).is_some(),
+        "the thumbnail is drawable on Bob's desk"
+    );
+    assert!(
+        !share::remote_tile(&b, b_alice, doc, &blob, 0, 0).unwrap(),
+        "fetched once"
+    );
+    // only pages of shared documents
+    assert!(share::remote_tile(&b, b_alice, doc, &"0".repeat(64), 0, 0).is_err());
+    assert!(share::remote_pages(&b, b_alice, doc + 999).is_err());
+
+    // live: a new card shows up on the next look
+    add_doc(&a, "자재 목록");
+    assert_eq!(
+        share::remote_docs(&b, b_alice, asys.workspace)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    // copy to my canvas: editable, undoable, Alice's desk untouched
+    let bsys = b.db.lock().system_folders().unwrap();
+    let got = share::remote_take(
+        &b,
+        b_alice,
+        &[doc],
+        Some(bsys.workspace),
+        Some((300.0, 120.0)),
+    )
+    .unwrap();
+    assert_eq!(got.len(), 1);
+    let mine = b.db.lock().document(got[0]).unwrap();
+    assert_eq!(
+        (mine.name.as_str(), mine.x, mine.y),
+        ("공정표", 300.0, 120.0)
+    );
+    let p = b.db.lock().pages(got[0]).unwrap()[0].id;
+    assert_eq!(b.db.lock().annotations(p).unwrap().len(), 1);
+    assert!(b.blobs.contains(&blob));
+    assert_eq!(a.db.lock().list_documents(asys.workspace).unwrap().len(), 2);
+    assert!(b.db.lock().undo().unwrap().is_some());
+    assert!(b
+        .db
+        .lock()
+        .list_documents(bsys.workspace)
+        .unwrap()
+        .is_empty());
+
+    // stop sharing → nothing to see; a desk that is not a collaborator sees nothing either
+    share::set_folder_shared(&a, asys.workspace, false).unwrap();
+    assert!(share::remote_docs(&b, b_alice, asys.workspace).is_err());
+    share::set_folder_shared(&a, asys.workspace, true).unwrap();
+    let (c_row, _) = share::create_invite(&c, "", "", "").unwrap();
+    assert!(share::remote_folders(&c, c_row).is_err(), "not paired");
+
+    share::stop(&a);
+    share::stop(&b);
+    share::stop(&c);
+}

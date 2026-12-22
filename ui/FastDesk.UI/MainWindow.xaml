@@ -84,6 +84,18 @@
             <!-- desk + floating dock -->
             <Grid Grid.Column="2" ClipToBounds="True">
                 <c:DeskCanvas x:Name="Desk" />
+                <!-- a collaborator's shared canvas (read-only, see MainWindow.Remote.cs) -->
+                <c:DeskCanvas x:Name="RemoteDesk" Visibility="Collapsed" />
+                <Border x:Name="RemoteBar" Style="{StaticResource FloatingPanel}" Visibility="Collapsed"
+                        HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="RemoteInfo" VerticalAlignment="Center" Margin="10,0,12,0" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE896;" Content="내 캔버스로 가져오기" Click="RemoteTake_Click"
+                                ToolTip="선택한 문서를 내 캔버스로 복사합니다 (상대 문서는 바뀌지 않습니다)" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE8FF;" Content="미리보기" Click="Preview_Click" />
+                        <Button Style="{StaticResource DockButton}" Tag="&#xE72C;" Content="새로 고침" Click="RemoteRefresh_Click" />
+                    </StackPanel>
+                </Border>
                 <!-- in-place editors over the desk (e.g. renaming a card) -->
                 <Canvas x:Name="DeskOverlay" />
 

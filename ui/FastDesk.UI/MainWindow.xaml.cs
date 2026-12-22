@@ -83,6 +83,7 @@ public partial class MainWindow : Window
             RefreshEngineStatus();
             Dispatcher.BeginInvoke(SetUpPrinter, DispatcherPriority.ApplicationIdle);
             Dispatcher.BeginInvoke(StartSharing, DispatcherPriority.ApplicationIdle);
+            Dispatcher.BeginInvoke(InitRemote, DispatcherPriority.ApplicationIdle);
             if (GetSetting("ui.sidebar") == "hidden") SetSidebar(false, save: false);
             if (GetSetting("ui.preview") == "shown") SetPreview(true);
             UpdateCommandStates();
@@ -179,6 +180,7 @@ public partial class MainWindow : Window
         {
             _needsRedraw = false;
             Desk.InvalidateVisual();
+            if (_remote is not null) RemoteDesk.InvalidateVisual();
             if (PreviewOn) PreviewCanvas.InvalidateVisual();
         }
     }
@@ -222,11 +224,13 @@ public partial class MainWindow : Window
             row.Children.Add(new TextBlock { Text = header, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             return new TreeViewItem { Header = row, Tag = tag, IsExpanded = true };
         }
+        var shared = SharedFolderIds();
+        string? SharedBadge(long id) => shared.Contains(id) ? L.T("공유") : null;
         void AddChildren(TreeViewItem parent, long parentId)
         {
             foreach (var f in _folders.Where(f => f.ParentId == parentId && f.Kind == "user"))
             {
-                var n = Node(f.Name, ("folder", f.Id), "\uE8B7");
+                var n = Node(f.Name, ("folder", f.Id), "\uE8B7", SharedBadge(f.Id));
                 AddChildren(n, f.Id);
                 parent.Items.Add(n);
             }
@@ -237,7 +241,7 @@ public partial class MainWindow : Window
             {
                 case "workspace":
                 {
-                    var n = Node(L.T("작업 공간"), ("folder", f.Id), "\uE80F");
+                    var n = Node(L.T("작업 공간"), ("folder", f.Id), "\uE80F", SharedBadge(f.Id));
                     AddChildren(n, f.Id);
                     FolderTree.Items.Add(n);
                     break;
@@ -291,6 +295,12 @@ public partial class MainWindow : Window
     private void FolderTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (FolderTree.SelectedItem is not TreeViewItem { Tag: var tag }) return;
+        if (tag is ValueTuple<string, long, long> { Item1: "rfolder" } rf)
+        {
+            EnterRemote(rf.Item2, rf.Item3);
+            return;
+        }
+        if (tag is ValueTuple<string, long> { Item1: "folder" or "link" } or ValueTuple<string, string>) LeaveRemote();
         switch (tag)
         {
             case ValueTuple<string, long> { Item1: "folder" } f:
@@ -392,6 +402,12 @@ public partial class MainWindow : Window
             }
         }
         catch (CoreException ex) { Status(ex.Message, error: true); }
+        if (_remote is { } rv)
+        {
+            // my desk reloaded behind a shared canvas: keep showing theirs
+            LinkPanel.Visibility = Visibility.Collapsed;
+            CurrentFolderLabel.Text = L.F("{0}님의 캔버스 › {1} (보기 전용)", rv.Who, rv.FolderName);
+        }
         UpdatePreview(force: true);
         UpdateCommandStates();
     }

@@ -321,6 +321,16 @@ public sealed class Collaborator
     [JsonIgnore] public string Display => Name.Length > 0 ? Name : Email.Length > 0 ? Email : "?";
 }
 
+/// <summary>A folder a collaborator shares with this desk (share.remote_folders).</summary>
+public sealed class RemoteFolder
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>workspace · user · inbox · received · sent …</summary>
+    public string Kind { get; set; } = "";
+    public long Count { get; set; }
+}
+
 public sealed class ShareItem
 {
     public long Id { get; set; }

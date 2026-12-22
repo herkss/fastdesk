@@ -190,6 +190,7 @@ public partial class MainWindow
         people.PreviewMouseLeftButtonUp += (_, e) => { e.Handled = true; ShowShare(); };
         people.KeyDown += (_, e) => { if (e.Key == Key.Enter) ShowShare(); };
         root.Items.Add(people);
+        AddRemoteNodes(root, node);
         return root;
     }
 

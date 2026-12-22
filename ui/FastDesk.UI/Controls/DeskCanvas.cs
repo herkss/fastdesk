@@ -64,6 +64,14 @@ public sealed class DeskCanvas : SKElement
 
     public void Attach(TileImages tiles) => _tiles = tiles;
 
+    /// <summary>A collaborator's shared canvas: look, select, turn pages — no moving, binding, renaming or dropping.</summary>
+    public bool ReadOnly
+    {
+        get => _readOnly;
+        set { _readOnly = value; AllowDrop = !value; }
+    }
+    private bool _readOnly;
+
     /// <summary>Pages of a document (for flipping a card with the ‹ 1/10 › pager).</summary>
     public Func<long, List<Page>>? PageSource { get; set; }
     /// <summary>The page shown on a card changed (card, 0-based page).</summary>
@@ -84,6 +92,13 @@ public sealed class DeskCanvas : SKElement
             _pageCache[d.Id] = pages;
         }
         return i < pages.Count ? pages[i] : d.Cover;
+    }
+
+    /// <summary>Pages of a card changed (or arrived): ask <see cref="PageSource"/> again.</summary>
+    public void ForgetPages(long id)
+    {
+        _pageCache.Remove(id);
+        InvalidateVisual();
     }
 
     /// <summary>Show page <paramref name="i"/> of a card (clamped).</summary>
@@ -542,7 +557,7 @@ public sealed class DeskCanvas : SKElement
                 return;
             }
         }
-        if (e.ClickCount == 2 && hit is not null && LabelRect(hit.Id) is { } lr && lr.Contains(_down))
+        if (e.ClickCount == 2 && hit is not null && !ReadOnly && LabelRect(hit.Id) is { } lr && lr.Contains(_down))
         {
             // double-click on the name: rename in place
             Select(new[] { hit.Id });
@@ -576,7 +591,7 @@ public sealed class DeskCanvas : SKElement
                 _selected.Clear();
                 _selected.Add(hit.Id);
             }
-            _drag = _selected.Contains(hit.Id) ? Drag.Move : Drag.None;
+            _drag = _selected.Contains(hit.Id) && !ReadOnly ? Drag.Move : Drag.None;
             _moveDelta = SKPoint.Empty;
             _moved = false;
             _bindTarget = null;
@@ -712,6 +727,7 @@ public sealed class DeskCanvas : SKElement
 
     protected override void OnDragOver(DragEventArgs e)
     {
+        if (ReadOnly) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
         bool files = e.Data.GetDataPresent(DataFormats.FileDrop) && !IsOwnDrag(e);
         e.Effects = files ? DragDropEffects.Copy : DragDropEffects.None;
         var target = files ? HitTest(ToWorld(e.GetPosition(this))) : null;

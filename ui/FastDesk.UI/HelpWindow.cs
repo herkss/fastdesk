@@ -161,6 +161,7 @@ public sealed class HelpWindow : Window
         ]),
         new("협업 · 문서 주고받기",
         [
+            "캔버스 공유: 폴더를 우클릭 → [협업자와 이 캔버스 공유]를 켜면 같은 네트워크의 협업자 폴더 창 [공유 › ○○님의 캔버스]에 그 캔버스가 실시간으로 보입니다. 상대는 카드·페이지를 보고 미리보기할 수 있고, [내 캔버스로 가져오기]로 복사해 가서 편집합니다. 내 원본은 바뀌지 않습니다.",
             "[공유] 탭 → [협업자]에서 같이 일할 사람을 초대합니다. 같은 네트워크(사무실·집)의 FastDesk는 [같은 네트워크] 탭에 자동으로 나타나고 [협업 초대]를 누르면 됩니다.",
             "멀리 있는 사람은 [이메일로 초대]로 초대 코드를 메일로 보냅니다. 받은 사람은 [초대 코드 입력]에 메일 내용을 붙여넣고 수락합니다. 바로 연결되지 않으면 수락 코드가 만들어지니, 그것을 다시 메일로 보내 붙여넣게 하면 연결됩니다.",
             "문서를 우클릭 → [보내기] → 협업자를 고르면 보내집니다. 메시지와 형식(편집 가능한 FastDesk 문서 / PDF)을 고를 수 있고, 상대가 꺼져 있으면 연결될 때 자동으로 전송됩니다.",
@@ -256,6 +257,7 @@ public sealed class HelpWindow : Window
         ]),
         new("Collaboration · exchanging documents",
         [
+            "Canvas sharing: right-click a folder → [Share this canvas with collaborators]. Collaborators on the same network then see it live under [Shared › …'s canvas] in their folder pane: they can browse and preview cards and pages, and [Copy to my canvas] to edit a copy. Your originals never change.",
             "[Share] tab → [Collaborators] to invite people you work with. FastDesk on the same network (office · home) shows up in the [Same network] tab — just click [Collaboration invite].",
             "For someone far away, [Invite by e-mail] sends an invite code. They paste the e-mail into [Enter invite code] and accept. If FastDesk can't connect directly an acceptance code is made; they e-mail it back and you paste it to finish.",
             "Right-click a document → [Send] → choose a collaborator. Add a message and pick the format (editable FastDesk document / PDF). If they're offline it is delivered automatically when they connect.",
@@ -351,6 +353,7 @@ public sealed class HelpWindow : Window
         ]),
         new("共同作業 · 文書のやり取り",
         [
+            "キャンバス共有: フォルダーを右クリック → [このキャンバスを共同作業者と共有] をオンにすると、同じネットワークの共同作業者のフォルダー欄 [共有 › ○○さんのキャンバス] にリアルタイムで表示されます。相手はカードやページを閲覧・プレビューでき、[自分のキャンバスに取り込む] でコピーして編集します。自分の原本は変わりません。",
             "[共有] タブ → [共同作業者] で一緒に作業する人を招待します。同じネットワーク (オフィス · 自宅) の FastDesk は [同じネットワーク] タブに自動で表示され、[共同作業に招待] を押すだけです。",
             "離れた相手には [メールで招待] で招待コードを送ります。受け取った人は [招待コードを入力] にメール本文を貼り付けて承諾します。直接接続できないときは承諾コードが作られるので、それをメールで返してもらい貼り付けると接続されます。",
             "文書を右クリック → [送信] → 共同作業者を選ぶと送信されます。メッセージと形式 (編集可能な FastDesk 文書 / PDF) を選べ、相手がオフラインなら接続時に自動で送られます。",
@@ -446,6 +449,7 @@ public sealed class HelpWindow : Window
         ]),
         new("Colaboración · intercambio de documentos",
         [
+            "Compartir el lienzo: clic derecho en una carpeta → [Compartir este lienzo con colaboradores]. Los colaboradores de la misma red lo ven en vivo en [Compartido › Lienzo de …]: pueden ver y previsualizar tarjetas y páginas, y [Copiar a mi lienzo] para editar una copia. Sus originales nunca cambian.",
             "Pestaña [Compartir] → [Colaboradores] para invitar a las personas con las que trabaja. FastDesk en la misma red (oficina · casa) aparece en la pestaña [Misma red]: solo pulse [Invitar a colaborar].",
             "Para alguien lejano, [Invitar por correo] envía un código de invitación. La persona pega el correo en [Introducir código de invitación] y acepta. Si no se puede conectar directamente se genera un código de aceptación; se lo devuelve por correo y usted lo pega para terminar.",
             "Clic derecho en un documento → [Enviar] → elija un colaborador. Añada un mensaje y elija el formato (documento editable de FastDesk / PDF). Si está desconectado se entregará automáticamente cuando se conecte.",
@@ -541,6 +545,7 @@ public sealed class HelpWindow : Window
         ]),
         new("协作 · 收发文档",
         [
+            "画布共享：右键单击文件夹 → [与协作者共享此画布]。同一网络中的协作者会在文件夹栏 [共享 › …的画布] 中实时看到它：可以浏览和预览卡片与页面，并通过 [复制到我的画布] 复制后编辑。您的原件不会被更改。",
             "在 [共享] 选项卡 → [协作者] 中邀请一起工作的人。同一网络（办公室 · 家中）的 FastDesk 会自动出现在 [同一网络] 选项卡中，点击 [协作邀请] 即可。",
             "对于远方的人，用 [通过邮件邀请] 发送邀请码。对方在 [输入邀请码] 中粘贴邮件内容并接受。如果无法直接连接，会生成接受码；让对方通过邮件发回，您粘贴后即可完成连接。",
             "右键单击文档 → [发送] → 选择协作者即可发送。可以添加消息并选择格式（可编辑的 FastDesk 文档 / PDF）。对方离线时会在其连接后自动送达。",
