@@ -17,7 +17,7 @@
     <Platforms>x64;AnyCPU</Platforms>
     <!-- Allows compiling on Linux CI/dev boxes; running still requires Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>FastDesk</Product>
     <!-- FileDescription: the name Windows shows for the exe (Task Manager, Open with, prompts) -->
     <AssemblyTitle>FastDesk</AssemblyTitle>
