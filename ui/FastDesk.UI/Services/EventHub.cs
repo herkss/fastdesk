@@ -10,4 +10,8 @@ public static class EventHub
 {
     public static event Action<CoreEvent>? Received;
     public static void Raise(CoreEvent e) => Received?.Invoke(e);
+
+    /// <summary>A viewer changed documents (extract, split, page edits…): the desk reloads right away.</summary>
+    public static event Action? DeskEdited;
+    public static void Edited() => DeskEdited?.Invoke();
 }

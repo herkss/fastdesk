@@ -64,6 +64,53 @@ public sealed class DeskCanvas : SKElement
 
     public void Attach(TileImages tiles) => _tiles = tiles;
 
+    /// <summary>Pages of a document (for flipping a card with the ‹ 1/10 › pager).</summary>
+    public Func<long, List<Page>>? PageSource { get; set; }
+    /// <summary>The page shown on a card changed (card, 0-based page).</summary>
+    public event Action<DeskDocument, int>? PageShown;
+    private readonly Dictionary<long, int> _shownPage = new();
+    private readonly Dictionary<long, List<Page>> _pageCache = new();
+
+    /// <summary>0-based page a card currently shows.</summary>
+    public int ShownPage(long id) => _shownPage.GetValueOrDefault(id);
+
+    private Page? Shown(DeskDocument d)
+    {
+        int i = ShownPage(d.Id);
+        if (i == 0 || PageSource is null) return d.Cover;
+        if (!_pageCache.TryGetValue(d.Id, out var pages))
+        {
+            try { pages = PageSource(d.Id); } catch (CoreException) { pages = new(); }
+            _pageCache[d.Id] = pages;
+        }
+        return i < pages.Count ? pages[i] : d.Cover;
+    }
+
+    /// <summary>Show page <paramref name="i"/> of a card (clamped).</summary>
+    public void ShowPage(long id, int i)
+    {
+        if (Find(id) is not { } d) return;
+        i = (int)Math.Clamp(i, 0, Math.Max(0, d.PageCount - 1));
+        if (i == ShownPage(id)) return;
+        _shownPage[id] = i;
+        InvalidateVisual();
+        PageShown?.Invoke(d, i);
+    }
+
+    /// <summary>The ‹ n/N › pager on top of a multi-page card: whole pill, left and right arrow zones (world).</summary>
+    private static (SKRect Pill, SKRect Prev, SKRect Next, string Text) Pager(SKRect fit, int index, long count)
+    {
+        var text = $"{index + 1}/{count}";
+        using var f = new SKFont(SKTypeface.Default, 9);
+        float w = f.MeasureText(text) + 30, h = 14;
+        var pill = SKRect.Create(fit.MidX - w / 2, fit.Top + 4, w, h);
+        return (pill, SKRect.Create(pill.Left, pill.Top - 3, 15, h + 6), SKRect.Create(pill.Right - 15, pill.Top - 3, 15, h + 6), text);
+    }
+
+    /// <summary>Paper clip on a binder's top-left corner (local units, about 9 × 24).</summary>
+    private static readonly SKPath ClipPath = SKPath.ParseSvgPathData(
+        "M3 17 L3 5 A2.2 2.2 0 0 1 7.4 5 L7.4 19 A3.7 3.7 0 0 1 0 19 L0 3.8 A3.8 3.8 0 0 1 7.6 3.8");
+
     public IReadOnlyCollection<long> Selected => _selected;
     public IEnumerable<DeskDocument> SelectedDocs => _docs.Where(d => _selected.Contains(d.Id));
     public float Zoom => _zoom;
@@ -71,6 +118,9 @@ public sealed class DeskCanvas : SKElement
     public void SetDocuments(List<DeskDocument> docs, bool keepSelection = true)
     {
         _docs = docs.OrderBy(d => d.Z).ToList();
+        _pageCache.Clear();
+        foreach (var d in _docs)
+            if (_shownPage.TryGetValue(d.Id, out var i) && i >= d.PageCount) _shownPage[d.Id] = (int)Math.Max(0, d.PageCount - 1);
         if (!keepSelection) _selected.Clear();
         _selected.IntersectWith(_docs.Select(d => d.Id));
         InvalidateVisual();
@@ -216,7 +266,6 @@ public sealed class DeskCanvas : SKElement
         using var border = new SKPaint { Color = new SKColor(0, 0, 0, 26), IsStroke = true, StrokeWidth = 1 / _zoom, IsAntialias = true };
         using var selPaint = new SKPaint { Color = accent, IsStroke = true, StrokeWidth = 2.5f / _zoom, IsAntialias = true };
         using var selHalo = new SKPaint { Color = accent.WithAlpha(40), IsAntialias = true };
-        using var binderPaint = new SKPaint { Color = theme.Sk(theme.Binder), IsAntialias = true };
         using var label = new SKPaint { Color = theme.Sk(theme.TextPrimary), IsAntialias = true };
         using var labelSel = new SKPaint { Color = SKColors.White, IsAntialias = true };
         using var pill = new SKPaint { Color = accent, IsAntialias = true };
@@ -231,7 +280,7 @@ public sealed class DeskCanvas : SKElement
         {
             var thumbArea = new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH);
 
-            var page = d.Cover;
+            var page = Shown(d);
             var fit = FitPage(page, thumbArea);
             if (sel) c.DrawRoundRect(SKRect.Inflate(fit, 7, 7), radius + 4, radius + 4, selHalo);
             if (d.IsBinder)
@@ -265,8 +314,15 @@ public sealed class DeskCanvas : SKElement
             c.DrawRoundRect(fit, radius, radius, border);
             if (d.IsBinder)
             {
-                // green binder clip on the spine
-                c.DrawRoundRect(SKRect.Create(fit.Left - 2, fit.Top + fit.Height * 0.12f, 5, fit.Height * 0.76f), 2.5f, 2.5f, binderPaint);
+                // paper clip on the top-left corner = 묶음 문서
+                c.Save();
+                c.Translate(fit.Left + 7, fit.Top - 7);
+                c.RotateDegrees(-12);
+                using var under = new SKPaint { Color = SKColors.White, IsStroke = true, StrokeWidth = 3.4f, StrokeCap = SKStrokeCap.Round, IsAntialias = true };
+                using var wire = new SKPaint { Color = theme.Sk(theme.Binder), IsStroke = true, StrokeWidth = 1.7f, StrokeCap = SKStrokeCap.Round, IsAntialias = true };
+                c.DrawPath(ClipPath, under);
+                c.DrawPath(ClipPath, wire);
+                c.Restore();
             }
             if (sel) c.DrawRoundRect(SKRect.Inflate(fit, 3, 3), radius + 2, radius + 2, selPaint);
             if (_dropTarget == d.Id)
@@ -277,6 +333,27 @@ public sealed class DeskCanvas : SKElement
                 c.DrawRoundRect(SKRect.Inflate(fit, 6, 6), radius + 5, radius + 5, selPaint);
             }
 
+            if (detailed && d.PageCount > 1)
+            {
+                // ‹ 1/10 › — click the arrows to turn the card's page
+                int at = ShownPage(d.Id);
+                var (pr, prev, next, pt) = Pager(fit, at, d.PageCount);
+                using var pf = new SKFont(SKTypeface.Default, 9);
+                c.DrawRoundRect(pr, 7, 7, badge);
+                c.DrawText(pt, pr.MidX, pr.Bottom - 3.5f, SKTextAlign.Center, pf, badgeText);
+                void Arrow(SKRect z, bool left, bool on)
+                {
+                    float cx = z.MidX + (left ? 1 : -1), cy = z.MidY, k = 3f;
+                    using var path = new SKPath();
+                    path.MoveTo(cx + (left ? k * 0.6f : -k * 0.6f), cy - k);
+                    path.LineTo(cx - (left ? k * 0.6f : -k * 0.6f), cy);
+                    path.LineTo(cx + (left ? k * 0.6f : -k * 0.6f), cy + k);
+                    using var ap = new SKPaint { Color = SKColors.White.WithAlpha((byte)(on ? 255 : 80)), IsStroke = true, StrokeWidth = 1.4f, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round, IsAntialias = true };
+                    c.DrawPath(path, ap);
+                }
+                Arrow(prev, true, at > 0);
+                Arrow(next, false, at < d.PageCount - 1);
+            }
             if (detailed)
             {
                 using var f = new SKFont(Paint.For(d.Name), 11.5f);
@@ -316,7 +393,7 @@ public sealed class DeskCanvas : SKElement
             if (_bindTarget == d.Id)
             {
                 // "drop here to bind": the card underneath darkens
-                var fit = FitPage(d.Cover, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                var fit = FitPage(Shown(d), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
                 using var dim = new SKPaint { Color = new SKColor(0, 0, 0, 105), IsAntialias = true };
                 c.DrawRoundRect(SKRect.Inflate(fit, 2, 2), radius + 1, radius + 1, dim);
                 c.DrawRoundRect(SKRect.Inflate(fit, 6, 6), radius + 5, radius + 5, selPaint);
@@ -335,7 +412,7 @@ public sealed class DeskCanvas : SKElement
                 {
                     c.Restore();
                     // "+" badge = copy
-                    var fit = FitPage(d.Cover, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                    var fit = FitPage(Shown(d), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
                     using var plusBg = new SKPaint { Color = theme.Sk(theme.Accent), IsAntialias = true };
                     using var plus = new SKPaint { Color = SKColors.White, IsStroke = true, StrokeWidth = 2.2f, StrokeCap = SKStrokeCap.Round, IsAntialias = true };
                     var pc = new SKPoint(fit.Right - 2, fit.Top + 2);
@@ -455,6 +532,16 @@ public sealed class DeskCanvas : SKElement
             return;
         }
         if (e.ChangedButton != MouseButton.Left) return;
+        if (hit is not null && hit.PageCount > 1 && _zoom > 0.25f)
+        {
+            var r = CardRect(hit);
+            var (_, prev, next, _) = Pager(FitPage(Shown(hit), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH)), ShownPage(hit.Id), hit.PageCount);
+            if (prev.Contains(_downWorld) || next.Contains(_downWorld))
+            {
+                ShowPage(hit.Id, ShownPage(hit.Id) + (next.Contains(_downWorld) ? 1 : -1));
+                return;
+            }
+        }
         if (e.ClickCount == 2 && hit is not null && LabelRect(hit.Id) is { } lr && lr.Contains(_down))
         {
             // double-click on the name: rename in place

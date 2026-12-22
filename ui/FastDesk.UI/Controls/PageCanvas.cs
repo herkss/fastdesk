@@ -47,7 +47,7 @@ public sealed class PageCanvas : SKElement
     public event Action<float>? ZoomChanged;
     /// <summary>Right-click on the page outside annotations (screen point).</summary>
     public event Action<Point>? PageMenuRequested;
-    /// <summary>Read-only mode: wheel / arrow keys ask for the previous (-1) or next (+1) page.</summary>
+    /// <summary>Previous (-1) / next (+1) page: wheel past the page end, or wheel / arrow keys in read-only mode.</summary>
     public event Action<int>? FlipRequested;
     public event Action? OpenRequested;
 
@@ -80,6 +80,7 @@ public sealed class PageCanvas : SKElement
     public void Show(Page page, List<Annotation> anns, PageNumbering? numbering, long index, long total, bool refit)
     {
         bool sizeChanged = _page is null || _page.DisplaySize != page.DisplaySize;
+        bool turned = _page is not null && _page.Id != page.Id;
         _page = page;
         _anns = anns;
         _numbering = numbering;
@@ -87,8 +88,19 @@ public sealed class PageCanvas : SKElement
         _pageTotal = total;
         if (SelectedAnnotation is { } s && anns.All(a => a.Id != s)) SelectedAnnotation = null;
         if (refit || sizeChanged) _fitPending = true;
+        else if (turned && _enter != 0 && ActualHeight > 0)
+        {
+            // turned by the wheel: the next page comes in from the top, the previous one from the bottom
+            var (_, _, dh) = Paint.PageMatrix(page, _zoom);
+            _pan.Y = dh <= ActualHeight - 40 ? (float)(ActualHeight - dh) / 2 : _enter > 0 ? 20 : (float)ActualHeight - 20 - dh;
+        }
+        _enter = 0;
         InvalidateVisual();
     }
+
+    /// <summary>Wheel page turn in progress: +1 = show the next page from its top, -1 = the previous from its bottom.</summary>
+    private int _enter;
+    private long _wheelLockUntil;
 
     public void FitPage() { _fitPending = true; InvalidateVisual(); }
 
@@ -190,9 +202,12 @@ public sealed class PageCanvas : SKElement
             ? _anns.Select(a => a.Id == sid ? Moved(a, _curSrc.X - _downSrc.X, _curSrc.Y - _downSrc.Y) : a).ToList()
             : _anns;
         if (_override is { } ov) shown = shown.Select(a => a.Id == ov.Id ? ov : a).ToList();
+        if (_inline?.Editing is { } ed) shown = shown.Where(a => a.Id != ed.Id).ToList();
         Paint.Annotations(c, shown, StampImage, SelectedAnnotation);
         if (_drag == Drag.Create) DrawPreview(c);
         c.Restore();
+
+        _inline?.Place();
 
         // 4) page number preview (final display space)
         if (_numbering?.Label(_pageIndex, _pageTotal) is { } label)
@@ -302,6 +317,27 @@ public sealed class PageCanvas : SKElement
         }
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
             SetZoom(_zoom * (e.Delta > 0 ? 1.15f : 1 / 1.15f), e.GetPosition(this));
+        else if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && _page is not null)
+        {
+            // Scroll the page; past its end the wheel turns to the next page (before its top: the previous one).
+            _enter = 0;
+            if (Environment.TickCount64 < _wheelLockUntil) { e.Handled = true; return; }
+            var (_, _, dh) = Paint.PageMatrix(_page, _zoom);
+            float top = 20, bottom = (float)ActualHeight - 20;
+            bool down = e.Delta < 0;
+            if (down ? _pan.Y + dh <= bottom + 0.5f : _pan.Y >= top - 0.5f)
+            {
+                _enter = down ? 1 : -1;
+                _wheelLockUntil = Environment.TickCount64 + 250; // one notch = one page, even with a fast wheel
+                FlipRequested?.Invoke(_enter);
+            }
+            else
+            {
+                float y = _pan.Y + e.Delta * 0.5f;
+                _pan.Y = down ? Math.Max(y, bottom - dh) : Math.Min(y, top);
+                InvalidateVisual();
+            }
+        }
         else
         {
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) _pan.X += e.Delta * 0.5f; else _pan.Y += e.Delta * 0.5f;
@@ -373,6 +409,10 @@ public sealed class PageCanvas : SKElement
                 });
                 return;
             }
+            case Tool.Text:
+                // type straight onto the page: a blinking caret where it was clicked, Enter applies
+                BeginInline(_downSrc, null);
+                return;
             case Tool.Stamp:
             {
                 var st = Current;
@@ -447,20 +487,6 @@ public sealed class PageCanvas : SKElement
                 r.Intersect(SKRect.Create(0, 0, (float)_page.Width, (float)_page.Height));
                 if (r.Width > 5 && r.Height > 5) CropRequested?.Invoke(new CropRect { X = r.Left, Y = r.Top, W = r.Width, H = r.Height });
             }
-            else if (Tool == Tool.Text)
-            {
-                var st = Current;
-                float size = (float)st.FontSize;
-                var r = DragRect();
-                if (r.Width < 20) r = SKRect.Create(r.Left, r.Top, 200, Math.Max(r.Height, size * 2));
-                var text = Dialogs.Prompt(Window.GetWindow(this), L.T("텍스트 상자"), L.T("텍스트:"), "", multiline: true);
-                if (!string.IsNullOrEmpty(text))
-                    Commit(new Annotation
-                    {
-                        Kind = "text", X = r.Left, Y = r.Top, W = r.Width, H = Math.Max(r.Height, size * 1.6f), Text = text, Size = size, Color = st.MainHex,
-                        Background = st.FillHex, Border = st.Border is null or "none" ? null : ToolStyle.Hex(st.Border, 1),
-                    });
-            }
             else if (BuildAnnotation(preview: false) is { } a) Commit(a);
         }
         InvalidateVisual();
@@ -476,6 +502,7 @@ public sealed class PageCanvas : SKElement
     private void EditText(Annotation a)
     {
         if (_core is null || a.Kind is not ("sticky" or "text" or "stamp")) return;
+        if (a.Kind == "text") { BeginInline(new SKPoint((float)(a.X ?? 0), (float)(a.Y ?? 0)), a); return; }
         var text = Dialogs.Prompt(Window.GetWindow(this), L.T("편집"), L.T("텍스트:"), a.Text ?? "", multiline: a.Kind != "stamp");
         if (text is null) return;
         var u = a.ToPayload();
@@ -585,6 +612,169 @@ public sealed class PageCanvas : SKElement
         copy.PageId = _page.Id;
         if (source is null) _clipboard = copy;
         Commit(copy);
+    }
+
+    // ------------------------------------------------------------------ text typed on the page
+
+    private const float TextPad = 2; // Paint.TextBlock padding
+
+    private InlineText? _inline;
+
+    /// <summary>A borderless text box over the page (caret blinks at the click); Enter applies, Shift+Enter = new line, Esc cancels.</summary>
+    private sealed class InlineText : System.Windows.Documents.Adorner
+    {
+        private readonly PageCanvas _owner;
+        private readonly System.Windows.Media.VisualCollection _visuals;
+        public readonly System.Windows.Controls.TextBox Box;
+        public readonly SKPoint Src;
+        public readonly float FontPt;
+        public readonly Annotation? Editing;
+        private Rect _at;
+
+        public InlineText(PageCanvas owner, SKPoint src, float size, string color, string? fill, Annotation? editing) : base(owner)
+        {
+            _owner = owner;
+            Src = src;
+            FontPt = size;
+            Editing = editing;
+            var c = Paint.Color(color, SKColors.Black);
+            var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue));
+            System.Windows.Media.Brush bg = System.Windows.Media.Brushes.Transparent;
+            if (fill is not null)
+            {
+                var f = Paint.Color(fill, SKColors.Transparent);
+                bg = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(f.Alpha, f.Red, f.Green, f.Blue));
+            }
+            Box = new System.Windows.Controls.TextBox
+            {
+                Style = (Style)Application.Current.FindResource("BareTextBox"), // no frame: the text is typed right on the page
+                Text = editing?.Text ?? "",
+                Background = bg,
+                Foreground = brush,
+                CaretBrush = brush,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                FontFamily = new System.Windows.Media.FontFamily("Malgun Gothic, Segoe UI, Yu Gothic UI, Microsoft YaHei UI"),
+                AcceptsReturn = false,
+                AcceptsTab = false,
+                TextWrapping = TextWrapping.NoWrap,
+                MinWidth = 6,
+                FocusVisualStyle = null,
+            };
+            _visuals = new System.Windows.Media.VisualCollection(this) { Box };
+            Box.PreviewKeyDown += OnKey;
+            // clicking elsewhere applies the text too (without pulling the focus back)
+            Box.LostKeyboardFocus += (_, _) => _owner.EndInline(commit: true, refocus: false);
+            Box.TextChanged += (_, _) => InvalidateMeasure();
+        }
+
+        private void OnKey(object s, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; _owner.EndInline(commit: false, refocus: true); }
+            else if (e.Key == Key.Enter && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                e.Handled = true;
+                int at = Box.CaretIndex;
+                Box.SelectedText = "\n";
+                Box.CaretIndex = at + 1;
+            }
+            else if (e.Key == Key.Enter)
+            {
+                // after the IME has put its last syllable into the text
+                e.Handled = true;
+                _owner.Dispatcher.BeginInvoke(() => _owner.EndInline(commit: true, refocus: true), System.Windows.Threading.DispatcherPriority.Input);
+            }
+        }
+
+        /// <summary>Follow zoom / pan: the text sits where the annotation will draw it.</summary>
+        public void Place()
+        {
+            var m = _owner.ViewMatrix();
+            var p = m.MapPoint(Src.X + TextPad, Src.Y + TextPad);
+            float fs = Math.Max(1, FontPt * _owner._zoom);
+            Box.FontSize = fs;
+            // the TextBox draws its text about 2 DIP in from the left
+            var at = new Rect(p.X - 2, p.Y - fs * 0.08, 0, 0);
+            if (at != _at) { _at = at; InvalidateArrange(); }
+        }
+
+        protected override int VisualChildrenCount => _visuals.Count;
+        protected override System.Windows.Media.Visual GetVisualChild(int index) => _visuals[index];
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            Box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return Box.DesiredSize;
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            Box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Box.Arrange(new Rect(_at.Location, new Size(Box.DesiredSize.Width + Box.FontSize, Box.DesiredSize.Height)));
+            return finalSize;
+        }
+    }
+
+    private void BeginInline(SKPoint src, Annotation? editing)
+    {
+        if (_core is null || _page is null) return;
+        EndInline(commit: true, refocus: false);
+        var layer = System.Windows.Documents.AdornerLayer.GetAdornerLayer(this);
+        if (layer is null) return;
+        var st = Current;
+        float size = (float)(editing?.Size ?? st.FontSize);
+        _inline = new InlineText(this, src, size, editing?.Color ?? st.MainHex, editing is null ? st.FillHex : editing.Background, editing);
+        _inline.Place();
+        layer.Add(_inline);
+        SelectedAnnotation = editing?.Id;
+        InvalidateVisual();
+        var box = _inline.Box;
+        Dispatcher.BeginInvoke(() =>
+        {
+            box.Focus();
+            Keyboard.Focus(box);
+            box.CaretIndex = box.Text.Length;
+        }, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    /// <summary>Close the on-page editor; with <paramref name="commit"/> the typed text becomes (or updates) the text annotation.</summary>
+    private void EndInline(bool commit, bool refocus)
+    {
+        if (_inline is not { } ed) return;
+        _inline = null; // first: losing focus below must not end it twice
+        System.Windows.Documents.AdornerLayer.GetAdornerLayer(this)?.Remove(ed);
+        var text = ed.Box.Text.Replace("\r", "");
+        if (commit && _core is not null && _page is not null && text.Trim().Length > 0)
+        {
+            using var font = new SKFont(Paint.For(text), ed.FontPt);
+            var lines = text.Split('\n');
+            float w = lines.Max(l => font.MeasureText(l)) + 2 * TextPad + ed.FontPt * 0.3f;
+            float h = (lines.Length - 1) * ed.FontPt * 1.25f + ed.FontPt * 1.2f + 2 * TextPad;
+            try
+            {
+                if (ed.Editing is { } a)
+                {
+                    var u = a.ToPayload();
+                    u.Text = text;
+                    u.W = Math.Max(a.W ?? 0, w);
+                    u.H = Math.Max(a.H ?? 0, h);
+                    _core.UpdateAnnotation(a.Id, u);
+                    AnnotationsChanged?.Invoke();
+                }
+                else
+                {
+                    var st = Current;
+                    Commit(new Annotation
+                    {
+                        Kind = "text", X = ed.Src.X, Y = ed.Src.Y, W = w, H = h, Text = text, Size = ed.FontPt, Color = st.MainHex,
+                        Background = st.FillHex, Border = st.Border is null or "none" ? null : ToolStyle.Hex(st.Border, 1),
+                    });
+                }
+            }
+            catch (CoreException ex) { MessageBox.Show(Window.GetWindow(this), ex.Message, "FastDesk"); }
+        }
+        InvalidateVisual();
+        if (refocus && IsVisible) Focus();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

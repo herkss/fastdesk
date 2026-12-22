@@ -36,7 +36,10 @@ public partial class MainWindow : Window
         InitRibbon();
         _tiles = new TileImages(_core, capacity: 1500);
         Desk.Attach(_tiles);
-        Desk.OpenRequested += d => OpenViewer(d.Id, 0);
+        Desk.OpenRequested += d => OpenViewer(d.Id, Desk.ShownPage(d.Id));
+        Desk.PageSource = id => _core.Pages(id);
+        // turning a card's page also turns the preview pane when it shows that card
+        Desk.PageShown += (d, i) => { if (PreviewOn && _previewDoc == d.Id) PreviewGo(i, refit: false); };
         Desk.MoveCommitted += moves =>
         {
             if (_view != ViewKind.Folder) { ReloadDocs(); return; }
@@ -74,6 +77,7 @@ public partial class MainWindow : Window
             BuildTree();
             ReloadDocs();
             Desk.Focus();
+            EventHub.DeskEdited += () => _deskEdited = true;
             _poll.Start();
             _statusTimer.Start();
             RefreshEngineStatus();
@@ -121,6 +125,8 @@ public partial class MainWindow : Window
         catch (CoreException) { }
     }
 
+    private bool _deskEdited;
+
     private void PollEvents()
     {
         List<CoreEvent> events;
@@ -160,6 +166,13 @@ public partial class MainWindow : Window
                     break;
             }
             EventHub.Raise(e);
+        }
+        if (_deskEdited)
+        {
+            // a viewer extracted / split / edited pages: show it on the desk now, not on the next action
+            _deskEdited = false;
+            reload = true;
+            BuildTree();
         }
         if (reload) ReloadDocs();
         if (_needsRedraw)

@@ -86,7 +86,7 @@ public partial class MainWindow
         if (same && !force) return;
         try { _previewPages = _core.Pages(d.Id); }
         catch (CoreException) { _previewPages = new(); }
-        if (!same) _previewIndex = 0;
+        if (!same) _previewIndex = Desk.ShownPage(d.Id); // the page the card shows
         _previewDoc = d.Id;
         _previewNumbering = d.IsBinder ? null : d.PageNumbering;
         PreviewTitle.Text = d.Name;

@@ -139,6 +139,7 @@ public sealed class HelpWindow : Window
         [
             "회전, 크롭, 페이지 삽입·교체·삭제·추출, 현재 페이지부터 분할, 페이지 번호를 넣을 수 있습니다. 왼쪽 썸네일을 끌어 순서를 바꿉니다.",
             "아래 도구: 포스트잇, 형광펜, 텍스트, 사각형·원·직선·화살표, 도장(결재·날짜·이미지), 흰색 마스킹.",
+            "텍스트 도구: 페이지를 클릭하면 그 자리에 커서가 깜빡이고 바로 입력됩니다. Enter = 적용, Shift+Enter = 줄바꿈, Esc = 취소. 휠을 페이지 끝까지 내리면 다음 페이지로(위로 올리면 이전 페이지로) 넘어가고, Ctrl+휠은 확대/축소입니다.",
             "주석은 원본 위에 겹쳐지는 층이라 언제든 이동·수정·삭제할 수 있고, Ctrl+Z / Ctrl+Y로 되돌립니다.",
         ]),
         new("인쇄와 FastDesk 프린터",
@@ -170,6 +171,7 @@ public sealed class HelpWindow : Window
         new("작업 요령",
         [
             "문서를 선택하고 Ctrl+휠을 돌리면 그 문서를 중심으로 확대/축소됩니다. Ctrl을 누른 채 끌면 복사됩니다(Ctrl+D도 복사).",
+            "묶음 카드는 왼쪽 위에 클립이 붙어 있고, 여러 페이지 카드 위쪽의 ‹ 1/10 › 작은 화살표를 누르면 카드에 보이는 페이지가 넘어갑니다(미리보기도 같이, 열면 그 페이지부터).",
             "카드를 다른 카드 위로 끌면 아래 카드가 어두워지며 묶을 곳을 보여 줍니다. 끈 문서가 1번, 아래 문서가 2번이 되고, 묶음 위로 더 끌어오면 뒤에 차례로 붙습니다.",
             "[미리보기](Ctrl+P)를 켜면 선택한 문서·묶음을 오른쪽에서 휠이나 ←/→로 넘겨 봅니다. 왼쪽 위 ☰ 버튼(Ctrl+B)으로 폴더 창을 닫고 엽니다.",
             "뷰어의 도구(포스트잇·형광펜·사각형…)를 우클릭하면 배경색·투명도·모양·선 색·선 종류·채우기 등 옵션이 열립니다. 주석을 우클릭 → [속성…]으로 이미 그린 주석도 바꿀 수 있습니다.",
@@ -232,6 +234,7 @@ public sealed class HelpWindow : Window
         [
             "Rotate, crop, insert / replace / delete / extract pages, split from the current page and add page numbers. Drag thumbnails on the left to reorder.",
             "Tools: sticky note, highlighter, text, rectangle / ellipse / line / arrow, stamps (approval, date, image) and white masking.",
+            "Text tool: click the page and type right there (a caret blinks where you clicked). Enter = apply, Shift+Enter = new line, Esc = cancel. Scrolling past the end of a page turns to the next one (up: the previous one); Ctrl+wheel zooms.",
             "Annotations are a layer over the original, so they can always be moved, edited or deleted; Ctrl+Z / Ctrl+Y undo and redo.",
         ]),
         new("Printing and the FastDesk printer",
@@ -263,6 +266,7 @@ public sealed class HelpWindow : Window
         new("Tips",
         [
             "Select a card and turn Ctrl+wheel to zoom around that card. Hold Ctrl while dragging to copy (Ctrl+D copies too).",
+            "Binder cards carry a paper clip on the top-left. On a multi-page card, the tiny ‹ 1/10 › arrows on top turn the page the card shows (the preview follows; opening starts at that page).",
             "Drag cards onto another card: the card underneath darkens to show where they will be bound. The dragged document becomes no. 1 and the one underneath no. 2; more cards dragged onto the binder are added in order.",
             "Turn on Preview (Ctrl+P) to page through the selected document or binder on the right with the wheel or ←/→. The ☰ button at the top left (Ctrl+B) hides and shows the folder pane.",
             "Right-click a viewer tool (post-it, highlighter, rectangle…) for its options: background, opacity, shape, line colour and style, fill and more. Right-click an annotation → Properties… to change one you already drew.",
@@ -325,6 +329,7 @@ public sealed class HelpWindow : Window
         [
             "回転、トリミング、ページの挿入・置換・削除・抽出、現在のページからの分割、ページ番号の追加ができます。左のサムネイルをドラッグして順序を変えます。",
             "ツール: 付箋、蛍光ペン、テキスト、四角形・楕円・直線・矢印、スタンプ (承認・日付・画像)、ホワイトマスク。",
+            "テキストツール: ページをクリックするとその位置でカーソルが点滅し、そのまま入力できます。Enter = 確定、Shift+Enter = 改行、Esc = 取消。ホイールでページの端を越えると次のページへ (上へは前のページへ)、Ctrl+ホイールで拡大/縮小。",
             "注釈は原本の上に重なるレイヤーなので、いつでも移動・修正・削除でき、Ctrl+Z / Ctrl+Y で元に戻せます。",
         ]),
         new("印刷と FastDesk プリンター",
@@ -356,6 +361,7 @@ public sealed class HelpWindow : Window
         new("使い方のこつ",
         [
             "カードを選択して Ctrl+ホイールを回すと、そのカードを中心に拡大/縮小します。Ctrl を押しながらドラッグするとコピーします (Ctrl+D でもコピー)。",
+            "バインダーのカードは左上にクリップが付きます。複数ページのカード上部の小さな ‹ 1/10 › 矢印でカードに表示するページをめくれます (プレビューも連動、開くとそのページから)。",
             "カードを別のカードの上にドラッグすると、下のカードが暗くなり綴じ先を示します。ドラッグした文書が 1 番、下の文書が 2 番になり、バインダーにさらにドラッグすると順に後ろへ追加されます。",
             "[プレビュー] (Ctrl+P) をオンにすると、選択した文書やバインダーを右側でホイールや ←/→ でめくって見られます。左上の ☰ ボタン (Ctrl+B) でフォルダーウィンドウを開閉します。",
             "ビューアーのツール (付箋・蛍光ペン・四角形…) を右クリックすると、背景色・不透明度・形・線の色・線の種類・塗りつぶしなどのオプションが開きます。注釈を右クリック → [プロパティ…] で描いた注釈も変更できます。",
@@ -418,6 +424,7 @@ public sealed class HelpWindow : Window
         [
             "Gire, recorte, inserte / reemplace / elimine / extraiga páginas, divida desde la página actual y añada números de página. Arrastre las miniaturas para reordenar.",
             "Herramientas: nota adhesiva, resaltador, texto, rectángulo / elipse / línea / flecha, sellos (aprobación, fecha, imagen) y enmascarado blanco.",
+            "Herramienta de texto: haga clic en la página y escriba allí mismo (el cursor parpadea donde hizo clic). Intro = aplicar, Mayús+Intro = nueva línea, Esc = cancelar. Al desplazar más allá del final de una página pasa a la siguiente (hacia arriba: la anterior); Ctrl+rueda hace zoom.",
             "Las anotaciones son una capa sobre el original: se pueden mover, editar o eliminar en cualquier momento; Ctrl+Z / Ctrl+Y deshacen y rehacen.",
         ]),
         new("Impresión e impresora FastDesk",
@@ -449,6 +456,7 @@ public sealed class HelpWindow : Window
         new("Consejos",
         [
             "Seleccione una tarjeta y gire Ctrl+rueda para hacer zoom alrededor de ella. Mantenga Ctrl al arrastrar para copiar (Ctrl+D también copia).",
+            "Las tarjetas de carpeta llevan un clip arriba a la izquierda. En una tarjeta de varias páginas, las pequeñas flechas ‹ 1/10 › de arriba pasan la página que muestra la tarjeta (la vista previa la sigue; al abrir empieza en esa página).",
             "Arrastre tarjetas sobre otra: la de abajo se oscurece para indicar dónde se encuadernarán. El documento arrastrado pasa a ser el n.º 1 y el de abajo el n.º 2; las tarjetas que arrastre después a la carpeta se añaden en orden.",
             "Active Vista previa (Ctrl+P) para hojear a la derecha el documento o carpeta seleccionado con la rueda o ←/→. El botón ☰ de arriba a la izquierda (Ctrl+B) oculta y muestra el panel de carpetas.",
             "Haga clic derecho en una herramienta del visor (nota, resaltador, rectángulo…) para ver sus opciones: fondo, opacidad, forma, color y estilo de línea, relleno, etc. Clic derecho en una anotación → Propiedades… para cambiar una ya dibujada.",
@@ -511,6 +519,7 @@ public sealed class HelpWindow : Window
         [
             "可旋转、裁剪、插入 / 替换 / 删除 / 提取页面，从当前页拆分，以及添加页码。拖动左侧缩略图可调整顺序。",
             "工具：便利贴、荧光笔、文本、矩形 / 椭圆 / 直线 / 箭头、印章（审批、日期、图像）、白色遮盖。",
+            "文本工具：在页面上单击，光标在该处闪烁，直接输入即可。Enter = 应用，Shift+Enter = 换行，Esc = 取消。滚轮滚过页面末尾会翻到下一页（向上则上一页），Ctrl+滚轮缩放。",
             "注释是覆盖在原件上的图层，随时可以移动、修改或删除；Ctrl+Z / Ctrl+Y 撤销和重做。",
         ]),
         new("打印与 FastDesk 打印机",
@@ -542,6 +551,7 @@ public sealed class HelpWindow : Window
         new("使用技巧",
         [
             "选中卡片后转动 Ctrl+滚轮，会以该卡片为中心缩放。按住 Ctrl 拖动可复制（Ctrl+D 也可复制）。",
+            "装订卡片左上角带有回形针。多页卡片上方的小箭头 ‹ 1/10 › 可翻动卡片显示的页面（预览同步，打开时从该页开始）。",
             "把卡片拖到另一张卡片上时，下面的卡片会变暗，表示将装订到那里。拖动的文档为第 1 个，下面的文档为第 2 个；之后再拖到活页夹上的文档会依次追加。",
             "打开 [预览]（Ctrl+P）后，可在右侧用滚轮或 ←/→ 逐页查看所选文档或活页夹。左上角的 ☰ 按钮（Ctrl+B）可显示或隐藏文件夹窗格。",
             "右键单击查看器中的工具（便笺、荧光笔、矩形…）可打开选项：背景色、不透明度、形状、线条颜色与线型、填充等。右键单击批注 → [属性…] 可修改已绘制的批注。",

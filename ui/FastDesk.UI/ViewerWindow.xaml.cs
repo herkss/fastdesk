@@ -60,9 +60,19 @@ public partial class ViewerWindow : Window
         BuildPropsBar();
         Canvas.CropRequested += r => Run(() => _core.Do("pages.crop", new { id = CurrentPage.Id, crop = r }), reload: true);
         Canvas.ZoomChanged += z => ZoomLabel.Text = $"{z * 100:0}%";
+        Canvas.FlipRequested += d => { if (_current + d >= 0 && _current + d < _pages.Count) GoTo(_current + d); };
         EventHub.Received += OnCoreEvent;
         Closed += (_, _) => EventHub.Received -= OnCoreEvent;
         PreviewKeyDown += OnKey;
+        // Ctrl + wheel zooms the page wherever the mouse is in the viewer (around the mouse when over the page)
+        PreviewMouseWheel += (_, e) =>
+        {
+            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
+            var at = e.GetPosition(Canvas);
+            bool over = at.X >= 0 && at.Y >= 0 && at.X <= Canvas.ActualWidth && at.Y <= Canvas.ActualHeight;
+            Canvas.SetZoom(Canvas.Zoom * (float)Math.Pow(1.15, e.Delta / 120.0), over ? at : null);
+            e.Handled = true;
+        };
         SourceInitialized += (_, _) => WindowStyling.Apply(this);
         Loaded += (_, _) => Reload(refit: true);
     }
@@ -88,7 +98,11 @@ public partial class ViewerWindow : Window
     {
         try { a(); }
         catch (CoreException ex) { MessageBox.Show(this, ex.Message, "FastDesk"); }
-        if (reload) Reload(refit: false);
+        if (reload)
+        {
+            EventHub.Edited(); // the desk shows the new / changed cards at once
+            Reload(refit: false);
+        }
     }
 
     private void Reload(bool refit)
