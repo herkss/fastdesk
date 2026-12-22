@@ -68,7 +68,10 @@ Root: HKA; Subkey: "Software\Classes\FastDesk.Share\shell\open\command"; ValueTy
 ; 공유: let collaborators on private/work networks reach FastDesk (TCP 47811, discovery UDP 47810).
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""FastDesk"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""FastDesk"" dir=in action=allow program=""{app}\FastDesk.exe"" profile=private,domain enable=yes"; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
-Filename: "{app}\FastDeskPrinter.exe"; Parameters: "install"; Tasks: printer; Flags: runhidden waituntilterminated
+; 가상 프린터: port + printer through the spooler API; a failure is reported in a message box.
+Filename: "{app}\FastDeskPrinter.exe"; Parameters: "install /ui"; Tasks: printer; Flags: waituntilterminated
+; Receiver in the signed-in user's session (not elevated), so print jobs reach that user's canvas right away.
+Filename: "{app}\FastDeskPrinter.exe"; Parameters: "run"; Tasks: printer; Flags: nowait runasoriginaluser
 Filename: "{app}\FastDesk.exe"; Description: "FastDesk 실행"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]

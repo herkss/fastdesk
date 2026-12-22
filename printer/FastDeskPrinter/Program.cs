@@ -9,8 +9,10 @@
 //     core watches that spool directory and shows the inbox card in well under 0.5 s.
 //
 // Usage:
-//   FastDeskPrinter.exe              run the receiver (also used by the autostart entry)
-//   FastDeskPrinter.exe install      create port + printer and enable autostart (elevates)
+//   FastDeskPrinter.exe              double-click: install the printer if missing (asks first) and report
+//   FastDeskPrinter.exe run          run the receiver (used by the autostart entry and by FastDesk)
+//   FastDeskPrinter.exe install      create port + printer and enable autostart (elevates); add /ui to
+//                                    show the result in a message box (installer, double-click)
 //   FastDeskPrinter.exe uninstall    remove printer + port + autostart (elevates)
 using System.Diagnostics;
 using System.IO.Pipes;
@@ -37,23 +39,49 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        var cmd = args.FirstOrDefault()?.ToLowerInvariant() ?? "run";
+        var cmd = args.FirstOrDefault()?.ToLowerInvariant() ?? "setup";
+        bool ui = cmd == "setup" || args.Any(a => a.Equals("/ui", StringComparison.OrdinalIgnoreCase));
         try
         {
             return cmd switch
             {
-                "install" => Install(),
+                "setup" => Setup(),
+                "install" => Install(ui),
                 "uninstall" => Uninstall(),
                 "run" => Run(),
                 _ => Usage(),
             };
         }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            Log("cancelled at the administrator prompt");
+            if (ui) Message(T("관리자 확인 창에서 취소되어 프린터를 설치하지 않았습니다.", "Cancelled at the administrator prompt; the printer was not installed."), error: true);
+            return 1;
+        }
         catch (Exception ex)
         {
             Log("fatal: " + ex);
+            if (ui) Message(T("오류: ", "Error: ") + ex.Message, error: true);
             return 1;
         }
     }
+
+    // ---------------------------------------------------------------- messages
+
+    private static bool Korean => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko";
+
+    private static string T(string ko, string en) => Korean ? ko : en;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr owner, string text, string caption, uint type);
+
+    private const uint MbIconError = 0x10, MbIconQuestion = 0x20, MbIconInfo = 0x40, MbYesNo = 0x4, MbTopMost = 0x40000, MbSetForeground = 0x10000;
+
+    private static void Message(string text, bool error = false) =>
+        MessageBoxW(IntPtr.Zero, text, T("FastDesk 프린터", "FastDesk Printer"), (error ? MbIconError : MbIconInfo) | MbTopMost | MbSetForeground);
+
+    private static bool Ask(string text) =>
+        MessageBoxW(IntPtr.Zero, text, T("FastDesk 프린터", "FastDesk Printer"), MbYesNo | MbIconQuestion | MbTopMost | MbSetForeground) == 6;
 
     private static int Usage()
     {
@@ -169,36 +197,121 @@ internal static class Program
         return p.ExitCode;
     }
 
-    private static int Install()
+    /// <summary>Double-click: report the state, installing the printer first when it is missing.</summary>
+    private static int Setup()
+    {
+        if (Spooler.PrinterExists(PrinterName))
+        {
+            EnableAutostart();
+            StartReceiver();
+            Message(T("FastDesk 프린터가 설치되어 있습니다.\n\n다른 프로그램의 인쇄 창에서 프린터로 \"FastDesk\"를 고르면 FastDesk 캔버스로 들어옵니다.",
+                      "The FastDesk printer is installed.\n\nPick \"FastDesk\" as the printer in any program's print dialog and the document lands on the FastDesk canvas."));
+            return 0;
+        }
+        if (!Ask(T("FastDesk 프린터가 아직 설치되어 있지 않습니다. 지금 설치할까요?\n(관리자 확인 창이 한 번 표시됩니다)",
+                   "The FastDesk printer is not installed yet. Install it now?\n(An administrator prompt appears once)"))) return 1;
+        return Install(ui: true);
+    }
+
+    private static int Install(bool ui)
     {
         if (!IsAdmin())
         {
-            int rc = Elevate("install");
+            int rc = Elevate(ui ? "install /ui" : "install");
             if (rc == 0)
             {
                 EnableAutostart();
-                // Start the receiver in this (non-elevated) user session.
-                Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "run") { UseShellExecute = false, CreateNoWindow = true });
+                StartReceiver();
             }
             return rc;
         }
-        int r = PowerShell(
-            "$ErrorActionPreference = 'Stop'; " +
-            // The driver ships with Windows 10/11 but the optional feature can be switched off.
-            $"if (-not (Get-PrinterDriver -Name '{DriverName}' -ErrorAction SilentlyContinue)) {{ " +
-            "Enable-WindowsOptionalFeature -Online -FeatureName Printing-PrintToPDFServices-Features -All -NoRestart | Out-Null }; " +
-            $"if (-not (Get-PrinterPort -Name '{PortName}' -ErrorAction SilentlyContinue)) {{ Add-PrinterPort -Name '{PortName}' }}; " +
-            $"if (-not (Get-Printer -Name '{PrinterName}' -ErrorAction SilentlyContinue)) {{ Add-Printer -Name '{PrinterName}' -DriverName '{DriverName}' -PortName '{PortName}' }}");
-        Log(r == 0 ? "printer installed" : $"printer install failed ({r})");
+        int r = InstallPrinter(out string error);
+        // Elevated by UAC this is still the signed-in user's HKCU, so the receiver starts at sign-in.
+        EnableAutostart();
+        if (ui)
+        {
+            if (r == 0)
+                Message(T("FastDesk 프린터를 설치했습니다.\n\n다른 프로그램의 인쇄 창에서 프린터로 \"FastDesk\"를 고르세요. (인쇄 창이 이미 열려 있었다면 다시 여세요)",
+                          "The FastDesk printer is installed.\n\nPick \"FastDesk\" as the printer in any program's print dialog. (Reopen a print dialog that was already open.)"));
+            else
+                Message(T("FastDesk 프린터를 설치하지 못했습니다.\n\n", "The FastDesk printer could not be installed.\n\n") + error +
+                        T("\n\n자세한 기록: ", "\n\nDetails: ") + LogFile, error: true);
+        }
         return r;
+    }
+
+    /// <summary>Port, then printer, straight through the spooler API; PowerShell only as a fallback.</summary>
+    private static int InstallPrinter(out string error)
+    {
+        error = "";
+        int port = Spooler.AddLocalPort(PortName);
+        Log(port == 0 ? $"port {PortName} ready" : $"add port failed: {Describe(port)}");
+
+        int printer = port == 0 ? Spooler.AddLocalPrinter(PrinterName, PortName, DriverName) : -1;
+        if (printer == Spooler.ErrorUnknownPrinterDriver)
+        {
+            // The driver ships with Windows 10/11, but the optional feature can be switched off.
+            Log($"driver '{DriverName}' missing, enabling Microsoft Print to PDF");
+            EnablePrintToPdf();
+            printer = Spooler.AddLocalPrinter(PrinterName, PortName, DriverName);
+        }
+        if (printer > 0) Log($"add printer failed: {Describe(printer)}");
+
+        if (!Spooler.PrinterExists(PrinterName))
+        {
+            Log("falling back to PowerShell");
+            PowerShell(
+                "$ErrorActionPreference = 'Stop'; " +
+                $"if (-not (Get-PrinterDriver -Name '{DriverName}' -ErrorAction SilentlyContinue)) {{ " +
+                "Enable-WindowsOptionalFeature -Online -FeatureName Printing-PrintToPDFServices-Features -All -NoRestart | Out-Null }; " +
+                $"if (-not (Get-PrinterPort -Name '{PortName}' -ErrorAction SilentlyContinue)) {{ Add-PrinterPort -Name '{PortName}' }}; " +
+                $"if (-not (Get-Printer -Name '{PrinterName}' -ErrorAction SilentlyContinue)) {{ Add-Printer -Name '{PrinterName}' -DriverName '{DriverName}' -PortName '{PortName}' }}");
+        }
+
+        if (Spooler.PrinterExists(PrinterName))
+        {
+            Log("printer installed");
+            return 0;
+        }
+        error = printer == Spooler.ErrorUnknownPrinterDriver
+            ? T($"Windows의 \"{DriverName}\" 기능이 꺼져 있습니다. [설정 → 앱 → 선택적 기능 → Windows 기능 더 보기]에서 \"Microsoft Print to PDF\"를 켠 뒤 다시 설치하세요.",
+                $"Windows' \"{DriverName}\" feature is off. Turn on \"Microsoft Print to PDF\" in Windows Features, then install again.")
+            : port != 0 ? T("프린터 포트를 만들지 못했습니다: ", "Could not create the printer port: ") + Describe(port)
+            : printer > 0 ? T("프린터를 추가하지 못했습니다: ", "Could not add the printer: ") + Describe(printer)
+            : T("인쇄 스풀러 서비스가 실행 중인지 확인하세요.", "Make sure the Print Spooler service is running.");
+        Log("printer install failed: " + error);
+        return 1;
+    }
+
+    private static string Describe(int win32) => $"{new System.ComponentModel.Win32Exception(win32).Message} ({win32})";
+
+    private static void EnablePrintToPdf()
+    {
+        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "dism.exe"),
+            "/online /enable-feature /featurename:Printing-PrintToPDFServices-Features /all /norestart /quiet")
+        { UseShellExecute = false, CreateNoWindow = true };
+        try
+        {
+            using var p = Process.Start(psi)!;
+            p.WaitForExit();
+            Log($"dism exit {p.ExitCode}");
+        }
+        catch (Exception ex) { Log("dism failed: " + ex.Message); }
+    }
+
+    private static void StartReceiver()
+    {
+        try { Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "run") { UseShellExecute = false, CreateNoWindow = true }); }
+        catch (Exception ex) { Log("receiver start failed: " + ex.Message); }
     }
 
     private static int Uninstall()
     {
         DisableAutostart();
         if (!IsAdmin()) return Elevate("uninstall");
-        return PowerShell(
-            $"Remove-Printer -Name '{PrinterName}' -ErrorAction SilentlyContinue; Remove-PrinterPort -Name '{PortName}' -ErrorAction SilentlyContinue");
+        Spooler.DeletePrinter(PrinterName);
+        Spooler.DeleteLocalPort(PortName);
+        return Spooler.PrinterExists(PrinterName) ? 1 : 0;
     }
 
     private static void EnableAutostart()

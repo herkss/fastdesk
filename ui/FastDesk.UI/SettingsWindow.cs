@@ -91,9 +91,8 @@ public sealed class SettingsWindow : Window
             try
             {
                 printerStatus.Text = L.T("설치 중… (관리자 확인 창에서 '예'를 눌러 주세요)");
-                bool ok = await Services.PrinterSetup.InstallAsync(status.InboxDir);
+                await Services.PrinterSetup.InstallAsync(status.InboxDir);
                 RefreshPrinter();
-                if (!ok) MessageBox.Show(this, L.T("설치하지 못했습니다. 관리자 권한을 허용했는지 확인하세요.\n로그: %TEMP%\\FastDeskPrinter.log"), "FastDesk");
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "FastDesk"); RefreshPrinter(); }
         });

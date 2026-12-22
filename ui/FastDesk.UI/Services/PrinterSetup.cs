@@ -46,11 +46,14 @@ public static class PrinterSetup
         Process.Start(psi);
     }
 
-    /// <summary>Install the printer (one UAC prompt) and start the receiver. Runs off the UI thread.</summary>
+    /// <summary>
+    /// Install the printer (one UAC prompt) and start the receiver. Runs off the UI thread. The agent
+    /// itself reports a failure (with the reason) in a message box.
+    /// </summary>
     public static Task<bool> InstallAsync(string inboxDir) => Task.Run(() =>
     {
         if (!AgentAvailable) throw new FileNotFoundException(L.T("FastDeskPrinter.exe를 찾을 수 없습니다."), AgentPath);
-        var psi = new ProcessStartInfo(AgentPath, "install") { UseShellExecute = false, CreateNoWindow = true };
+        var psi = new ProcessStartInfo(AgentPath, "install /ui") { UseShellExecute = false, CreateNoWindow = true };
         psi.Environment["FASTDESK_INBOX"] = inboxDir;
         using var p = Process.Start(psi)!;
         p.WaitForExit();

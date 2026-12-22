@@ -146,6 +146,7 @@ public sealed class HelpWindow : Window
         [
             "카드를 우클릭 → [인쇄 → FastDesk로 인쇄]를 누르면 주석이 입혀진 PDF 문서가 원본 옆에 놓입니다(묶음은 모든 페이지가 PDF 한 개로).",
             "[파일 → FastDesk 프린터 설치…]로 Windows 프린터를 설치하면, 브라우저·엑셀 등 어떤 프로그램에서든 \"FastDesk\"로 인쇄해 지금 보고 있는 데스크로 보낼 수 있습니다.",
+            "인쇄 창에 \"FastDesk\"가 보이지 않으면 [파일 → 설정… → FastDesk 가상 프린터 → 설치 / 복구]를 누르거나 설치 폴더의 FastDeskPrinter.exe를 더블클릭하세요. 실패하면 이유가 창에 표시됩니다. 설치 뒤에는 열려 있던 인쇄 창을 닫고 다시 여세요.",
             "[인쇄 → 기본 프린터로 인쇄…]는 실제 프린터로 보냅니다.",
         ]),
         new("검색과 OCR",
@@ -253,6 +254,7 @@ public sealed class HelpWindow : Window
         [
             "Right-click a card → Print → Print to FastDesk to place a PDF with the annotations burned in next to the original (a binder prints as one PDF of all its pages).",
             "Install the Windows printer with File → Install FastDesk Printer…; then any app (browser, Excel, …) can print to \"FastDesk\" and the job lands on the desk you are viewing.",
+            "If \"FastDesk\" is missing from a print dialog, use File → Settings… → FastDesk virtual printer → Install / Repair, or double-click FastDeskPrinter.exe in the install folder; a failure shows the reason. Afterwards close and reopen any print dialog that was open.",
             "Print → Print to Default Printer… sends the document to a real printer.",
         ]),
         new("Search and OCR",
@@ -360,6 +362,7 @@ public sealed class HelpWindow : Window
         [
             "カードを右クリック → [印刷 → FastDesk に印刷] で、注釈を焼き込んだ PDF 文書が元の文書の隣に置かれます (バインダーは全ページで 1 つの PDF)。",
             "[ファイル → FastDesk プリンターをインストール…] で Windows プリンターを入れると、ブラウザーや Excel など、どのアプリからでも「FastDesk」に印刷して表示中のデスクへ送れます。",
+            "印刷画面に「FastDesk」が表示されないときは、[ファイル → 設定… → FastDesk 仮想プリンター → インストール / 修復] を押すか、インストール先の FastDeskPrinter.exe をダブルクリックしてください。失敗した場合は理由が表示されます。インストール後は開いていた印刷画面を開き直してください。",
             "[印刷 → 既定のプリンターで印刷…] は実際のプリンターに送ります。",
         ]),
         new("検索と OCR",
@@ -467,6 +470,7 @@ public sealed class HelpWindow : Window
         [
             "Clic derecho en una tarjeta → Imprimir → Imprimir en FastDesk coloca junto al original un PDF con las anotaciones incrustadas (una carpeta se imprime como un solo PDF con todas sus páginas).",
             "Instale la impresora de Windows con Archivo → Instalar impresora FastDesk…; así cualquier aplicación (navegador, Excel…) puede imprimir en «FastDesk» y el trabajo llega al escritorio que está viendo.",
+            "Si «FastDesk» no aparece en el cuadro de impresión, use Archivo → Configuración… → Impresora virtual FastDesk → Instalar / Reparar, o haga doble clic en FastDeskPrinter.exe en la carpeta de instalación; si falla, se muestra el motivo. Después cierre y vuelva a abrir el cuadro de impresión.",
             "Imprimir → Imprimir en la impresora predeterminada… envía el documento a una impresora real.",
         ]),
         new("Búsqueda y OCR",
@@ -574,6 +578,7 @@ public sealed class HelpWindow : Window
         [
             "右键单击卡片 → [打印 → 打印到 FastDesk]，会在原文档旁放置一个带注释的 PDF 文档（活页夹的所有页面合为一个 PDF）。",
             "通过 [文件 → 安装 FastDesk 打印机…] 安装 Windows 打印机后，浏览器、Excel 等任何程序都可以打印到“FastDesk”，并发送到当前查看的桌面。",
+            "如果打印窗口中没有“FastDesk”，请点击 [文件 → 设置… → FastDesk 虚拟打印机 → 安装 / 修复]，或双击安装文件夹中的 FastDeskPrinter.exe；失败时会显示原因。安装后请关闭并重新打开打印窗口。",
             "[打印 → 使用默认打印机打印…] 会发送到实际打印机。",
         ]),
         new("搜索与 OCR",

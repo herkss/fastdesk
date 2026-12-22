@@ -359,7 +359,7 @@ public partial class MainWindow : Window
         try { ok = await PrinterSetup.InstallAsync(_core.Status().InboxDir); }
         catch (Exception ex) { Status(ex.Message, error: true); }
         if (ok) Status(L.T("FastDesk 프린터 설치 완료 — 다른 프로그램의 인쇄 창에서 \"FastDesk\"를 선택하세요."));
-        else MessageBox.Show(this, L.T("프린터를 설치하지 못했습니다.\n관리자 권한을 허용했는지 확인하세요. (로그: %TEMP%\\FastDeskPrinter.log)"), "FastDesk");
+        else Status(L.T("FastDesk 프린터를 설치하지 못했습니다."), error: true);
     }
 
     private async void InstallPrinter_Click(object s, RoutedEventArgs e) => await InstallPrinter();
