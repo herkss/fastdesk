@@ -257,9 +257,66 @@ public sealed class DeskCanvas : SKElement
         {
             var d = _docs[i];
             if (skipSelected && _selected.Contains(d.Id)) continue;
-            if (SKRect.Create((float)d.X, (float)d.Y, CardW, CardH).Contains(w)) return d;
+            if (Hits(d, w)) return d;
         }
         return null;
+    }
+
+    /// <summary>
+    /// Only what is drawn takes the click: the paper (and a binder's sheets behind it) and the
+    /// name under it — not the empty frame around a landscape page, which on overlapping cards
+    /// used to hide the card that is visible underneath.
+    /// </summary>
+    private bool Hits(DeskDocument d, SKPoint w)
+    {
+        var r = CardRect(d);
+        if (!r.Contains(w)) return false;
+        var fit = FitPage(Shown(d), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+        var paper = SKRect.Inflate(fit, 3, 3);
+        if (d.IsBinder) paper = new SKRect(paper.Left, paper.Top - 8, paper.Right + 8, paper.Bottom);
+        if (paper.Contains(w)) return true;
+        if (_zoom <= 0.25f) return false; // names are not drawn that far out
+        using var f = new SKFont(Paint.For(d.Name), 11.5f);
+        float tw = Math.Min(f.MeasureText(d.Name), CardW - 12) + 14;
+        return SKRect.Create(r.MidX - tw / 2, r.Bottom - LabelH, tw, LabelH).Contains(w);
+    }
+
+    /// <summary>How many cards are under the point (2+ = overlapping cards: show the red pick dot).</summary>
+    private int HitCount(SKPoint w)
+    {
+        int n = 0;
+        foreach (var d in _docs)
+            if (Hits(d, w) && ++n > 1) break;
+        return n;
+    }
+
+    // Overlapping cards: a red dot marks the cursor tip and the card it would pick is outlined.
+    private SKPoint? _pick;
+    private long? _pickId;
+
+    private void UpdatePick(Point p)
+    {
+        var w = ToWorld(p);
+        SKPoint? pick = null;
+        long? id = null;
+        if (HitCount(w) > 1)
+        {
+            pick = w;
+            id = HitTest(w)?.Id;
+        }
+        if (pick is null && _pick is null) return;
+        _pick = pick;
+        _pickId = id;
+        InvalidateVisual();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (_pick is null) return;
+        _pick = null;
+        _pickId = null;
+        InvalidateVisual();
     }
 
     // ------------------------------------------------------------------ painting
@@ -448,6 +505,22 @@ public sealed class DeskCanvas : SKElement
             c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bf);
             c.DrawRoundRect(_band.Standardized, 3 / _zoom, 3 / _zoom, bs);
         }
+        if (_pick is { } pk && _drag == Drag.None)
+        {
+            var red = new SKColor(0xE5, 0x39, 0x35);
+            if (_pickId is { } pid && Find(pid) is { } pd)
+            {
+                // the card the red dot will pick
+                var r = CardRect(pd);
+                var fit = FitPage(Shown(pd), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                using var ring = new SKPaint { Color = red, IsStroke = true, StrokeWidth = 2f / _zoom, IsAntialias = true };
+                c.DrawRoundRect(SKRect.Inflate(fit, 2, 2), radius + 1, radius + 1, ring);
+            }
+            using var halo = new SKPaint { Color = SKColors.White, IsAntialias = true };
+            using var dot = new SKPaint { Color = red, IsAntialias = true };
+            c.DrawCircle(pk, 4.6f / _zoom, halo);
+            c.DrawCircle(pk, 3.4f / _zoom, dot);
+        }
         c.Restore();
         DrawWalls(c);
     }
@@ -521,6 +594,7 @@ public sealed class DeskCanvas : SKElement
             ClampPan();
             InvalidateVisual();
         }
+        UpdatePick(e.GetPosition(this));
         e.Handled = true;
     }
 
@@ -607,8 +681,12 @@ public sealed class DeskCanvas : SKElement
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (_drag == Drag.None) return;
         var p = e.GetPosition(this);
+        if (_drag == Drag.None)
+        {
+            UpdatePick(p);
+            return;
+        }
         switch (_drag)
         {
             case Drag.Pan:

@@ -184,6 +184,7 @@ public sealed class HelpWindow : Window
         new("작업 요령",
         [
             "문서를 선택하고 Ctrl+휠을 돌리면 그 문서를 중심으로 확대/축소됩니다. Ctrl을 누른 채 끌면 복사됩니다(Ctrl+D도 복사).",
+            "문서가 겹쳐 있는 곳에 마우스를 올리면 커서 끝에 빨간 점이 생기고, 그 점이 가리키는 문서에 빨간 테두리가 표시됩니다. 클릭하면 그 문서가 선택됩니다. 문서 둘레의 빈 곳은 아래 문서를 가리지 않습니다.",
             "묶음 문서와 여러 페이지 문서의 카드는 왼쪽 위에 클립이 붙어 있고, 위쪽의 ‹ 1/10 › 작은 화살표를 누르면 카드에 보이는 페이지가 넘어갑니다(미리보기도 같이, 열면 그 페이지부터).",
             "카드를 다른 카드 위로 끌면 아래 카드가 어두워지며 묶을 곳을 보여 줍니다. 끈 문서가 1번, 아래 문서가 2번이 되고, 묶음 위로 더 끌어오면 뒤에 차례로 붙습니다.",
             "[미리보기](Ctrl+P)를 켜면 선택한 문서·묶음을 오른쪽에서 휠이나 ←/→로 넘겨 봅니다. 왼쪽 위 ☰ 버튼(Ctrl+B)으로 폴더 창을 닫고 엽니다.",
@@ -293,6 +294,7 @@ public sealed class HelpWindow : Window
         new("Tips",
         [
             "Select a card and turn Ctrl+wheel to zoom around that card. Hold Ctrl while dragging to copy (Ctrl+D copies too).",
+            "Where cards overlap, a red dot marks the cursor tip and the card it points at gets a red outline; clicking selects exactly that card. The empty margin around a card no longer hides the card underneath.",
             "Binder and multi-page cards carry a paper clip on the top-left. On them, the tiny ‹ 1/10 › arrows on top turn the page the card shows (the preview follows; opening starts at that page).",
             "Drag cards onto another card: the card underneath darkens to show where they will be bound. The dragged document becomes no. 1 and the one underneath no. 2; more cards dragged onto the binder are added in order.",
             "Turn on Preview (Ctrl+P) to page through the selected document or binder on the right with the wheel or ←/→. The ☰ button at the top left (Ctrl+B) hides and shows the folder pane.",
@@ -402,6 +404,7 @@ public sealed class HelpWindow : Window
         new("使い方のこつ",
         [
             "カードを選択して Ctrl+ホイールを回すと、そのカードを中心に拡大/縮小します。Ctrl を押しながらドラッグするとコピーします (Ctrl+D でもコピー)。",
+            "カードが重なっている所にマウスを置くと、カーソルの先に赤い点が表示され、その点が指すカードに赤い枠が付きます。クリックするとそのカードが選択されます。カードの周りの余白は下のカードを隠しません。",
             "バインダーと複数ページ文書のカードは左上にクリップが付きます。カード上部の小さな ‹ 1/10 › 矢印でカードに表示するページをめくれます (プレビューも連動、開くとそのページから)。",
             "カードを別のカードの上にドラッグすると、下のカードが暗くなり綴じ先を示します。ドラッグした文書が 1 番、下の文書が 2 番になり、バインダーにさらにドラッグすると順に後ろへ追加されます。",
             "[プレビュー] (Ctrl+P) をオンにすると、選択した文書やバインダーを右側でホイールや ←/→ でめくって見られます。左上の ☰ ボタン (Ctrl+B) でフォルダーウィンドウを開閉します。",
@@ -511,6 +514,7 @@ public sealed class HelpWindow : Window
         new("Consejos",
         [
             "Seleccione una tarjeta y gire Ctrl+rueda para hacer zoom alrededor de ella. Mantenga Ctrl al arrastrar para copiar (Ctrl+D también copia).",
+            "Donde las tarjetas se superponen, un punto rojo marca la punta del cursor y la tarjeta señalada se resalta en rojo; al hacer clic se selecciona exactamente esa tarjeta. El margen vacío de una tarjeta ya no oculta la de debajo.",
             "Las tarjetas de carpeta y de varias páginas llevan un clip arriba a la izquierda. En ellas, las pequeñas flechas ‹ 1/10 › de arriba pasan la página que muestra la tarjeta (la vista previa la sigue; al abrir empieza en esa página).",
             "Arrastre tarjetas sobre otra: la de abajo se oscurece para indicar dónde se encuadernarán. El documento arrastrado pasa a ser el n.º 1 y el de abajo el n.º 2; las tarjetas que arrastre después a la carpeta se añaden en orden.",
             "Active Vista previa (Ctrl+P) para hojear a la derecha el documento o carpeta seleccionado con la rueda o ←/→. El botón ☰ de arriba a la izquierda (Ctrl+B) oculta y muestra el panel de carpetas.",
@@ -620,6 +624,7 @@ public sealed class HelpWindow : Window
         new("使用技巧",
         [
             "选中卡片后转动 Ctrl+滚轮，会以该卡片为中心缩放。按住 Ctrl 拖动可复制（Ctrl+D 也可复制）。",
+            "卡片重叠处悬停鼠标时，光标尖端会出现红点，红点所指的卡片显示红色边框；单击即选中该卡片。卡片周围的空白不再遮挡下面的卡片。",
             "装订和多页文档的卡片左上角带有回形针。卡片上方的小箭头 ‹ 1/10 › 可翻动卡片显示的页面（预览同步，打开时从该页开始）。",
             "把卡片拖到另一张卡片上时，下面的卡片会变暗，表示将装订到那里。拖动的文档为第 1 个，下面的文档为第 2 个；之后再拖到活页夹上的文档会依次追加。",
             "打开 [预览]（Ctrl+P）后，可在右侧用滚轮或 ←/→ 逐页查看所选文档或活页夹。左上角的 ☰ 按钮（Ctrl+B）可显示或隐藏文件夹窗格。",
