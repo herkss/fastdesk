@@ -31,6 +31,8 @@
     <PackageReference Include="SkiaSharp" Version="3.119.0" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="3.119.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.0" />
+    <!-- 앙카 / 스리브 산출: aiwa's pdf.js engine runs in WebView2 (Evergreen runtime) -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,6 +41,14 @@
     <!-- shown in Help → About → Licenses -->
     <EmbeddedResource Include="..\..\LICENSE.txt" LogicalName="License.txt" />
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="ThirdPartyNotices.txt" />
+  </ItemGroup>
+
+  <!-- 앙카 / 스리브 산출 screen + aiwa engine (tools/sync-aiwa-anchor.sh), served from the app folder -->
+  <ItemGroup>
+    <Content Include="Assets\anchor\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

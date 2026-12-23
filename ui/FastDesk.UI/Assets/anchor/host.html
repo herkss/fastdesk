@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FastDesk</title>
+<link rel="stylesheet" href="host.css">
+</head>
+<body>
+<header id="bar">
+  <div class="seg" id="modes">
+    <button data-mode="anchor" id="mAnchor"></button>
+    <button data-mode="sleeve" id="mSleeve"></button>
+  </div>
+  <label><span id="lPage"></span> <select id="page"></select></label>
+  <label>X <select id="x0"></select> ~ <select id="x1"></select></label>
+  <label>Y <select id="y0"></select> ~ <select id="y1"></select></label>
+  <button id="recount" class="primary"></button>
+  <span id="status"></span>
+  <span class="grow"></span>
+  <button id="copy"></button>
+  <button id="print"></button>
+  <button id="place" class="primary"></button>
+</header>
+<main>
+  <aside id="side"></aside>
+  <section id="view"><div id="stage"><img id="img" alt=""><svg id="ov"></svg></div><div id="empty"></div></section>
+</main>
+<div id="report"></div>
+<div id="menu" hidden></div>
+<div id="toast" hidden></div>
+<div id="modal" hidden><div class="box" id="modalBox"></div></div>
+<script src="engine/anchor.js"></script>
+<script src="host.js"></script>
+</body>
+</html>

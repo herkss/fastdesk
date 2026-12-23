@@ -44,6 +44,16 @@ for pkg in ["skiasharp", "skiasharp.views.wpf", "skiasharp.nativeassets.win32"]:
         out.append("\n--- third-party notices of " + pkg + " (Skia and its dependencies) ---\n")
         out.append(read(tp))
 
+# ---------------------------------------------------------------- WebView2 SDK (앙카 / 스리브 산출 window)
+d = sorted(glob.glob(os.path.join(a.nuget, "microsoft.web.webview2", "*")))[-1]
+section(f"Microsoft.Web.WebView2 {os.path.basename(d)} (NuGet) — BSD-3-Clause")
+lic = next((p for p in [os.path.join(d, "LICENSE.txt"), os.path.join(d, "license.txt")] if os.path.exists(p)), None)
+out.append(read(lic) if lic else "Copyright (C) Microsoft Corporation. All rights reserved. See https://www.nuget.org/packages/Microsoft.Web.WebView2/ for the license.\n")
+
+# ---------------------------------------------------------------- pdf.js (inside the aiwa counting engine)
+section("PDF.js (Mozilla) — Apache-2.0 (Assets/anchor/engine, the aiwa 앙카 / 스리브 counting engine)")
+out.append(read(os.path.join(os.path.dirname(__file__), "..", "ui", "FastDesk.UI", "Assets", "anchor", "engine", "LICENSE-pdfjs.txt")))
+
 # ---------------------------------------------------------------- .NET
 section(".NET runtime and WPF (self-contained) — MIT")
 out.append(read(os.path.join(a.dotnet, "LICENSE.txt")))

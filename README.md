@@ -48,6 +48,8 @@ Made by 허경수 · http://www.herks.co.kr
 **Help:** Help → View Help (F1), Visit Website, About FastDesk (version, engine, author).
 **공유 / Collaboration:** invite collaborators on the same network (found automatically) or by an e‑mail invite code. Once they accept, you can send each other documents, either editable FastDesk documents or flattened PDFs. Documents go directly between PCs, end‑to‑end encrypted, with no server. A transfer to an offline collaborator waits and is delivered when they come online. If you are not on the same network, save an encrypted `.fdshare` file and send it by e‑mail or messenger. Received documents land in **받은 문서**, and a copy of everything sent is kept in **보낸 문서**. You can also share a canvas: right-click a folder → **협업자와 이 캔버스 공유**. Collaborators on the same network then see that canvas live and read-only under **공유 › ○○님의 캔버스**, with cards, pages and preview, and use **내 캔버스로 가져오기** to copy documents onto their own canvas and edit them. Your originals are never changed. **채팅 / Chat:** talk with connected collaborators and send documents in the same conversation (paper clip, or drop cards / files in). Messages are end‑to‑end encrypted, go directly with no server, and wait until an offline collaborator is back.
 
+**앙카 / 스리브 산출 (aiwa):** right-click a CAD drawing PDF → **도면 산출 (aiwa)**. The anchor / sleeve counting engine of aiwa (`ui/FastDesk.UI/Assets/anchor/engine`, copied unchanged with `tools/sync-aiwa-anchor.sh`) runs in WebView2 and counts symbols by legend (sleeves also by wall thickness); corrections are learned as samples on this PC, and the result can be copied for Excel, printed, or placed on the desk as an A3 PDF.
+
 ## Build & test
 
 ```bash

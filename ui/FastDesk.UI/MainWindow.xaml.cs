@@ -521,6 +521,14 @@ public partial class MainWindow : Window
             Item(L.T("이미지 내보내기…"), ExportImages_Click, icon: "\uE91B");
             Item(L.T(".fdesk 저장…"), SavePackage_Click, icon: "\uE74E");
             Item(L.T("OCR 실행"), Ocr_Click, icon: "\uE8D2");
+            var calc = new MenuItem { Header = L.T("도면 산출 (aiwa)"), Icon = MenuIcon("\uE8EF") };
+            var anchor = new MenuItem { Header = L.T("앙카 산출…"), Icon = MenuIcon("\uE8EF") };
+            anchor.Click += AnchorCount_Click;
+            var sleeve = new MenuItem { Header = L.T("스리브 산출…"), Icon = MenuIcon("\uE8EF") };
+            sleeve.Click += SleeveCount_Click;
+            calc.Items.Add(anchor);
+            calc.Items.Add(sleeve);
+            m.Items.Add(calc);
             m.Items.Add(new Separator());
             Item(L.T("휴지통으로"), Trash_Click, icon: "\uE74D");
             m.Items.Add(new Separator());
@@ -791,6 +799,31 @@ public partial class MainWindow : Window
         ReloadDocs();
         Desk.Select(parts);
         Status(L.F("한 장씩 분할했습니다: {0}장", parts.Count));
+    }
+
+    // ------------------------------------------------------------------ 앙카 / 스리브 산출 (aiwa engine)
+
+    private void AnchorCount_Click(object s, RoutedEventArgs e) => OpenCount("anchor");
+    private void SleeveCount_Click(object s, RoutedEventArgs e) => OpenCount("sleeve");
+
+    private void OpenCount(string mode)
+    {
+        if (Desk.SelectedDocs.FirstOrDefault() is not { } doc) { Status(L.T("산출할 도면 PDF를 선택하세요.")); return; }
+        AnchorWindow.Open(this, _core, new AnchorWindow.Host(PlaceCountReport), doc, mode);
+    }
+
+    /// <summary>A finished count (PDF report) goes onto the current desk as a document.</summary>
+    private async Task PlaceCountReport(string pdf, string name)
+    {
+        var safe = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim();
+        var dir = Path.Combine(Path.GetTempPath(), "FastDeskAnchor", "out-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, (safe.Length > 0 ? safe : "report") + ".pdf");
+        File.Copy(pdf, path, overwrite: true);
+        var r = await _core.CallAsync<ImportResult>("import.files", new { paths = new[] { path }, folder = TargetFolder() });
+        if (_view == ViewKind.Folder) ReloadDocs();
+        Desk.Select(r.Ids);
+        Status(L.F("산출 결과를 데스크에 놓았습니다: {0}", Path.GetFileNameWithoutExtension(path)));
     }
 
     private void RotateSelected(int delta)

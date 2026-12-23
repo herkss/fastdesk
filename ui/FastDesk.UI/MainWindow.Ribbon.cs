@@ -59,6 +59,7 @@ public partial class MainWindow
             ("회전", new[] { "rotate_l", "rotate_r" }),
             ("정렬", new[] { "grid", "stack" }),
             ("도구", new[] { "tag", "ocr", "print_desk", "export_pdf" }),
+            ("도면 산출", new[] { "anchor_count", "sleeve_count" }),
             ("삭제", new[] { "trash" }),
         }),
         ("edit", "편집", new[]
@@ -176,6 +177,8 @@ public partial class MainWindow
         C("grid", "격자", "", ArrangeGrid_Click, "격자 정렬");
         C("stack", "겹치기", "", ArrangeStack_Click);
         C("tag", "태그", "", Tag_Click, "태그…");
+        C("anchor_count", "앙카 산출", "\uE8EF", AnchorCount_Click, "도면 PDF의 앙카볼트·인서트를 범례별로 셉니다 (aiwa 산출 엔진)");
+        C("sleeve_count", "스리브 산출", "\uE8EF", SleeveCount_Click, "도면 PDF의 배관 스리브를 구경·벽두께별로 셉니다 (aiwa 산출 엔진)");
         C("ocr", "OCR", "", Ocr_Click, "OCR 실행");
         C("trash", "휴지통으로", "", Trash_Click, "휴지통으로 (Del)");
 
@@ -228,6 +231,7 @@ public partial class MainWindow
             "split" => sel.Any(d => !d.IsBinder && d.PageCount > 1),
             "split_pages" => sel.Any(d => d.PageCount > 1) && !inTrash && _remote is null,
             "unbind" => sel.Any(d => d.IsBinder),
+            "anchor_count" or "sleeve_count" => sel.Count > 0 && _remote is null,
             "bind" => sel.Count > 1 && !inTrash,
             "merge" => (sel.Count > 1 || sel.Any(d => d.IsBinder)) && !inTrash,
             "restore" or "delete_forever" => inTrash && sel.Count > 0,
@@ -241,7 +245,7 @@ public partial class MainWindow
         DockUnbind.IsEnabled = Enabled("unbind");
     }
 
-    private static readonly HashSet<string> StatefulIds = new() { "split", "split_pages", "unbind", "bind", "merge", "restore", "delete_forever", "copy", "clip_copy", "send" };
+    private static readonly HashSet<string> StatefulIds = new() { "anchor_count", "sleeve_count", "split", "split_pages", "unbind", "bind", "merge", "restore", "delete_forever", "copy", "clip_copy", "send" };
 
     private void TrackState(string id, ButtonBase b, bool quick)
     {
