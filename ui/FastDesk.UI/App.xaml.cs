@@ -60,9 +60,6 @@ public partial class App : Application
         // UI language (fixed for this run) and theme, both stored in the desk's settings table.
         L.Init(GetSetting("ui.language"));
         Themes.Apply(GetSetting("ui.theme"));
-        // Local date + localized prefix for the "인쇄 묶음 yyyy-mm-dd" auto-bind binders.
-        Core.Do("settings.set", new { key = "tz_offset_minutes", value = ((int)TimeZoneInfo.Local.GetUtcOffset(DateTime.Now).TotalMinutes).ToString() });
-        Core.Do("settings.set", new { key = "printer.binder_prefix", value = L.T("인쇄 묶음") });
 
         var main = new MainWindow();
         MainWindow = main;

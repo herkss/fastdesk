@@ -419,8 +419,10 @@ public partial class MainWindow : Window
     private void Desk_KeyDown(object sender, KeyEventArgs e)
     {
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         switch (e.Key)
         {
+            case Key.S when ctrl && shift: SplitPages_Click(this, e); e.Handled = true; break;
             case Key.Delete when InTrash: DeleteForever_Click(this, e); e.Handled = true; break;
             case Key.Delete: Trash_Click(this, e); e.Handled = true; break;
             case Key.D when ctrl: Duplicate_Click(this, e); e.Handled = true; break;
@@ -438,9 +440,9 @@ public partial class MainWindow : Window
     private void ShowCardMenu(DeskDocument? doc)
     {
         var m = new ContextMenu();
-        void Item(string h, RoutedEventHandler a, bool enabled = true)
+        void Item(string h, RoutedEventHandler a, bool enabled = true, string? key = null)
         {
-            var mi = new MenuItem { Header = h, IsEnabled = enabled };
+            var mi = new MenuItem { Header = h, IsEnabled = enabled, InputGestureText = key ?? "" };
             mi.Click += a;
             m.Items.Add(mi);
         }
@@ -494,6 +496,7 @@ public partial class MainWindow : Window
             Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1);
             Item(L.T("풀기"), Unbind_Click, doc.IsBinder);
             Item(L.T("하나로 합치기"), Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder);
+            Item(L.T("한 장씩 분할"), SplitPages_Click, Desk.SelectedDocs.Any(d => d.PageCount > 1), "Ctrl+Shift+S");
             Item(L.T("N쪽씩 분할…"), SplitEvery_Click, Desk.SelectedDocs.Any(d => !d.IsBinder && d.PageCount > 1));
             Item(L.T("오른쪽으로 회전"), RotateR_Click);
             Item(L.T("왼쪽으로 회전"), RotateL_Click);
@@ -725,6 +728,30 @@ public partial class MainWindow : Window
             if (Try(() => parts.AddRange(_core.Call<List<long>>("docs.split_every", new { id = d.Id, n })))) parts.Add(d.Id);
         ReloadDocs();
         Desk.Select(parts);
+    }
+
+    /// <summary>Split every selected multi-page card into single pages, no questions asked (a binder is unbound first).</summary>
+    private void SplitPages_Click(object s, RoutedEventArgs e)
+    {
+        if (InTrash || _remote is not null) return;
+        var docs = Desk.SelectedDocs.Where(d => d.PageCount > 1).ToList();
+        if (docs.Count == 0) { Status(L.T("2페이지 이상인 문서를 선택하세요.")); return; }
+        var parts = new List<long>();
+        foreach (var d in docs)
+        {
+            var singles = new List<long>();
+            if (d.IsBinder) Try(() => singles.AddRange(_core.Call<List<long>>("docs.unbind", new { id = d.Id })));
+            else singles.Add(d.Id);
+            foreach (var id in singles)
+            {
+                if (_core.Pages(id).Count > 1)
+                    Try(() => parts.AddRange(_core.Call<List<long>>("docs.split_every", new { id, n = 1 })));
+                parts.Add(id);
+            }
+        }
+        ReloadDocs();
+        Desk.Select(parts);
+        Status(L.F("한 장씩 분할했습니다: {0}장", parts.Count));
     }
 
     private void RotateSelected(int delta)

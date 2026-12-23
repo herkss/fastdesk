@@ -33,7 +33,6 @@ pub struct Ingestor {
 #[serde(default)]
 pub struct JobInfo {
     pub title: Option<String>,
-    pub auto_bind: Option<bool>,
     pub tags: Vec<String>,
 }
 
@@ -231,59 +230,13 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         source: Some("printer".into()),
         untracked: false,
     };
-    let doc = d.import_file(p, &opts)?;
-    // Optional (Settings, default off): collect print jobs into the day's binder on that desk.
-    let auto_bind = info.auto_bind.unwrap_or_else(|| {
-        d.db.lock()
-            .setting("printer.auto_bind")
-            .ok()
-            .flatten()
-            .as_deref()
-            == Some("true")
-    });
-    if auto_bind {
-        let mut db = d.db.lock();
-        let offset: i64 = db
-            .setting("tz_offset_minutes")
-            .ok()
-            .flatten()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(0);
-        let name = print_binder_name(&db, crate::model::now_millis() + offset * 60_000);
-        let binder = match db.find_binder_by_name(folder, &name)? {
-            Some(b) => b,
-            None => {
-                // The binder takes the printed document's spot on the desk.
-                let (x, y) = {
-                    let doc = db.document(doc)?;
-                    (doc.x, doc.y)
-                };
-                let b = db.create_empty_binder(folder, &name)?;
-                db.set_positions(&[(b, x, y)])?;
-                b
-            }
-        };
-        db.append_to_binder(binder, doc)?;
-        d.events.emit(Event::Changed {
-            what: "desk".into(),
-        });
-    }
+    // Every print job stays its own document — never merged into an earlier one (a stale
+    // `printer.auto_bind` from older versions is ignored).
+    d.import_file(p, &opts)?;
     // Originals now live in the blob store; the spool copy is no longer needed.
     let _ = std::fs::remove_file(p);
     let _ = std::fs::remove_file(sidecar);
     Ok(())
-}
-
-/// "<prefix> yyyy-mm-dd". The prefix follows the UI language (setting `printer.binder_prefix`).
-pub fn print_binder_name(db: &crate::recipe_db::RecipeDb, local_ms: i64) -> String {
-    let prefix = db
-        .setting("printer.binder_prefix")
-        .ok()
-        .flatten()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "인쇄 묶음".to_string());
-    format!("{} {}", prefix, date_string(local_ms))
 }
 
 fn print_target_folder(d: &Desk) -> Result<crate::model::Id> {
@@ -325,29 +278,4 @@ fn import_watched(d: &Desk, p: &Path, cfg: &WatchCfg, size: u64, mtime: i64) -> 
     let doc = d.import_file(p, &opts)?;
     d.db.lock().mark_imported(&key, size, mtime, doc)?;
     Ok(())
-}
-
-/// yyyy-mm-dd from unix millis (proleptic Gregorian, civil-from-days).
-pub fn date_string(ms: i64) -> String {
-    let days = ms.div_euclid(86_400_000);
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let dd = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    format!("{:04}-{:02}-{:02}", if m <= 2 { y + 1 } else { y }, m, dd)
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn dates() {
-        assert_eq!(super::date_string(0), "1970-01-01");
-        assert_eq!(super::date_string(1_766_188_800_000), "2025-12-20");
-        assert_eq!(super::date_string(951_782_400_000), "2000-02-29");
-    }
 }

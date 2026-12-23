@@ -32,14 +32,14 @@ public partial class MainWindow
     private string _tab = "home";
     private bool _ribbonCollapsed;
 
-    private static readonly string[] DefaultQuick = { "undo", "redo", "import", "print_desk", "preview" };
+    private static readonly string[] DefaultQuick = { "undo", "redo", "import", "print_desk", "preview", "split_pages" };
 
     /// <summary>Buttons of commands whose availability depends on the selection (ribbon + quick bar).</summary>
     private readonly List<(string Id, ButtonBase Button)> _stateful = new();
 
     /// <summary>Commands offered in the quick-access drop-down (like Excel's short list).</summary>
     private static readonly string[] QuickMenuIds =
-        { "undo", "redo", "import", "open", "preview", "sidebar", "print_desk", "export_pdf", "send", "collaborators", "bind", "unbind", "ocr", "trash", "settings", "help" };
+        { "undo", "redo", "import", "open", "preview", "sidebar", "print_desk", "export_pdf", "send", "collaborators", "bind", "unbind", "split_pages", "ocr", "trash", "settings", "help" };
 
     private const string MineGroup = "내 단축 아이콘";
 
@@ -55,7 +55,7 @@ public partial class MainWindow
         ("home", "홈", new[]
         {
             ("문서", new[] { "import", "blank", "open", "preview", "copy" }),
-            ("묶음", new[] { "bind", "unbind", "merge", "split" }),
+            ("묶음", new[] { "bind", "unbind", "merge", "split_pages", "split" }),
             ("회전", new[] { "rotate_l", "rotate_r" }),
             ("정렬", new[] { "grid", "stack" }),
             ("도구", new[] { "tag", "ocr", "print_desk", "export_pdf" }),
@@ -112,6 +112,13 @@ public partial class MainWindow
             SetSetting("ui.quick_preview", "1");
             SetSetting("ui.quick", JsonSerializer.Serialize(_quick));
         }
+        if (GetSetting("ui.quick_split_pages") != "1")
+        {
+            // new in this version: "한 장씩 분할" joins the quick bar once
+            if (!_quick.Contains("split_pages")) _quick.Add("split_pages");
+            SetSetting("ui.quick_split_pages", "1");
+            SetSetting("ui.quick", JsonSerializer.Serialize(_quick));
+        }
         var tab = GetSetting("ui.ribbon_tab");
         if (Tabs.Any(t => t.Id == tab)) _tab = tab!;
         _ribbonCollapsed = GetSetting("ui.ribbon") == "collapsed";
@@ -153,6 +160,7 @@ public partial class MainWindow
         C("bind", "묶기", "", Bind_Click, "선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다");
         C("unbind", "풀기", "", Unbind_Click);
         C("merge", "합치기", "", Merge_Click, "하나의 문서로 병합");
+        C("split_pages", "한 장씩", "\uE8A5", SplitPages_Click, "한 장씩 분할 — 묶음·여러 페이지 문서를 묻지 않고 한 장씩 (Ctrl+Shift+S)");
         C("split", "분할", "", SplitEvery_Click, "N쪽씩 분할");
         C("rotate_l", "왼쪽 회전", "", RotateL_Click, "왼쪽으로 회전");
         C("rotate_r", "오른쪽 회전", "", RotateR_Click, "오른쪽으로 회전");
@@ -208,6 +216,7 @@ public partial class MainWindow
         bool Enabled(string id) => id switch
         {
             "split" => sel.Any(d => !d.IsBinder && d.PageCount > 1),
+            "split_pages" => sel.Any(d => d.PageCount > 1) && !inTrash && _remote is null,
             "unbind" => sel.Any(d => d.IsBinder),
             "bind" => sel.Count > 1 && !inTrash,
             "merge" => (sel.Count > 1 || sel.Any(d => d.IsBinder)) && !inTrash,
@@ -222,7 +231,7 @@ public partial class MainWindow
         DockUnbind.IsEnabled = Enabled("unbind");
     }
 
-    private static readonly HashSet<string> StatefulIds = new() { "split", "unbind", "bind", "merge", "restore", "delete_forever", "copy", "clip_copy", "send" };
+    private static readonly HashSet<string> StatefulIds = new() { "split", "split_pages", "unbind", "bind", "merge", "restore", "delete_forever", "copy", "clip_copy", "send" };
 
     private void TrackState(string id, ButtonBase b, bool quick)
     {

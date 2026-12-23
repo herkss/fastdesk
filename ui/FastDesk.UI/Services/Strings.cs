@@ -56,6 +56,10 @@ public static partial class L
         ["하나의 문서로 병합"] = ["Merge into one document", "1 つの文書に結合", "Combinar en un solo documento", "合并为一个文档"],
         ["분할"] = ["Split", "分割", "Dividir", "拆分"],
         ["N쪽씩 분할"] = ["Split every N pages", "N ページごとに分割", "Dividir cada N páginas", "每 N 页拆分"],
+        ["한 장씩"] = ["Single Pages", "1 ページずつ", "Páginas sueltas", "逐页"],
+        ["한 장씩 분할 — 묶음·여러 페이지 문서를 묻지 않고 한 장씩 (Ctrl+Shift+S)"] = ["Split into single pages — binders and multi-page documents, without asking (Ctrl+Shift+S)", "1 ページずつ分割 — バインダーや複数ページの文書を確認なしで 1 ページずつに (Ctrl+Shift+S)", "Dividir en páginas sueltas: carpetas y documentos de varias páginas, sin preguntar (Ctrl+Shift+S)", "逐页拆分 — 活页夹和多页文档直接逐页拆开，不再询问 (Ctrl+Shift+S)"],
+        ["한 장씩 분할"] = ["Split into Single Pages", "1 ページずつ分割", "Dividir en páginas sueltas", "逐页拆分"],
+        ["한 장씩 분할했습니다: {0}장"] = ["Split into single pages: {0}", "1 ページずつ分割しました: {0} 枚", "Dividido en páginas sueltas: {0}", "已逐页拆分：{0} 页"],
         ["N쪽씩 분할…"] = ["Split Every N Pages…", "N ページごとに分割…", "Dividir cada N páginas…", "每 N 页拆分…"],
         ["회전"] = ["Rotate", "回転", "Girar", "旋转"],
         ["오른쪽으로 90° (우클릭 메뉴: 왼쪽)"] = ["Rotate right 90° (right-click menu: left)", "右へ 90° (右クリックメニュー: 左)", "Girar 90° a la derecha (menú contextual: izquierda)", "向右旋转 90°（右键菜单：向左）"],
@@ -78,7 +82,6 @@ public static partial class L
         ["가상 프린터 수신함"] = ["Virtual Printer Inbox", "仮想プリンター受信トレイ", "Bandeja de la impresora virtual", "虚拟打印机收件箱"],
         ["링크 폴더"] = ["Linked Folders", "リンクフォルダー", "Carpetas vinculadas", "链接文件夹"],
         ["수신함"] = ["Inbox", "受信トレイ", "Bandeja de entrada", "收件箱"],
-        ["인쇄 묶음"] = ["Print Binder", "印刷バインダー", "Lote de impresión", "打印活页夹"],
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
@@ -476,7 +479,6 @@ public static partial class L
         ["FastDesk로 인쇄 완료: PDF {0}개를 데스크에 놓았습니다 ({1} ms) — Ctrl+Z로 취소"] = ["Printed to FastDesk: {0} PDF(s) placed on the desk ({1} ms) — Ctrl+Z to undo", "FastDesk に印刷しました: PDF {0} 件をデスクに置きました ({1} ms) — Ctrl+Z で取り消し", "Impreso en FastDesk: {0} PDF colocados en el escritorio ({1} ms) — Ctrl+Z para deshacer", "已打印到 FastDesk：{0} 个 PDF 已放到桌面（{1} ms）— Ctrl+Z 撤销"],
         ["FastDesk 가상 프린터를 설치할까요?\n\n설치하면 브라우저·엑셀 등 모든 프로그램의 인쇄 창에 \"FastDesk\"가 나타나고, 인쇄한 문서가 지금 보고 있는 데스크에 PDF 문서로 들어옵니다.\n(관리자 확인 창이 한 번 표시됩니다)"] = ["Install the FastDesk virtual printer?\n\n\"FastDesk\" will then appear in the print dialog of every app (browsers, Excel, …), and printed documents land on the desk you are viewing as PDF documents.\n(An administrator prompt is shown once.)", "FastDesk 仮想プリンターをインストールしますか?\n\nブラウザーや Excel などすべてのアプリの印刷画面に「FastDesk」が表示され、印刷した文書は表示中のデスクに PDF 文書として届きます。\n(管理者の確認画面が一度表示されます)", "¿Instalar la impresora virtual FastDesk?\n\n«FastDesk» aparecerá en el cuadro de impresión de todas las aplicaciones (navegadores, Excel…) y los documentos impresos llegarán como PDF al escritorio que está viendo.\n(Se mostrará una vez una solicitud de administrador).", "要安装 FastDesk 虚拟打印机吗？\n\n安装后，浏览器、Excel 等所有程序的打印窗口中都会出现“FastDesk”，打印的文档会以 PDF 文档的形式放到当前查看的桌面。\n（会显示一次管理员确认窗口）"],
         ["브라우저·엑셀 등 어떤 프로그램에서든 인쇄 대화상자에서 \"FastDesk\"를 고르면, 지금 FastDesk에서 보고 있는 데스크에 PDF 문서로 들어옵니다."] = ["Choose \"FastDesk\" in the print dialog of any app (browser, Excel, …) and the job lands as a PDF document on the desk you are viewing in FastDesk.", "ブラウザーや Excel など、どのアプリでも印刷画面で「FastDesk」を選ぶと、FastDesk で表示中のデスクに PDF 文書として届きます。", "Elija «FastDesk» en el cuadro de impresión de cualquier aplicación (navegador, Excel…) y el trabajo llegará como documento PDF al escritorio que está viendo en FastDesk.", "在任何程序（浏览器、Excel 等）的打印对话框中选择“FastDesk”，打印内容会以 PDF 文档的形式放到您在 FastDesk 中查看的桌面。"],
-        ["인쇄한 문서를 날짜별 인쇄 묶음(바인더)으로 모으기 (선택)"] = ["Collect printed documents into a daily print binder (optional)", "印刷した文書を日付ごとの印刷バインダーにまとめる (任意)", "Reunir los documentos impresos en un lote de impresión diario (opcional)", "将打印的文档按日期归入打印活页夹（可选）"],
         ["PDF 가상 데스크 문서 관리 시스템"] = ["PDF Virtual Desk Document Management System", "PDF 仮想デスク文書管理システム", "Sistema de gestión documental de escritorio virtual PDF", "PDF 虚拟桌面文档管理系统"],
         ["FastDesk에 포함된 오픈소스 구성 요소와 라이선스 전문입니다."] = ["Open-source components included in FastDesk and their full license texts.", "FastDesk に含まれるオープンソースコンポーネントとライセンス全文です。", "Componentes de código abierto incluidos en FastDesk y el texto completo de sus licencias.", "FastDesk 中包含的开源组件及其许可证全文。"],
         ["{0}개 항목을 복사했습니다 — 탐색기 · 바탕화면에 Ctrl+V로 붙여넣을 수 있습니다."] = ["Copied {0} item(s) — paste them in Explorer or on the desktop with Ctrl+V.", "{0} 個の項目をコピーしました — エクスプローラーやデスクトップに Ctrl+V で貼り付けられます。", "Se copiaron {0} elemento(s): péguelos en el Explorador o en el escritorio con Ctrl+V.", "已复制 {0} 项 — 可在资源管理器或桌面上按 Ctrl+V 粘贴。"],

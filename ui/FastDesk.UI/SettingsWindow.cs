@@ -110,14 +110,6 @@ public sealed class SettingsWindow : Window
             RefreshPrinter();
         }));
         root.Children.Add(pb);
-        var autoBind = new CheckBox
-        {
-            Content = L.T("인쇄한 문서를 날짜별 인쇄 묶음(바인더)으로 모으기 (선택)"),
-            IsChecked = core.Call<string?>("settings.get", new { key = "printer.auto_bind" }) == "true",
-            Margin = new Thickness(0, 8, 0, 0),
-        };
-        autoBind.Click += (_, _) => core.Do("settings.set", new { key = "printer.auto_bind", value = autoBind.IsChecked == true ? "true" : "false" });
-        root.Children.Add(autoBind);
 
         root.Children.Add(Header("OCR"));
         root.Children.Add(new TextBlock { Text = status.Ocr ? L.T("엔진: Tesseract (로컬)") : L.T("엔진: Windows OCR (Tesseract 미설치)") });

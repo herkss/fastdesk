@@ -2139,17 +2139,6 @@ impl RecipeDb {
             insert_document(tx, Some(folder), DocKind::Binder, name, pos)
         })
     }
-
-    pub fn find_binder_by_name(&self, folder: Id, name: &str) -> Result<Option<Id>> {
-        Ok(self
-            .conn
-            .query_row(
-                "SELECT id FROM documents WHERE folder_id=? AND kind='binder' AND name=? ORDER BY id DESC LIMIT 1",
-                params![folder, name],
-                |r| r.get(0),
-            )
-            .optional()?)
-    }
 }
 
 // ---------------------------------------------------------------------- helpers

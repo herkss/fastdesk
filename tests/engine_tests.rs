@@ -702,41 +702,48 @@ fn inbox_and_watched_folder_cards_under_half_second() {
         );
     }
 
-    // Optional (Settings): collect jobs into today's print binder on the current desk.
+    // Each print job is its own document, even with the old daily-binder setting left on.
     desk.db
         .lock()
         .set_setting("printer.auto_bind", "true")
         .unwrap();
-    std::fs::write(
-        desk.inbox_dir().join("job2.json"),
-        r#"{"title":"웹 페이지"}"#,
-    )
-    .unwrap();
-    drop_file(
-        desk.inbox_dir(),
-        "job2.pdf",
-        &pdf_engine::sample_pdf(&[A4; 2], "Web", None, 0).unwrap(),
-    );
+    for (i, title) in ["웹 페이지", "견적서"].iter().enumerate() {
+        std::fs::write(
+            desk.inbox_dir().join(format!("job{}.json", i + 2)),
+            format!(r#"{{"title":"{title}"}}"#),
+        )
+        .unwrap();
+        drop_file(
+            desk.inbox_dir(),
+            &format!("job{}.pdf", i + 2),
+            &pdf_engine::sample_pdf(&[A4; 2], "Web", None, 0).unwrap(),
+        );
+    }
     let t = Instant::now();
-    let binder = loop {
+    loop {
         let items = desk.db.lock().list_documents(current).unwrap();
-        if let Some(b) = items.iter().find(|d| d.kind == DocKind::Binder) {
-            if desk.db.lock().binder_children(b.id).unwrap().len() == 1 {
-                break b.clone();
-            }
+        if items.len() == 3 {
+            assert!(items.iter().all(|d| d.kind == DocKind::Doc), "{items:?}");
+            assert!(items
+                .iter()
+                .any(|d| d.name == "웹 페이지" && d.page_count == 2));
+            assert!(items
+                .iter()
+                .any(|d| d.name == "견적서" && d.page_count == 2));
+            break;
         }
         assert!(
             t.elapsed() < Duration::from_secs(5),
-            "print binder never appeared: {items:?}"
+            "print jobs never appeared: {items:?}"
         );
         std::thread::sleep(Duration::from_millis(20));
-    };
-    assert!(binder.name.starts_with("인쇄 묶음 "), "{}", binder.name);
-    assert_eq!(binder.page_count, 2);
-    desk.db
-        .lock()
-        .set_setting("printer.auto_bind", "false")
-        .unwrap();
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        desk.db.lock().list_documents(current).unwrap().len(),
+        3,
+        "no binder appears later"
+    );
 
     // Target unusable (trash) → falls back to the inbox.
     desk.db
