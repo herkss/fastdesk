@@ -127,6 +127,7 @@ public partial class MainWindow : Window
     }
 
     private bool _deskEdited;
+    private bool _previewRedraw;
 
     private void PollEvents()
     {
@@ -141,6 +142,10 @@ public partial class MainWindow : Window
                 case "tile_ready" when e.Blob is not null:
                     _tiles.OnTileReady(e.Blob, e.Page ?? 0);
                     if (e.Level == 0) _needsRedraw = true;
+                    // The preview shows sharper levels too: repaint as soon as the shown page's
+                    // tiles arrive (not only on the next click).
+                    else if (PreviewOn && PreviewCanvas.Page is { } pp && pp.Blob == e.Blob && pp.SrcIndex == (e.Page ?? 0))
+                        _previewRedraw = true;
                     break;
                 case "document_imported":
                     if (_view == ViewKind.Folder && e.FolderId == _folderId) reload = true;
@@ -183,6 +188,8 @@ public partial class MainWindow : Window
             if (_remote is not null) RemoteDesk.InvalidateVisual();
             if (PreviewOn) PreviewCanvas.InvalidateVisual();
         }
+        else if (_previewRedraw && PreviewOn) PreviewCanvas.InvalidateVisual();
+        _previewRedraw = false;
     }
 
     private void FlashTaskbar()
