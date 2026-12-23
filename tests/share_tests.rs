@@ -593,3 +593,111 @@ fn shared_canvas_is_browsed_live_and_copied_to_my_canvas() {
     share::stop(&b);
     share::stop(&c);
 }
+
+#[test]
+fn chat_messages_and_documents_form_one_conversation() {
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (a, b) = (open_desk(da.path()), open_desk(db.path()));
+    start(&a, free_port());
+    start(&b, free_port());
+    let (a_bob, b_alice) = pair(&a, &b);
+
+    let sent = share::chat_send(&a, a_bob, "안녕하세요, 도면 확인 부탁드려요").unwrap();
+    assert_eq!(
+        (sent.kind.as_str(), sent.direction.as_str()),
+        ("text", "out")
+    );
+    let got = b.events.wait_for(
+        Duration::from_secs(10),
+        |e| matches!(e, Event::Share { what, .. } if what == "chat"),
+    );
+    let Some(Event::Share { id, name, from, .. }) = got else {
+        panic!("message never arrived")
+    };
+    assert_eq!(
+        (id, name.as_str(), from.as_str()),
+        (b_alice, "안녕하세요, 도면 확인 부탁드려요", "Alice")
+    );
+    assert!(wait_until(5, || share::chat_history(&a, a_bob, 50)
+        .unwrap()[0]
+        .status
+        == "delivered"));
+    let unread = share::chat_unread(&b).unwrap();
+    assert_eq!(unread[0]["collaborator_id"].as_i64(), Some(b_alice));
+    assert_eq!(unread[0]["count"].as_i64(), Some(1));
+    share::chat_read(&b, b_alice).unwrap();
+    assert!(share::chat_unread(&b).unwrap().is_empty());
+
+    // a document sent during the conversation shows up in it, then a reply
+    std::thread::sleep(Duration::from_millis(5));
+    let doc = add_doc(&a, "평면도");
+    share::send(&a, &[doc], &[a_bob], "", "fdesk").unwrap();
+    assert!(wait_until(10, || share::chat_history(&b, b_alice, 50)
+        .unwrap()
+        .len()
+        == 2));
+    std::thread::sleep(Duration::from_millis(5));
+    share::chat_send(&b, b_alice, "받았습니다 👍").unwrap();
+    assert!(wait_until(10, || share::chat_history(&a, a_bob, 50)
+        .unwrap()
+        .len()
+        == 3));
+    let h = share::chat_history(&a, a_bob, 50).unwrap();
+    let seq: Vec<(&str, &str, &str)> = h
+        .iter()
+        .map(|e| (e.kind.as_str(), e.direction.as_str(), e.body.as_str()))
+        .collect();
+    assert_eq!(
+        seq,
+        vec![
+            ("text", "out", "안녕하세요, 도면 확인 부탁드려요"),
+            ("doc", "out", "평면도"),
+            ("text", "in", "받았습니다 👍"),
+        ]
+    );
+    assert!(
+        share::chat_send(&a, a_bob, "   ").is_err(),
+        "empty messages are refused"
+    );
+
+    // offline: the message waits in the outbox and goes out when the peer is back
+    share::stop(&b);
+    let queued = share::chat_send(&a, a_bob, "나중에 보세요").unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        share::chat_history(&a, a_bob, 50)
+            .unwrap()
+            .last()
+            .unwrap()
+            .status,
+        "queued"
+    );
+    let port = share::collaborator(&a, a_bob).unwrap().addrs[0]
+        .rsplit(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    start(&b, port);
+    assert!(wait_until(20, || share::chat_history(&a, a_bob, 50)
+        .unwrap()
+        .iter()
+        .any(|e| e.id == queued.id
+            && e.kind == "text"
+            && e.status == "delivered")));
+    assert_eq!(
+        share::chat_history(&b, b_alice, 50)
+            .unwrap()
+            .last()
+            .unwrap()
+            .body,
+        "나중에 보세요"
+    );
+
+    // removing the collaborator removes the conversation
+    share::remove(&a, a_bob).unwrap();
+    assert!(share::chat_history(&a, a_bob, 50)
+        .unwrap()
+        .iter()
+        .all(|e| e.kind == "doc"));
+}

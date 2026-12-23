@@ -11,6 +11,9 @@
 //!   messengers or USB sticks.
 //! * **Records.** Received documents land in 받은 문서, a copy of every sent document is kept
 //!   in 보낸 문서, and every transfer is listed with its status. Neither is an undo step.
+//! * **Chat.** Paired collaborators exchange text messages, sealed with the pair key and
+//!   queued in the same outbox as documents (delivered as soon as the peer is reachable).
+//!   A conversation shows the messages and the documents sent either way, in order.
 //! * **Shared canvas.** A desk can share chosen folders with its collaborators. They browse
 //!   those canvases live over the network (cards, pages, thumbnails — every request and reply
 //!   sealed with the pair key) and copy documents to their own canvas. Nothing on the sharing
@@ -787,6 +790,9 @@ pub fn remove(d: &Desk, id: Id) -> Result<()> {
         "UPDATE share_items SET status='cancelled', error=NULL WHERE collab_id=? AND status='queued'",
         [id],
     )?;
+    // the conversation goes with the collaborator (sent / received documents stay listed)
+    db.conn()
+        .execute("DELETE FROM chat_messages WHERE collab_id=?", [id])?;
     db.conn()
         .execute("DELETE FROM collaborators WHERE id=?", [id])?;
     Ok(())
@@ -1369,6 +1375,15 @@ fn handle(d: &Desk, peer_ip: IpAddr, header: &Value, body: &[u8]) -> Result<Valu
             }
             Ok(json!({"ok": true}))
         }
+        "chat" => {
+            let from = header.get("from").and_then(|v| v.as_str()).unwrap_or("");
+            let msg = header.get("msg").and_then(|v| v.as_str()).unwrap_or("");
+            receive_chat(d, from, msg, body)?;
+            if let Some(p) = header.get("port").and_then(|v| v.as_u64()) {
+                note_seen(d, from, &[format!("{peer_ip}:{p}")])?;
+            }
+            Ok(json!({"ok": true}))
+        }
         _ => invalid(format!("unknown request {kind}")),
     }
 }
@@ -1831,6 +1846,7 @@ fn outbox(svc: Arc<ShareService>) {
             .map(|it| it.flatten().collect())
             .unwrap_or_default()
         };
+        deliver_chats(&d, &svc, now);
         for (id, transfer, cid, attempts, updated, last_seen) in due {
             // 2 s, 4 s … capped at 60 s — unless the collaborator was just seen online.
             let wait = (2000i64 << attempts.min(5)).min(60_000);
@@ -1883,6 +1899,257 @@ fn deliver(d: &Desk, svc: &ShareService, transfer: &str, cid: Id) -> Result<()> 
         &sealed,
     )?;
     Ok(())
+}
+
+// ---------------------------------------------------------------------------- chat
+
+/// One line of a conversation: a text message, or a document sent / received.
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatEntry {
+    /// chat_messages.id for text, share_items.id for a document
+    pub id: Id,
+    /// text | doc
+    pub kind: String,
+    /// out | in
+    pub direction: String,
+    pub collaborator_id: Id,
+    /// the message, or the document's name
+    pub body: String,
+    /// text out: queued · delivered   text in: received   doc: as in [`ShareItem`]
+    pub status: String,
+    pub error: Option<String>,
+    pub doc_id: Option<Id>,
+    pub pages: i64,
+    pub unread: bool,
+    pub created: i64,
+}
+
+const MAX_CHAT: usize = 8000;
+
+/// Queue a message for a collaborator; the outbox delivers it right away when they are reachable.
+pub fn chat_send(d: &Desk, collab: Id, text: &str) -> Result<ChatEntry> {
+    let text = text.trim_end();
+    if text.trim().is_empty() {
+        return invalid("empty message");
+    }
+    if text.len() > MAX_CHAT {
+        return invalid("message too long");
+    }
+    peer(d, collab)?; // active collaborators only
+    let msg = hex::encode(random::<16>());
+    let now = now_millis();
+    let id = {
+        let db = d.db.lock();
+        db.conn().execute(
+            "INSERT INTO chat_messages(msg, direction, collab_id, body, status, created, updated) VALUES(?,?,?,?,?,?,?)",
+            params![msg, "out", collab, text, "queued", now, now],
+        )?;
+        db.conn().last_insert_rowid()
+    };
+    if let Some(svc) = d.share.lock().clone() {
+        svc.kick();
+    }
+    chat_entry(d, id)
+}
+
+fn chat_entry(d: &Desk, id: Id) -> Result<ChatEntry> {
+    Ok(d.db.lock().conn().query_row(
+        "SELECT id, direction, collab_id, body, status, error, unread, created FROM chat_messages WHERE id=?",
+        [id],
+        row_chat,
+    )?)
+}
+
+fn row_chat(r: &rusqlite::Row) -> rusqlite::Result<ChatEntry> {
+    Ok(ChatEntry {
+        id: r.get(0)?,
+        kind: "text".into(),
+        direction: r.get(1)?,
+        collaborator_id: r.get(2)?,
+        body: r.get(3)?,
+        status: r.get(4)?,
+        error: r.get(5)?,
+        doc_id: None,
+        pages: 0,
+        unread: r.get::<_, i64>(6)? != 0,
+        created: r.get(7)?,
+    })
+}
+
+/// The conversation with a collaborator, oldest first: messages and documents sent either way.
+pub fn chat_history(d: &Desk, collab: Id, limit: usize) -> Result<Vec<ChatEntry>> {
+    let limit = limit.clamp(1, 2000) as i64;
+    let db = d.db.lock();
+    let mut out: Vec<ChatEntry> = db
+        .conn()
+        .prepare(
+            "SELECT id, direction, collab_id, body, status, error, unread, created FROM chat_messages
+             WHERE collab_id=? ORDER BY created DESC, id DESC LIMIT ?",
+        )?
+        .query_map(params![collab, limit], row_chat)?
+        .collect::<rusqlite::Result<_>>()?;
+    let docs: Vec<ChatEntry> = db
+        .conn()
+        .prepare(
+            "SELECT id, direction, collab_id, name, status, error, doc_id, pages, created FROM share_items
+             WHERE collab_id=? ORDER BY created DESC, id DESC LIMIT ?",
+        )?
+        .query_map(params![collab, limit], |r| {
+            Ok(ChatEntry {
+                id: r.get(0)?,
+                kind: "doc".into(),
+                direction: r.get(1)?,
+                collaborator_id: r.get(2)?,
+                body: r.get(3)?,
+                status: r.get(4)?,
+                error: r.get(5)?,
+                doc_id: r.get(6)?,
+                pages: r.get(7)?,
+                unread: false,
+                created: r.get(8)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    out.extend(docs);
+    out.sort_by_key(|e| (e.created, e.kind == "text", e.id));
+    let skip = out.len().saturating_sub(limit as usize);
+    Ok(out.split_off(skip))
+}
+
+/// Mark a conversation as read.
+pub fn chat_read(d: &Desk, collab: Id) -> Result<()> {
+    d.db.lock().conn().execute(
+        "UPDATE chat_messages SET unread=0 WHERE collab_id=? AND unread=1",
+        [collab],
+    )?;
+    Ok(())
+}
+
+/// Unread messages per collaborator: [{collaborator_id, count}].
+pub fn chat_unread(d: &Desk) -> Result<Vec<Value>> {
+    let db = d.db.lock();
+    let rows = db
+        .conn()
+        .prepare("SELECT collab_id, COUNT(*) FROM chat_messages WHERE unread=1 GROUP BY collab_id")?
+        .query_map([], |r| {
+            Ok(json!({"collaborator_id": r.get::<_, Id>(0)?, "count": r.get::<_, i64>(1)?}))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+fn receive_chat(d: &Desk, from: &str, msg: &str, sealed: &[u8]) -> Result<()> {
+    if msg.is_empty() || msg.len() > 64 {
+        return invalid("bad message id");
+    }
+    let row: Option<(Id, Option<String>, String, String)> =
+        d.db.lock()
+            .conn()
+            .query_row(
+                "SELECT id, public, status, name FROM collaborators WHERE device=?",
+                [from],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?;
+    let Some((cid, Some(public), status, peer_name)) = row else {
+        return invalid("not a collaborator of this desk");
+    };
+    if status != "active" {
+        return invalid("not a collaborator of this desk");
+    }
+    let key = pair_key(&secret(d)?, &public)?;
+    let text = String::from_utf8(open(&key, format!("chat:{msg}").as_bytes(), sealed)?)
+        .map_err(|_| FdError::Invalid("bad message".into()))?;
+    let now = now_millis();
+    let fresh = d.db.lock().conn().execute(
+        "INSERT OR IGNORE INTO chat_messages(msg, direction, collab_id, body, status, unread, created, updated) VALUES(?,?,?,?,?,1,?,?)",
+        params![msg, "in", cid, text, "received", now, now],
+    )? > 0;
+    if fresh {
+        let preview: String = text.chars().take(120).collect();
+        d.events.emit(Event::Share {
+            what: "chat".into(),
+            id: cid,
+            name: preview,
+            from: peer_name,
+        });
+    }
+    Ok(())
+}
+
+fn deliver_chats(d: &Desk, svc: &ShareService, now: i64) {
+    let due: Vec<(Id, String, Id, String, i64, i64, i64)> = {
+        let db = d.db.lock();
+        let Ok(mut st) = db.conn().prepare(
+            "SELECT m.id, m.msg, m.collab_id, m.body, m.attempts, m.updated, c.last_seen FROM chat_messages m
+             JOIN collaborators c ON c.id=m.collab_id
+             WHERE m.direction='out' AND m.status='queued' AND c.status='active' ORDER BY m.id",
+        ) else {
+            return;
+        };
+        st.query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+            ))
+        })
+        .map(|it| it.flatten().collect())
+        .unwrap_or_default()
+    };
+    let mut unreachable: Vec<Id> = vec![];
+    for (id, msg, cid, body, attempts, updated, last_seen) in due {
+        let wait = (2000i64 << attempts.min(5)).min(60_000);
+        if unreachable.contains(&cid)
+            || (attempts > 0 && now - updated < wait && last_seen <= updated)
+        {
+            continue;
+        }
+        let r = (|| -> Result<()> {
+            let (dev, public, addrs, _) = peer(d, cid)?;
+            let key = pair_key(&secret(d)?, &public)?;
+            let sealed = seal(&key, format!("chat:{msg}").as_bytes(), body.as_bytes())?;
+            request(
+                &addrs,
+                &json!({"kind": "chat", "from": device(d)?, "to": dev, "msg": msg, "port": svc.port.load(Ordering::Relaxed)}),
+                &sealed,
+            )?;
+            Ok(())
+        })();
+        let db = d.db.lock();
+        let _ = match &r {
+            Ok(()) => db.conn().execute(
+                "UPDATE chat_messages SET status='delivered', error=NULL, updated=? WHERE id=?",
+                params![now_millis(), id],
+            ),
+            Err(e) => db.conn().execute(
+                "UPDATE chat_messages SET attempts=attempts+1, error=?, updated=? WHERE id=?",
+                params![e.to_string(), now_millis(), id],
+            ),
+        };
+        drop(db);
+        if r.is_err() {
+            // keep the order: later messages to the same person wait for this one
+            unreachable.push(cid);
+        }
+        if r.is_ok() || attempts == 0 {
+            d.events.emit(Event::Share {
+                what: if r.is_ok() {
+                    "chat_delivered"
+                } else {
+                    "chat_failed"
+                }
+                .into(),
+                id: cid,
+                name: String::new(),
+                from: String::new(),
+            });
+        }
+    }
 }
 
 fn discovery(svc: Arc<ShareService>, sock: UdpSocket) {

@@ -32,14 +32,14 @@ public partial class MainWindow
     private string _tab = "home";
     private bool _ribbonCollapsed;
 
-    private static readonly string[] DefaultQuick = { "undo", "redo", "import", "print_desk", "preview", "split_pages" };
+    private static readonly string[] DefaultQuick = { "undo", "redo", "import", "print_desk", "preview", "split_pages", "chat" };
 
     /// <summary>Buttons of commands whose availability depends on the selection (ribbon + quick bar).</summary>
     private readonly List<(string Id, ButtonBase Button)> _stateful = new();
 
     /// <summary>Commands offered in the quick-access drop-down (like Excel's short list).</summary>
     private static readonly string[] QuickMenuIds =
-        { "undo", "redo", "import", "open", "preview", "sidebar", "print_desk", "export_pdf", "send", "collaborators", "bind", "unbind", "split_pages", "ocr", "trash", "settings", "help" };
+        { "undo", "redo", "import", "open", "preview", "sidebar", "print_desk", "export_pdf", "send", "chat", "collaborators", "bind", "unbind", "split_pages", "ocr", "trash", "settings", "help" };
 
     private const string MineGroup = "내 단축 아이콘";
 
@@ -70,7 +70,7 @@ public partial class MainWindow
         }),
         ("share", "공유", new[]
         {
-            ("보내기", new[] { "send", "open_share" }),
+            ("보내기", new[] { "send", "chat", "open_share" }),
             ("협업자", new[] { "collaborators", "invite", "redeem" }),
             ("기록", new[] { "share_in", "share_out" }),
         }),
@@ -110,6 +110,13 @@ public partial class MainWindow
             // new in this version: the preview icon joins an already customised quick bar once
             if (!_quick.Contains("preview")) _quick.Add("preview");
             SetSetting("ui.quick_preview", "1");
+            SetSetting("ui.quick", JsonSerializer.Serialize(_quick));
+        }
+        if (GetSetting("ui.quick_chat") != "1")
+        {
+            // new in this version: 채팅 joins the quick bar once
+            if (!_quick.Contains("chat")) _quick.Add("chat");
+            SetSetting("ui.quick_chat", "1");
             SetSetting("ui.quick", JsonSerializer.Serialize(_quick));
         }
         if (GetSetting("ui.quick_split_pages") != "1")
@@ -198,6 +205,7 @@ public partial class MainWindow
         D("customize", "사용자 지정", "", _ => ShowCustomize(), "빠른 실행 도구 모음과 단축 아이콘 관리");
         C("send", "보내기", "\uE724", Send_Click, "선택한 문서를 협업자에게 보내기…");
         C("open_share", "공유 파일 열기", "\uE8E5", OpenShareFile_Click, "받은 공유 파일(.fdshare) 열기…");
+        C("chat", "채팅", "\uE8BD", Chat_Click, "협업자와 채팅 — 대화하면서 문서도 보냅니다");
         C("collaborators", "협업자", "\uE716", Collaborators_Click, "협업자 · 같은 네트워크 · 주고받은 문서");
         C("invite", "이메일로 초대", "\uE715", InviteByMail_Click, "이메일로 협업자 초대…");
         C("redeem", "초대 코드 입력", "\uE77F", RedeemCode_Click, "받은 초대 코드 · 수락 코드 붙여넣기…");

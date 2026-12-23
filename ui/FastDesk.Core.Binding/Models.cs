@@ -331,6 +331,30 @@ public sealed class RemoteFolder
     public long Count { get; set; }
 }
 
+/// <summary>One line of a chat conversation: a message, or a document sent / received (share.chat_history).</summary>
+public sealed class ChatEntry
+{
+    public long Id { get; set; }
+    /// <summary>text · doc</summary>
+    public string Kind { get; set; } = "";
+    /// <summary>out · in</summary>
+    public string Direction { get; set; } = "";
+    public long CollaboratorId { get; set; }
+    public string Body { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string? Error { get; set; }
+    public long? DocId { get; set; }
+    public long Pages { get; set; }
+    public bool Unread { get; set; }
+    public long Created { get; set; }
+}
+
+public sealed class ChatUnread
+{
+    public long CollaboratorId { get; set; }
+    public int Count { get; set; }
+}
+
 public sealed class ShareItem
 {
     public long Id { get; set; }

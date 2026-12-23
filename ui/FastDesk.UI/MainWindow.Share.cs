@@ -37,6 +37,25 @@ public partial class MainWindow
     private void ShowShare(string tab = "collab") => ShareWindow.ShowFor(this, _core, ShareHost, tab);
 
     private void Collaborators_Click(object s, RoutedEventArgs e) => ShowShare();
+
+    // ------------------------------------------------------------------ chat
+
+    private ChatWindow.Host ChatHost => new(SelectedIds, ShowSharedDoc, ImportForChat, () => ShowShare());
+
+    private void ShowChat(long? with = null, bool activate = true) => ChatWindow.ShowFor(this, _core, ChatHost, with, activate);
+
+    private void Chat_Click(object s, RoutedEventArgs e) => ShowChat();
+
+    /// <summary>Files attached in a chat become documents on the 작업 공간 first, then they are sent.</summary>
+    private async Task<long[]> ImportForChat(string[] files)
+    {
+        ImportResult? r = null;
+        await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = files, folder = _sys.Workspace }),
+            L.F("{0}개 파일 가져오는 중…", files.Length));
+        if (r is null) return Array.Empty<long>();
+        if (_view == ViewKind.Folder && _folderId == _sys.Workspace) ReloadDocs();
+        return r.Ids.ToArray();
+    }
     private void InviteByMail_Click(object s, RoutedEventArgs e) => ShareWindow.InviteByMail(this, _core);
     private void RedeemCode_Click(object s, RoutedEventArgs e) => ShareWindow.RedeemCode(this, _core);
     private void ShareHistoryIn_Click(object s, RoutedEventArgs e) => ShowShare("in");
@@ -146,6 +165,13 @@ public partial class MainWindow
                 break;
             case "failed":
                 Status(L.F("{0}님이 지금 연결되어 있지 않습니다. “{1}”은(는) 연결되면 자동으로 전송됩니다.", e.From, e.Name));
+                break;
+            case "chat":
+                if (ChatWindow.IsShowing(e.Id ?? 0)) break;
+                Status(L.F("💬 {0}: {1}", e.From, e.Name));
+                FlashTaskbar();
+                // like a messenger: the conversation pops up (without taking the keyboard away)
+                if (!ChatWindow.IsOpen) ShowChat(e.Id, activate: false);
                 break;
         }
     }

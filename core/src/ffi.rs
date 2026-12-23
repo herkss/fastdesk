@@ -326,6 +326,15 @@ fn share_dispatch(d: &Arc<Desk>, m: &str, a: &str) -> Result<Value> {
             ok(r)
         }
         "import_file" => ok(share::import_file(d, std::path::Path::new(&s("path")))?),
+        // chat
+        "chat_send" => ok(share::chat_send(d, num("to")?, &s("text"))?),
+        "chat_history" => ok(share::chat_history(
+            d,
+            id()?,
+            v.get("limit").and_then(|x| x.as_u64()).unwrap_or(500) as usize,
+        )?),
+        "chat_read" => ok(share::chat_read(d, id()?)?),
+        "chat_unread" => ok(share::chat_unread(d)?),
         // shared canvas
         "shared_folders" => ok(share::shared_folders(d)?),
         "share_folder" => {

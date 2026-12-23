@@ -150,6 +150,21 @@ CREATE TABLE IF NOT EXISTS share_items(
     updated INTEGER NOT NULL,
     UNIQUE(transfer, direction, collab_id)
 );
+CREATE TABLE IF NOT EXISTS chat_messages(
+    id INTEGER PRIMARY KEY,
+    msg TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    collab_id INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT,
+    unread INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL,
+    updated INTEGER NOT NULL,
+    UNIQUE(msg, direction, collab_id)
+);
+CREATE INDEX IF NOT EXISTS chat_by_collab ON chat_messages(collab_id, created);
 CREATE TABLE IF NOT EXISTS undo_log(seq INTEGER PRIMARY KEY AUTOINCREMENT, sql TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS undo_stack(
     id INTEGER PRIMARY KEY AUTOINCREMENT,

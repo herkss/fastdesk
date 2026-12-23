@@ -180,6 +180,7 @@ public sealed class HelpWindow : Window
             "③ 초대 코드 입력 (초대를 받은 사람): 받은 메일의 코드를 복사해(메일 내용 전체도 됩니다) [초대 코드 입력…]에 붙여넣고 [수락]합니다. 초대한 사람의 FastDesk에 바로 닿으면 그 자리에서 연결이 끝납니다.",
             "바로 닿지 않으면 수락 코드(FDACC1.…)가 나옵니다. 이것을 초대한 사람에게 메일로 보내고, 초대한 사람이 [초대 코드 입력…]에 붙여넣으면 연결이 끝납니다.",
             "연결되면 \"연결됨 · 온라인\"으로 표시됩니다. 두 사람 화면의 보안 확인 코드(XXXX-XXXX-XXXX)가 같으면 안전하게 연결된 것입니다. 이후 문서 우클릭 → [보내기], 또는 폴더 우클릭 → [협업자와 이 캔버스 공유]를 쓸 수 있습니다.",
+            "채팅: 리본 [공유] → [채팅] 또는 상단 빠른 아이콘의 말풍선. 왼쪽에서 협업자를 고르고 입력한 뒤 Enter로 보냅니다(Shift+Enter 줄 바꿈). 클립 버튼이나 끌어 놓기로 캔버스의 문서·파일을 대화 중에 바로 보낼 수 있고, 주고받은 문서는 대화 안에 함께 표시됩니다(누르면 캔버스에서 보여 줌). 서버 없이 암호화되어 직접 전달되며, 상대가 꺼져 있으면 켜질 때 전달됩니다.",
         ]),
         new("작업 요령",
         [
@@ -294,6 +295,7 @@ public sealed class HelpWindow : Window
             "③ Enter invite code (the invited person): copy the code from the mail (the whole mail text works too), paste it into [Enter invite code…] and [Accept]. If the inviter's FastDesk can be reached, you are connected on the spot.",
             "If not, a reply code (FDACC1.…) appears. Send it back by e-mail; the inviter pastes it into [Enter invite code…] and the connection is complete.",
             "Once connected it shows \"Connected · online\". When the security codes (XXXX-XXXX-XXXX) on both screens match, the connection is safe. Then right-click a document → [Send], or right-click a folder → [Share this canvas with collaborators].",
+            "Chat: Share tab → Chat, or the speech bubble in the quick bar. Pick a collaborator on the left, type and press Enter (Shift+Enter for a new line). Send documents or files during the conversation with the paper-clip button or by dropping them in; documents sent either way appear in the conversation (click one to show it on the canvas). Messages go directly, encrypted, without a server, and wait if the other side is off.",
         ]),
         new("Tips",
         [
@@ -408,6 +410,7 @@ public sealed class HelpWindow : Window
             "③ 招待コードを入力 (招待された人): 届いたメールのコードをコピーし (メール全文でも可)、[招待コードを入力…] に貼り付けて [承諾] します。招待した人の FastDesk に直接届けば、その場で接続完了です。",
             "届かない場合は承諾コード (FDACC1.…) が表示されます。これを招待した人にメールで送り、招待した人が [招待コードを入力…] に貼り付けると接続完了です。",
             "接続すると「接続済み · オンライン」と表示されます。両方の画面のセキュリティ確認コード (XXXX-XXXX-XXXX) が同じなら安全に接続されています。その後は文書を右クリック → [送信]、またはフォルダーを右クリック → [このキャンバスを共同作業者と共有] が使えます。",
+            "チャット: リボン [共有] → [チャット]、またはクイック バーの吹き出し。左側で共同作業者を選び、入力して Enter で送信します (Shift+Enter で改行)。クリップのボタンやドラッグ＆ドロップで、会話中にキャンバスの文書やファイルをそのまま送れます。やり取りした文書は会話の中に表示されます (クリックするとキャンバスで表示)。サーバーを経由せず暗号化して直接届き、相手の電源が切れている場合は起動時に届きます。",
         ]),
         new("使い方のこつ",
         [
@@ -522,6 +525,7 @@ public sealed class HelpWindow : Window
             "③ Introducir código (la persona invitada): copie el código del correo (vale todo el texto), péguelo en [Introducir código de invitación…] y pulse [Aceptar]. Si se alcanza el FastDesk de quien invita, quedan conectados en el acto.",
             "Si no, aparece un código de respuesta (FDACC1.…). Envíelo por correo; quien invitó lo pega en [Introducir código de invitación…] y la conexión se completa.",
             "Conectados, se muestra \"Conectado · en línea\". Si los códigos de seguridad (XXXX-XXXX-XXXX) de ambas pantallas coinciden, la conexión es segura. Después: clic derecho en un documento → [Enviar], o en una carpeta → [Compartir este lienzo con colaboradores].",
+            "Chat: pestaña Compartir → Chat, o el globo de la barra rápida. Elija un colaborador a la izquierda, escriba y pulse Intro (Mayús+Intro para una nueva línea). Envíe documentos o archivos durante la conversación con el botón del clip o arrastrándolos; los documentos intercambiados aparecen en la conversación (haga clic para verlos en el lienzo). Los mensajes van directos y cifrados, sin servidor, y esperan si el otro equipo está apagado.",
         ]),
         new("Consejos",
         [
@@ -636,6 +640,7 @@ public sealed class HelpWindow : Window
             "③ 输入邀请码（被邀请的人）：复制邮件中的邀请码（整封邮件内容也可以），粘贴到 [输入邀请码…] 并点击 [接受]。如果能直接连上邀请人的 FastDesk，当场即完成连接。",
             "如果连不上，会显示回复码 (FDACC1.…)。请用邮件发回给邀请人，邀请人将其粘贴到 [输入邀请码…] 即完成连接。",
             "连接后显示“已连接 · 在线”。双方屏幕上的安全确认码 (XXXX-XXXX-XXXX) 相同即表示连接安全。之后可右键单击文档 → [发送]，或右键单击文件夹 → [与协作者共享此画布]。",
+            "聊天：功能区 [共享] → [聊天]，或快速工具栏中的对话气泡。在左侧选择协作者，输入后按 Enter 发送（Shift+Enter 换行）。对话中可通过回形针按钮或拖放直接发送画布上的文档或文件，往来的文档会显示在对话中（单击即可在画布上显示）。消息不经过服务器，加密后直接送达；对方关机时，会在开机后送达。",
         ]),
         new("使用技巧",
         [
