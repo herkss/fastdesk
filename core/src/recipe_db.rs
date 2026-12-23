@@ -631,6 +631,16 @@ impl RecipeDb {
                 set.insert(b);
             }
         }
+        // The viewer's stamp library (setting `stamps.library`: [{ "blob": … }, …]) keeps its images.
+        if let Some(lib) = self.setting("stamps.library")? {
+            if let Ok(serde_json::Value::Array(items)) = serde_json::from_str(&lib) {
+                for it in items {
+                    if let Some(b) = it.get("blob").and_then(|b| b.as_str()) {
+                        set.insert(b.to_string());
+                    }
+                }
+            }
+        }
         Ok(set)
     }
 

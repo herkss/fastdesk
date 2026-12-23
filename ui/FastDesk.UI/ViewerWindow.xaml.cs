@@ -58,6 +58,7 @@ public partial class ViewerWindow : Window
             tb.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowToolOptions(t, tb); };
         }
         BuildPropsBar();
+        InitStampBar();
         Canvas.CropRequested += r => Run(() => _core.Do("pages.crop", new { id = CurrentPage.Id, crop = r }), reload: true);
         Canvas.ZoomChanged += z => ZoomLabel.Text = $"{z * 100:0}%";
         Canvas.FlipRequested += d => { if (_current + d >= 0 && _current + d < _pages.Count) GoTo(_current + d); };
@@ -85,6 +86,7 @@ public partial class ViewerWindow : Window
         {
             case "tile_ready" when e.Blob is not null:
                 _tiles.OnTileReady(e.Blob, e.Page ?? 0);
+                if (_stampPending.Remove(e.Blob)) BuildStampBar();
                 if (e.Level == 0) UpdateThumbs();
                 Canvas.InvalidateVisual();
                 break;
@@ -188,6 +190,15 @@ public partial class ViewerWindow : Window
     {
         if (e.OriginalSource is TextBox) return;
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        // Ctrl+V with a picture on the clipboard: make it a stamp (an annotation copied in the
+        // viewer still pastes as before, unless a stamp tool is active)
+        if (ctrl && e.Key == Key.V && (Canvas.Tool is Tool.Stamp or Tool.ImageStamp || !PageCanvas.HasClipboard)
+            && StampLibrary.ClipboardImage() is { } picture)
+        {
+            e.Handled = true;
+            NewStamp(picture, null);
+            return;
+        }
         switch (e.Key)
         {
             case Key.PageDown: GoTo(_current + 1); e.Handled = true; break;
@@ -338,6 +349,7 @@ public partial class ViewerWindow : Window
         Canvas.Tool = t;
         if (changed || PropsBar.Children.Count == 0) BuildPropsBar();
         foreach (var tb in ToolBar.Children.OfType<ToggleButton>()) tb.IsChecked = (string)tb.Tag == t.ToString();
+        UpdateStampHighlight();
         Hint.Text = t switch
         {
             Tool.Select => L.T("클릭: 선택 · 드래그: 이동 · 더블클릭: 편집 · Del: 삭제 · 우클릭: 메뉴"),
@@ -454,7 +466,10 @@ public partial class ViewerWindow : Window
         }
         if (t == Tool.ImageStamp)
         {
-            var pick = new Button { Style = (Style)FindResource("ToolButton"), Content = L.T("도장 이미지…") };
+            var paste = new Button { Style = (Style)FindResource("ToolButton"), Content = L.T("그림 붙여넣기 (Ctrl+V)"), ToolTip = L.T("복사한 그림을 도장으로 등록") };
+            paste.Click += (_, _) => PasteStamp();
+            PropsBar.Children.Add(paste);
+            var pick = new Button { Style = (Style)FindResource("ToolButton"), Content = L.T("파일에서…"), ToolTip = L.T("그림 파일을 도장으로 등록") };
             pick.Click += (_, _) => PickStampImage();
             PropsBar.Children.Add(pick);
         }
@@ -590,14 +605,8 @@ public partial class ViewerWindow : Window
 
     private void PickStampImage()
     {
-        if (PickFile(L.T("이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif")) is not { } path) return;
-        try
-        {
-            var r = _core.CallRaw("blobs.put_image", new { path })!;
-            Canvas.StampImageBlob = r["blob"]!.GetValue<string>();
-            Canvas.StampImageAspect = (float)(r["width"]!.GetValue<double>() / Math.Max(1, r["height"]!.GetValue<double>()));
-            SetTool(Tool.ImageStamp);
-        }
-        catch (CoreException ex) { MessageBox.Show(this, ex.Message); }
+        if (PickFile(L.T("이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp")) is not { } path) return;
+        if (StampLibrary.FromFile(path) is { } img) NewStamp(img, System.IO.Path.GetFileNameWithoutExtension(path));
+        else MessageBox.Show(this, L.T("그림을 읽을 수 없습니다."), "FastDesk");
     }
 }

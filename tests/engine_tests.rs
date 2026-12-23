@@ -1239,3 +1239,35 @@ fn blank_document_has_the_chosen_paper_size() {
         .create_blank("x", (1.0, 1.0), 1, &ImportOptions::default())
         .is_err());
 }
+
+#[test]
+fn stamp_library_images_survive_garbage_collection() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let kept = desk
+        .blobs
+        .put_bytes(b"stamp image kept by the library")
+        .unwrap()
+        .sha256;
+    let loose = desk
+        .blobs
+        .put_bytes(b"an image nobody uses")
+        .unwrap()
+        .sha256;
+    desk.db
+        .lock()
+        .set_setting(
+            "stamps.library",
+            &format!(r#"[{{"id":"a","name":"내 도장","blob":"{kept}","w":120,"h":120}}]"#),
+        )
+        .unwrap();
+    desk.collect_garbage().unwrap();
+    assert!(
+        desk.blobs.contains(&kept),
+        "a library stamp keeps its image"
+    );
+    assert!(
+        !desk.blobs.contains(&loose),
+        "unused images are still collected"
+    );
+}

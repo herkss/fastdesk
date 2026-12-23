@@ -42,6 +42,9 @@ public sealed class PageCanvas : SKElement
     private Annotation? _override;
     private static Annotation? _clipboard;
 
+    /// <summary>An annotation was copied / cut (Ctrl+V pastes it rather than a picture).</summary>
+    public static bool HasClipboard => _clipboard is not null;
+
     public event Action? AnnotationsChanged;
     public event Action<CropRect>? CropRequested;
     public event Action<float>? ZoomChanged;

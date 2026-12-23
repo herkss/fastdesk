@@ -58,6 +58,17 @@
             </DockPanel>
         </Border>
 
+        <!-- stamp library: built-in and registered picture stamps as preview icons; click one to stamp -->
+        <Border x:Name="StampBarHost" DockPanel.Dock="Top" Background="{DynamicResource ToolbarBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,0,0,1" AllowDrop="True">
+            <DockPanel Margin="8,3">
+                <TextBlock DockPanel.Dock="Left" Text="도장" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0,10,0" Foreground="{DynamicResource TextSecondary}" />
+                <StackPanel x:Name="StampActions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" />
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="StampStrip" Orientation="Horizontal" VerticalAlignment="Center" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="180" MinWidth="120" />

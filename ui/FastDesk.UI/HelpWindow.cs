@@ -139,6 +139,7 @@ public sealed class HelpWindow : Window
         [
             "회전, 크롭, 페이지 삽입·교체·삭제·추출, 현재 페이지부터 분할, 페이지 번호를 넣을 수 있습니다. 왼쪽 썸네일을 끌어 순서를 바꿉니다.",
             "아래 도구: 포스트잇, 형광펜, 텍스트, 사각형·원·직선·화살표, 도장(결재·날짜·이미지), 흰색 마스킹.",
+            "도장 줄(위쪽 바로 아래): 모든 도장이 미리보기 아이콘으로 나열되어, 누르면 바로 그 도장으로 찍을 수 있습니다. 도장·서명 그림을 복사한 뒤 뷰어에서 Ctrl+V(또는 [붙여넣기])를 누르면 흰 배경을 투명하게 다듬어 새 도장으로 등록됩니다. [추가…]나 그림 파일 끌어 놓기로도 등록하고, 아이콘 우클릭으로 이름 바꾸기·삭제합니다.",
             "텍스트 도구: 페이지를 클릭하면 그 자리에 커서가 깜빡이고 바로 입력됩니다. Enter = 적용, Shift+Enter = 줄바꿈, Esc = 취소. 휠을 페이지 끝까지 내리면 다음 페이지로(위로 올리면 이전 페이지로) 넘어가고, Ctrl+휠은 확대/축소입니다.",
             "주석은 원본 위에 겹쳐지는 층이라 언제든 이동·수정·삭제할 수 있고, Ctrl+Z / Ctrl+Y로 되돌립니다.",
         ]),
@@ -254,6 +255,7 @@ public sealed class HelpWindow : Window
         [
             "Rotate, crop, insert / replace / delete / extract pages, split from the current page and add page numbers. Drag thumbnails on the left to reorder.",
             "Tools: sticky note, highlighter, text, rectangle / ellipse / line / arrow, stamps (approval, date, image) and white masking.",
+            "Stamp bar (just below the top bar): every stamp is listed as a preview icon; click one to stamp with it right away. Copy a seal or signature picture and press Ctrl+V in the viewer (or Paste) to register it as a new stamp, with its white background made transparent. Add… or dropping a picture file works too; right-click an icon to rename or remove it.",
             "Text tool: click the page and type right there (a caret blinks where you clicked). Enter = apply, Shift+Enter = new line, Esc = cancel. Scrolling past the end of a page turns to the next one (up: the previous one); Ctrl+wheel zooms.",
             "Annotations are a layer over the original, so they can always be moved, edited or deleted; Ctrl+Z / Ctrl+Y undo and redo.",
         ]),
@@ -369,6 +371,7 @@ public sealed class HelpWindow : Window
         [
             "回転、トリミング、ページの挿入・置換・削除・抽出、現在のページからの分割、ページ番号の追加ができます。左のサムネイルをドラッグして順序を変えます。",
             "ツール: 付箋、蛍光ペン、テキスト、四角形・楕円・直線・矢印、スタンプ (承認・日付・画像)、ホワイトマスク。",
+            "スタンプ バー (上部バーのすぐ下): すべてのスタンプがプレビュー アイコンで並び、クリックするとすぐそのスタンプを押せます。印鑑やサインの画像をコピーしてビューアーで Ctrl+V (または [貼り付け]) を押すと、白い背景を透明にして新しいスタンプとして登録されます。[追加…] や画像ファイルのドロップでも登録でき、アイコンを右クリックすると名前の変更・削除ができます。",
             "テキストツール: ページをクリックするとその位置でカーソルが点滅し、そのまま入力できます。Enter = 確定、Shift+Enter = 改行、Esc = 取消。ホイールでページの端を越えると次のページへ (上へは前のページへ)、Ctrl+ホイールで拡大/縮小。",
             "注釈は原本の上に重なるレイヤーなので、いつでも移動・修正・削除でき、Ctrl+Z / Ctrl+Y で元に戻せます。",
         ]),
@@ -484,6 +487,7 @@ public sealed class HelpWindow : Window
         [
             "Gire, recorte, inserte / reemplace / elimine / extraiga páginas, divida desde la página actual y añada números de página. Arrastre las miniaturas para reordenar.",
             "Herramientas: nota adhesiva, resaltador, texto, rectángulo / elipse / línea / flecha, sellos (aprobación, fecha, imagen) y enmascarado blanco.",
+            "Barra de sellos (justo debajo de la barra superior): todos los sellos aparecen como iconos de vista previa; haga clic en uno para sellar con él. Copie una imagen de sello o firma y pulse Ctrl+V en el visor (o Pegar) para registrarla como sello nuevo, con el fondo blanco transparente. También con Añadir… o arrastrando un archivo de imagen; clic derecho en un icono para cambiar el nombre o quitarlo.",
             "Herramienta de texto: haga clic en la página y escriba allí mismo (el cursor parpadea donde hizo clic). Intro = aplicar, Mayús+Intro = nueva línea, Esc = cancelar. Al desplazar más allá del final de una página pasa a la siguiente (hacia arriba: la anterior); Ctrl+rueda hace zoom.",
             "Las anotaciones son una capa sobre el original: se pueden mover, editar o eliminar en cualquier momento; Ctrl+Z / Ctrl+Y deshacen y rehacen.",
         ]),
@@ -599,6 +603,7 @@ public sealed class HelpWindow : Window
         [
             "可旋转、裁剪、插入 / 替换 / 删除 / 提取页面，从当前页拆分，以及添加页码。拖动左侧缩略图可调整顺序。",
             "工具：便利贴、荧光笔、文本、矩形 / 椭圆 / 直线 / 箭头、印章（审批、日期、图像）、白色遮盖。",
+            "印章栏（顶部栏正下方）：所有印章都以预览图标列出，单击即可直接盖章。复制印章或签名图片后在查看器中按 Ctrl+V（或 [粘贴]），即可将其白色背景设为透明并登记为新印章。也可通过 [添加…] 或拖放图片文件登记；右键单击图标可重命名或删除。",
             "文本工具：在页面上单击，光标在该处闪烁，直接输入即可。Enter = 应用，Shift+Enter = 换行，Esc = 取消。滚轮滚过页面末尾会翻到下一页（向上则上一页），Ctrl+滚轮缩放。",
             "注释是覆盖在原件上的图层，随时可以移动、修改或删除；Ctrl+Z / Ctrl+Y 撤销和重做。",
         ]),
