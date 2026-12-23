@@ -54,6 +54,13 @@
                     <Border Style="{StaticResource VSep}" />
                     <Button Style="{StaticResource ToolButton}" Content="#  번호" Click="Numbering_Click" ToolTip="페이지 번호" />
                     <Button Style="{StaticResource ToolButton}" Content="OCR" Click="Ocr_Click" ToolTip="텍스트 인식" />
+                    <Border Style="{StaticResource VSep}" />
+                    <Button Style="{StaticResource ToolButton}" Click="AnchorPage_Click" ToolTip="이 페이지 앙카 산출 (aiwa)">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8EF;" /><TextBlock Style="{StaticResource ToolLabel}" Text="앙카 산출" /></StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ToolButton}" Click="SleevePage_Click" ToolTip="이 페이지 스리브 산출 (aiwa)">
+                        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8EF;" /><TextBlock Style="{StaticResource ToolLabel}" Text="스리브 산출" /></StackPanel>
+                    </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -159,6 +166,9 @@
                             <ToggleButton Style="{StaticResource ToolToggle}" Tag="Crop" Click="Tool_Click" ToolTip="영역 크롭">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE7A8;" />
                             </ToggleButton>
+                            <Button x:Name="ShowStampBarButton" Style="{StaticResource ToolButton}" Click="ShowStampBar_Click" Visibility="Collapsed" ToolTip="숨긴 도장 줄을 다시 보입니다">
+                                <StackPanel Orientation="Horizontal"><TextBlock Text="印" FontSize="13" VerticalAlignment="Center" /><TextBlock Style="{StaticResource ToolLabel}" Text="도장 줄 보이기" /></StackPanel>
+                            </Button>
                             <ToggleButton Style="{StaticResource ToolToggle}" Tag="Region" Click="Tool_Click" ToolTip="영역 선택 → Ctrl+C 복사 · 다른 문서에서 Ctrl+V 붙여넣기">
                                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8B3;" /><TextBlock Style="{StaticResource ToolLabel}" Text="영역 복사" /></StackPanel>
                             </ToggleButton>

@@ -809,8 +809,12 @@ public partial class MainWindow : Window
     private void OpenCount(string mode)
     {
         if (Desk.SelectedDocs.FirstOrDefault() is not { } doc) { Status(L.T("산출할 도면 PDF를 선택하세요.")); return; }
-        AnchorWindow.Open(this, _core, new AnchorWindow.Host(PlaceCountReport), doc, mode);
+        OpenCount(doc, mode, null);
     }
+
+    /// <summary>Count a document (from the viewer: starting on that page, 1-based).</summary>
+    public void OpenCount(DeskDocument doc, string mode, int? page) =>
+        AnchorWindow.Open(this, _core, new AnchorWindow.Host(PlaceCountReport), doc, mode, page);
 
     /// <summary>A finished count (PDF report) goes onto the current desk as a document.</summary>
     private async Task PlaceCountReport(string pdf, string name)

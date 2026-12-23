@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -57,7 +58,66 @@ public partial class ViewerWindow
             foreach (var f in files.Where(StampLibrary.IsImageFile))
                 if (StampLibrary.FromFile(f) is { } img) NewStamp(img, System.IO.Path.GetFileNameWithoutExtension(f));
         };
+        StampBarHost.MouseRightButtonUp += (_, e) => { e.Handled = true; BarMenu(); };
+        ApplyStampBarVisible(Setting("viewer.stamp_bar") != "hidden");
         BuildStampBar();
+    }
+
+    private string? Setting(string key)
+    {
+        try { return _core.Call<string?>("settings.get", new { key }); }
+        catch (CoreException) { return null; }
+    }
+
+    private void SetSetting(string key, string value)
+    {
+        try { _core.Do("settings.set", new { key, value }); } catch (CoreException) { }
+    }
+
+    // ------------------------------------------------------------------ show / hide the bar
+
+    private void ApplyStampBarVisible(bool on)
+    {
+        StampBarHost.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ShowStampBarButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void SetStampBarVisible(bool on)
+    {
+        ApplyStampBarVisible(on);
+        SetSetting("viewer.stamp_bar", on ? "shown" : "hidden");
+        Hint.Text = on ? "" : L.T("도장 줄을 숨겼습니다 — 아래 도구 줄의 [도장 줄 보이기]로 다시 볼 수 있습니다");
+    }
+
+    private void ShowStampBar_Click(object s, RoutedEventArgs e) => SetStampBarVisible(true);
+
+    /// <summary>Built-in stamps the user removed from the bar (setting stamps.hidden).</summary>
+    private HashSet<string> HiddenBuiltIns()
+    {
+        try { return System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(Setting("stamps.hidden") ?? "[]") ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
+
+    private void SetHiddenBuiltIns(HashSet<string> h) => SetSetting("stamps.hidden", System.Text.Json.JsonSerializer.Serialize(h));
+
+    private MenuItem MenuEntry(string text, string glyph, Action run, string? gesture = null)
+    {
+        var mi = new MenuItem { Header = L.T(text), Icon = MainWindow.MenuIcon(glyph), InputGestureText = gesture ?? "" };
+        mi.Click += (_, _) => run();
+        return mi;
+    }
+
+    /// <summary>Right-click on the bar itself (not on a stamp).</summary>
+    private void BarMenu()
+    {
+        var m = new ContextMenu();
+        m.Items.Add(MenuEntry("붙여넣기", "\uE77F", PasteStamp, "Ctrl+V"));
+        m.Items.Add(MenuEntry("추가…", "\uE710", PickStampImage));
+        if (HiddenBuiltIns().Count > 0)
+            m.Items.Add(MenuEntry("삭제한 기본 도장 다시 보이기", "\uE7A7", () => { SetHiddenBuiltIns(new()); BuildStampBar(); }));
+        m.Items.Add(new Separator());
+        m.Items.Add(MenuEntry("도장 줄 숨기기", "\uE8F5", () => SetStampBarVisible(false)));
+        m.IsOpen = true;
     }
 
     private void BuildStampBar()
@@ -66,8 +126,10 @@ public partial class ViewerWindow
         StampStrip.Children.Clear();
         _stampTiles.Clear();
         var st = Canvas.Styles[Tool.Stamp];
+        var hidden = HiddenBuiltIns();
         foreach (var (tag, label) in ToolOptions.StampStyles)
         {
+            if (hidden.Contains(tag)) continue;
             string text = tag switch
             {
                 "date" => DateTime.Now.ToString("yyyy-MM-dd"),
@@ -77,13 +139,10 @@ public partial class ViewerWindow
             };
             var tile = Tile("b:" + tag, BuiltInPreview(text, st.Color), L.T(label));
             var t = tag;
-            tile.MouseLeftButtonUp += (_, _) =>
-            {
-                Canvas.Styles[Tool.Stamp].StampStyle = t;
-                SetTool(Tool.Stamp);
-                BuildPropsBar();
-                UpdateStampHighlight();
-            };
+            tile.MouseLeftButtonUp += (_, _) => UseBuiltIn(t);
+            var lb = label;
+            tile.MouseRightButtonUp += (_, e) => { e.Handled = true; BuiltInMenu(t, lb, tile); };
+            tile.ToolTip = L.T(label) + "\n" + L.T("우클릭: 수정 · 삭제");
             StampStrip.Children.Add(tile);
         }
         if (_stamps.Count > 0)
@@ -115,6 +174,39 @@ public partial class ViewerWindow
             StampStrip.Children.Add(hint);
         }
         UpdateStampHighlight();
+    }
+
+    private void UseBuiltIn(string tag)
+    {
+        Canvas.Styles[Tool.Stamp].StampStyle = tag;
+        SetTool(Tool.Stamp);
+        BuildPropsBar();
+        UpdateStampHighlight();
+    }
+
+    /// <summary>Right-click on a built-in stamp: edit its look (colour, text, date) or take it off the bar.</summary>
+    private void BuiltInMenu(string tag, string label, FrameworkElement anchor)
+    {
+        var m = new ContextMenu { PlacementTarget = anchor };
+        m.Items.Add(new MenuItem { Header = L.T(label), IsEnabled = false });
+        m.Items.Add(MenuEntry("수정…", "\uE70F", () =>
+        {
+            UseBuiltIn(tag);
+            var sheet = ToolOptions.Build(Tool.Stamp, Canvas.Styles[Tool.Stamp], () => { BuildPropsBar(); Canvas.InvalidateVisual(); }, null, L.F("{0} 수정", L.T(label)));
+            ToolOptions.Show(anchor, sheet, PlacementMode.Bottom, () => { ToolStyle.Save(_core, Canvas.Styles); BuildStampBar(); });
+        }));
+        m.Items.Add(MenuEntry("삭제 (도장 줄에서 빼기)", "\uE74D", () =>
+        {
+            var h = HiddenBuiltIns();
+            h.Add(tag);
+            SetHiddenBuiltIns(h);
+            if (Canvas.Tool == Tool.Stamp && Canvas.Styles[Tool.Stamp].StampStyle == tag) SetTool(Tool.Select);
+            BuildStampBar();
+            Hint.Text = L.T("도장 줄 빈 곳을 우클릭 → [삭제한 기본 도장 다시 보이기]로 되돌릴 수 있습니다");
+        }));
+        m.Items.Add(new Separator());
+        m.Items.Add(MenuEntry("도장 줄 숨기기", "\uE8F5", () => SetStampBarVisible(false)));
+        m.IsOpen = true;
     }
 
     private Border Tile(string key, FrameworkElement content, string tip)
@@ -204,7 +296,17 @@ public partial class ViewerWindow
             StampLibrary.Save(_core, list);
             BuildStampBar();
         };
-        var remove = new MenuItem { Header = L.T("도장 목록에서 삭제"), Icon = MainWindow.MenuIcon("") };
+        var picture = new MenuItem { Header = L.T("그림 바꾸기"), Icon = MainWindow.MenuIcon("\uE70F") };
+        picture.Items.Add(MenuEntry("복사한 그림으로", "\uE77F", () =>
+        {
+            if (StampLibrary.ClipboardImage() is { } img) ReplaceStamp(s, img);
+            else MessageBox.Show(this, L.T("클립보드에 그림이 없습니다.\n도장이나 서명 그림을 복사(Ctrl+C)한 뒤 다시 눌러 주세요."), "FastDesk");
+        }));
+        picture.Items.Add(MenuEntry("파일에서…", "\uE8E5", () =>
+        {
+            if (PickFile(L.T("이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp")) is { } path && StampLibrary.FromFile(path) is { } img) ReplaceStamp(s, img);
+        }));
+        var remove = new MenuItem { Header = L.T("도장 목록에서 삭제"), Icon = MainWindow.MenuIcon("\uE74D") };
         remove.Click += (_, _) =>
         {
             // pages already stamped keep their picture; only the library entry goes
@@ -215,7 +317,10 @@ public partial class ViewerWindow
             BuildStampBar();
         };
         m.Items.Add(rename);
+        m.Items.Add(picture);
         m.Items.Add(remove);
+        m.Items.Add(new Separator());
+        m.Items.Add(MenuEntry("도장 줄 숨기기", "\uE8F5", () => SetStampBarVisible(false)));
         m.IsOpen = true;
     }
 
@@ -234,6 +339,27 @@ public partial class ViewerWindow
         {
             var img = Downscale(StampLibrary.Prepare(picture, answer.ClearWhite), StampMaxPx);
             var entry = StampLibrary.Add(_core, img, answer.Name);
+            BuildStampBar();
+            UseStamp(entry);
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "FastDesk"); }
+    }
+
+    /// <summary>A registered stamp gets a new picture (same place in the bar, same name unless changed).</summary>
+    private void ReplaceStamp(StampEntry s, BitmapSource picture)
+    {
+        if (StampLibrary.AskNew(this, picture, s.Name) is not { } answer) return;
+        try
+        {
+            var img = Downscale(StampLibrary.Prepare(picture, answer.ClearWhite), StampMaxPx);
+            var added = StampLibrary.Add(_core, img, answer.Name);
+            // the new picture takes the old entry's place
+            var list = StampLibrary.Load(_core);
+            list.RemoveAll(x => x.Id == added.Id);
+            int i = list.FindIndex(x => x.Id == s.Id);
+            var entry = s with { Name = answer.Name, Blob = added.Blob, W = added.W, H = added.H };
+            if (i >= 0) list[i] = entry; else list.Add(entry);
+            StampLibrary.Save(_core, list);
             BuildStampBar();
             UseStamp(entry);
         }

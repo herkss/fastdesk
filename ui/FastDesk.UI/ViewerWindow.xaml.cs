@@ -573,6 +573,10 @@ public partial class ViewerWindow : Window
         Item(pages, "선택 페이지 삭제", () => DeletePages_Click(this, e));
         Item(m, "페이지 번호", () => Numbering_Click(this, e));
         Item(m, "텍스트 인식 (OCR)", () => Ocr_Click(this, e));
+        var calc = Sub("도면 산출 (aiwa)");
+        calc.Icon = MainWindow.MenuIcon("\uE8EF");
+        Item(calc, "이 페이지 앙카 산출…", () => CountPage("anchor"));
+        Item(calc, "이 페이지 스리브 산출…", () => CountPage("sleeve"));
         Item(m, "페이지 텍스트 복사", CopyPageText);
         Item(m, "페이지를 이미지로 저장…", SavePageImage);
         Sep();
@@ -581,6 +585,18 @@ public partial class ViewerWindow : Window
         Sep();
         Item(m, "PDF 내보내기", () => ExportPdf_Click(this, e));
         m.IsOpen = true;
+    }
+
+    // ------------------------------------------------------------------ 앙카 / 스리브 산출 of this page
+
+    private void AnchorPage_Click(object s, RoutedEventArgs e) => CountPage("anchor");
+    private void SleevePage_Click(object s, RoutedEventArgs e) => CountPage("sleeve");
+
+    private void CountPage(string mode)
+    {
+        if (Owner is not MainWindow main) return;
+        try { main.OpenCount(_core.Document(_docId), mode, _current + 1); }
+        catch (CoreException ex) { MessageBox.Show(this, ex.Message, "FastDesk"); }
     }
 
     private void CopyPageText()

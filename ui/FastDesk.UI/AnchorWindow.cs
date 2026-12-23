@@ -33,14 +33,17 @@ public sealed class AnchorWindow : Window
     private readonly string _work = Path.Combine(Path.GetTempPath(), "FastDeskAnchor", Guid.NewGuid().ToString("N"));
     private readonly WebView2 _web = new();
 
-    public static void Open(Window owner, FastDeskCore core, Host host, DeskDocument doc, string mode)
+    public static void Open(Window owner, FastDeskCore core, Host host, DeskDocument doc, string mode, int? page = null)
     {
-        var w = new AnchorWindow(core, host, doc, mode) { Owner = owner };
+        var w = new AnchorWindow(core, host, doc, mode, page) { Owner = owner };
         w.Show();
     }
 
-    private AnchorWindow(FastDeskCore core, Host host, DeskDocument doc, string mode)
+    private readonly int? _page;
+
+    private AnchorWindow(FastDeskCore core, Host host, DeskDocument doc, string mode, int? page)
     {
+        _page = page;
         _core = core;
         _host = host;
         _docId = doc.Id;
@@ -64,7 +67,7 @@ public sealed class AnchorWindow : Window
     }
 
     private void UpdateTitle() =>
-        Title = $"{(_mode == "sleeve" ? L.T("스리브 산출") : L.T("앙카 산출"))} — {_name}";
+        Title = $"{(_mode == "sleeve" ? L.T("스리브 산출") : L.T("앙카 산출"))} — {_name}{(_page is { } p ? " · " + L.F("{0}쪽", p) : "")}";
 
     private async Task Start()
     {
@@ -156,6 +159,7 @@ public sealed class AnchorWindow : Window
                     ["theme"] = Themes.Current.Dark ? "dark" : "light",
                     ["samples"] = samples,
                     ["engine"] = engine,
+                    ["only"] = _page ?? 0, // the viewer's page: counted first (all pages are still listed)
                 };
                 await cw.ExecuteScriptAsync($"fdInit({init.ToJsonString()})");
                 break;

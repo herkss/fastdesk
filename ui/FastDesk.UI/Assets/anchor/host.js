@@ -27,7 +27,10 @@
       wallRef: '스리브 도면에서 잴 수 없는 벽두께는 앙카 복도({0}쪽)에서 쟀습니다',
       tri: '3회 확인: 기준({0}) {1} / 최소({2}) {3} / 최대({4}) {5} / 확인 {6}', triSame: '3회 모두 일치', triVague: '애매한 곳 {0}곳 (세었음 · 그림의 번호 사각형)',
       triNone: '3회 확인: 없음 (글자로 센 도면은 모양을 비교하지 않습니다)', textCheck: '글자 확인: 글자로 센 {0} / 확인 {1} · 세지 않은 φ 글자 {2}곳 (미확인 {3})',
-      countIt: '세기', dropIt: '빼기', range: '범위', file: '파일', samples: '견본 {0}개 (이 PC)', hand: '손으로 고친 곳 {0}', engine: 'aiwa 산출 엔진 {0}'
+      jww: 'JWW·DXF 대조…', jwwPdf: 'PDF', cadDiff: '차', cadSame: '{0}: PDF와 일치', cadDiffN: '{0}: PDF와 다른 곳 {1}곳 (검은 큰 동그라미)',
+      cadShow: '{0} 그림 보기', pdfShow: 'PDF 그림 보기', cadClear: '대조 해제', cadCant: '{0}을(를) 읽을 수 없습니다: ', cadCantCount: '{0}로 셀 수 없습니다: ',
+      cadInfo: '{0}: {1} (선 {2} · 원호 {3} · 글자 {4})', cadFirst: '먼저 PDF를 세어야 대조할 수 있습니다.', allSame: '【모두 일치】',
+      allPages: '다른 페이지도 찾기…', countIt: '세기', dropIt: '빼기', range: '범위', file: '파일', samples: '견본 {0}개 (이 PC)', hand: '손으로 고친 곳 {0}', engine: 'aiwa 산출 엔진 {0}'
     },
     ja: {
       anchor: 'アンカー算出', sleeve: 'スリーブ算出', page: 'ページ', recount: 'もう一度 数える', copy: '表を 複写', print: '印刷',
@@ -46,7 +49,10 @@
       wallRef: 'スリーブ図で 測れない 壁厚は アンカー伏図（{0} ページ）で 測定',
       tri: '3 回 確認: 基準({0}) {1} / 最小({2}) {3} / 最大({4}) {5} / 確認 {6}', triSame: '3 回とも 一致', triVague: 'あいまい {0} か所（数えて います・図の 番号の 四角）',
       triNone: '3 回 確認: なし（文字で 数えた 図面は 形を 比べないので 確認 しません）', textCheck: '文字 確認: 文字で 数えた {0} / 確認 {1} · 数えない φ の 文字 {2} か所（未確認 {3}）',
-      countIt: '数える', dropIt: '外す', range: '範囲', file: 'ファイル', samples: '見本 {0} 個（この PC）', hand: '手直し {0}', engine: 'aiwa 算出エンジン {0}'
+      jww: 'JWW・DXF と 比べる…', jwwPdf: 'PDF', cadDiff: '差', cadSame: '{0}: PDF と 一致', cadDiffN: '{0}: PDF と 違う {1} か所（黒の 大きい 丸）',
+      cadShow: '{0} の 図を 見る', pdfShow: 'PDF の 図を 見る', cadClear: '比べるのを やめる', cadCant: '{0} を 読めません: ', cadCantCount: '{0} で 数えられません: ',
+      cadInfo: '{0}: {1}（線 {2}・円弧 {3}・文字 {4}）', cadFirst: '先に PDF を 数えてください', allSame: '【すべて 一致】',
+      allPages: '他の ページも 探す…', countIt: '数える', dropIt: '外す', range: '範囲', file: 'ファイル', samples: '見本 {0} 個（この PC）', hand: '手直し {0}', engine: 'aiwa 算出エンジン {0}'
     },
     en: {
       anchor: 'Anchor count', sleeve: 'Sleeve count', page: 'Page', recount: 'Count again', copy: 'Copy table', print: 'Print',
@@ -65,7 +71,10 @@
       wallRef: 'Walls not measurable on the sleeve drawing were measured on the anchor plan (page {0})',
       tri: '3-pass check: base({0}) {1} / min({2}) {3} / max({4}) {5} / checked {6}', triSame: 'all 3 agree', triVague: '{0} uncertain (counted; numbered squares)',
       triNone: '3-pass check: none (drawings counted from texts are not compared by shape)', textCheck: 'Text check: counted {0} / checked {1} · φ texts not counted {2} (open {3})',
-      countIt: 'Count', dropIt: 'Remove', range: 'Range', file: 'File', samples: '{0} samples (this PC)', hand: '{0} hand corrections', engine: 'aiwa engine {0}'
+      jww: 'Compare JWW / DXF…', jwwPdf: 'PDF', cadDiff: 'Diff', cadSame: '{0}: same as the PDF', cadDiffN: '{0}: {1} differences from the PDF (big black circles)',
+      cadShow: 'Show the {0} drawing', pdfShow: 'Show the PDF drawing', cadClear: 'Stop comparing', cadCant: 'Cannot read the {0}: ', cadCantCount: 'Cannot count with the {0}: ',
+      cadInfo: '{0}: {1} (lines {2} · arcs {3} · texts {4})', cadFirst: 'Count the PDF first.', allSame: '[All agree]',
+      allPages: 'Look in other pages…', countIt: 'Count', dropIt: 'Remove', range: 'Range', file: 'File', samples: '{0} samples (this PC)', hand: '{0} hand corrections', engine: 'aiwa engine {0}'
     }
   };
   var lang = 'ko', S = T.ko;
@@ -73,7 +82,8 @@
 
   // ------------------------------------------------------------------ state
   var st = { mode: 'anchor', file: '', bytes: null, pages: [], page: null, x0: '', x1: '', y0: '', y1: '', result: null, key: '',
-             adds: [], dels: [], ok: {}, samples: [], busy: null, engine: '' };
+             adds: [], dels: [], ok: {}, samples: [], busy: null, engine: '', only: 0,
+             cad: null /* {file, info, res, err, show} */ };
   var $ = function (id) { return document.getElementById(id); };
   var sleeve = function () { return st.mode === 'sleeve'; };
   function mine() { return st.samples.filter(function (s) { return (s.mode === 'sleeve') === sleeve(); }); }
@@ -89,6 +99,7 @@
     st.file = o.file || '';
     st.samples = Array.isArray(o.samples) ? o.samples : [];
     st.engine = o.engine || '';
+    st.only = st.prefer = +o.only || 0;
     labels();
     open(o.pdf);
   };
@@ -101,6 +112,7 @@
     $('copy').textContent = t('copy');
     $('print').textContent = t('print');
     $('place').textContent = t('place');
+    $('jww').textContent = t('jww');
     document.querySelectorAll('#modes button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === st.mode); });
   }
 
@@ -111,7 +123,7 @@
     $('status').textContent = text || '';
     clearInterval(tick);
     if (text) tick = setInterval(function () { $('status').textContent = window.aiwaAnchorStatus || st.busy || ''; }, 300);
-    ['recount', 'copy', 'print', 'place', 'page', 'x0', 'x1', 'y0', 'y1'].forEach(function (id) { $(id).disabled = !!text || (id !== 'page' && id !== 'recount' && !st.result); });
+    ['recount', 'copy', 'print', 'place', 'jww', 'page', 'x0', 'x1', 'y0', 'y1'].forEach(function (id) { $(id).disabled = !!text || (id !== 'page' && id !== 'recount' && !st.result); });
   }
   function toast(text, error) {
     var el = $('toast');
@@ -125,13 +137,16 @@
 
   // ------------------------------------------------------------------ open / count
   function open(url) {
+    st.url = url;
     busy(t('loading'));
     empty('');
     fetch(url).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
       st.bytes = new Uint8Array(buf);
-      return window.aiwaAnchorOpen(st.bytes, 0);
+      return window.aiwaAnchorOpen(st.bytes, st.only || 0);
     }).then(function (json) {
-      st.pages = JSON.parse(json).pages || [];
+      var j = JSON.parse(json);
+      st.pages = j.pages || [];
+      st.partial = !!j.askedOk; // only the asked page was read
       busy(null);
       choosePage();
     }).catch(function (e) { busy(null); empty(t('cantOpen') + msg(e)); });
@@ -141,9 +156,17 @@
 
   function choosePage() {
     var ok = st.pages.filter(okPage);
+    if (!ok.length && st.partial) {
+      // the viewer's page has no legend for this mode: read all pages
+      st.only = 0;
+      open(st.url);
+      return;
+    }
     fillPages(ok);
     if (!ok.length) { st.result = null; render(); empty(sleeve() ? t('noneSleeve') : t('none')); return; }
-    var want = ok.filter(function (p) { return sleeve() ? /付帯|スリーブ/.test(p.title) : /アンカー/.test(p.title); })[0] || ok[0];
+    // the page asked for (viewer: this page) first, then a page whose title says what it is
+    var want = ok.filter(function (p) { return p.page === st.prefer; })[0] ||
+      ok.filter(function (p) { return sleeve() ? /付帯|スリーブ/.test(p.title) : /アンカー/.test(p.title); })[0] || ok[0];
     select(want);
     count();
   }
@@ -157,6 +180,12 @@
       o.textContent = p.page + (p.title ? '  ' + short(p.title) : '');
       sel.appendChild(o);
     });
+    if (st.partial) {
+      var a = document.createElement('option');
+      a.value = 'all';
+      a.textContent = t('allPages');
+      sel.appendChild(a);
+    }
   }
 
   function select(p) {
@@ -187,6 +216,7 @@
       st.adds = []; st.dels = []; st.ok = {};
       busy(null);
       empty('');
+      countCad();
       fitView();
       render();
     }).catch(function (e) { busy(null); st.result = null; render(); empty(t('cant') + msg(e)); });
@@ -247,11 +277,85 @@
   function sleeveKinds() { return legend().map(function (e) { return e.kind; }).filter(isSleeve); }
   function blockKinds() { return legend().map(function (e) { return e.kind; }).filter(function (k) { return k.indexOf('区画') === 0; }); }
 
+  // ------------------------------------------------------------------ JWW / DXF comparison (as in aiwa)
+  function cadName() { return st.cad && /\.dxf$/i.test(st.cad.file) ? 'DXF' : 'JWW'; }
+  function cadMarks() {
+    var r = st.cad && st.cad.res;
+    if (!r) return [];
+    return (r.marks || []).filter(function (m) { return m[0] !== BOX; }).map(function (m) {
+      return { kind: String(m[0]), x: +m[1], y: +m[2], wall: m.length > 4 ? (+m[4] || 0) : 0, code: m.length > 5 ? String(m[5] || '') : '' };
+    });
+  }
+  // PDF marks (with corrections) vs CAD marks by position: same kind within 2pt = same
+  function cmp() {
+    var a = marks(), b = cadMarks(), used = b.map(function () { return false; });
+    function nr(m, o) { return Math.abs(m.x - o.x) < 2 && Math.abs(m.y - o.y) < 2; }
+    var same = 0, kind = [], onlyA = [];
+    a.forEach(function (m) {
+      var j = -1, i;
+      for (i = 0; i < b.length; i++) if (!used[i] && b[i].kind === m.kind && nr(m, b[i])) { j = i; break; }
+      if (j >= 0) { used[j] = true; same++; return; }
+      for (i = 0; i < b.length; i++) if (!used[i] && nr(m, b[i])) { j = i; break; }
+      if (j >= 0) { used[j] = true; kind.push([m, b[j]]); return; }
+      onlyA.push(m);
+    });
+    return { same: same, kind: kind, pdf: onlyA, cad: b.filter(function (_, i) { return !used[i]; }) };
+  }
+  function cadSame() {
+    if (!st.cad || !st.cad.res) return null;
+    var c = cmp();
+    return !c.kind.length && !c.pdf.length && !c.cad.length;
+  }
+  function cadDiffMarks() {
+    if (!st.cad || !st.cad.res) return [];
+    var c = cmp();
+    return c.pdf.concat(c.cad, c.kind.map(function (k) { return k[0]; }));
+  }
+  function cadCount() { var n = {}; cadMarks().forEach(function (m) { n[m.kind] = (n[m.kind] || 0) + 1; }); return n; }
+  function cadTotal() { return cadMarks().filter(function (m) { return sleeve() ? isSleeve(m.kind) : m.kind !== BOX; }).length; }
+  function cadLine() {
+    var s = cadSame();
+    if (s == null) return '';
+    var c = cmp();
+    return s ? t('cadSame', cadName()) : t('cadDiffN', cadName(), c.kind.length + c.pdf.length + c.cad.length);
+  }
+  function countCad() {
+    if (!st.cad || !st.cad.info || !st.result) return;
+    try {
+      st.cad.res = JSON.parse(window.aiwaAnchorCountJww(JSON.stringify(mine())));
+      st.cad.err = null;
+    } catch (e) { st.cad.res = null; st.cad.err = t('cadCantCount', cadName()) + msg(e); }
+  }
+  function pickCad(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      st.cad = { file: file.name, info: null, res: null, err: null, show: false };
+      try {
+        st.cad.info = JSON.parse(window.aiwaAnchorJwwOpen(new Uint8Array(fr.result)));
+        if (st.result && st.key === key()) countCad();
+        else st.cad.err = t('cadFirst');
+      } catch (e) { st.cad.err = t('cadCant', cadName()) + msg(e); st.cad.info = null; }
+      render();
+    };
+    fr.readAsArrayBuffer(file);
+  }
+  function clearCad() {
+    try { window.aiwaAnchorJwwClear(); } catch (e) { }
+    st.cad = null;
+    render();
+  }
+  var showCad = function () { return !!(st.cad && st.cad.show && st.cad.res && st.cad.res.image); };
+
   // ------------------------------------------------------------------ side panel
   function short(s) { s = String(s); return s.length > 60 ? s.slice(0, 60) + '…' : s; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   function triLine() {
+    var base = triLine0(), c = cadLine();
+    var all = st.result && st.result.checks && !checks().length && cadSame() === true;
+    return (all ? t('allSame') + ' ' : '') + base + (c ? (base ? '\n' : '') + c : '');
+  }
+  function triLine0() {
     var r = st.result;
     if (!r) return '';
     if (!r.checks) return sleeve() ? t('triNone') : '';
@@ -267,11 +371,16 @@
   }
 
   function tablesHtml() {
-    var h = '<table><tr><th>' + esc(t('kind')) + '</th><th class="n">' + esc(t('count')) + '</th></tr>';
+    var cad = st.cad && st.cad.res, jn = cad ? cadCount() : {};
+    function cols(k, n) { return cad ? '<td class="n">' + (jn[k] || 0) + '</td><td class="n">' + diff((jn[k] || 0) - n) + '</td>' : ''; }
+    function diff(d) { return d === 0 ? '' : '<b style="color:var(--accent)">' + (d > 0 ? '+' : '') + d + '</b>'; }
+    var h = '<table><tr><th>' + esc(t('kind')) + '</th><th class="n">' + esc(cad ? t('jwwPdf') : t('count')) + '</th>' +
+      (cad ? '<th class="n">' + cadName() + '</th><th class="n">' + esc(t('cadDiff')) + '</th>' : '') + '</tr>';
     legend().forEach(function (e) {
-      h += '<tr><td><span class="dot" style="background:' + esc(e.color || '#000') + '"></span>' + esc(e.label) + '</td><td class="n">' + e.count + '</td></tr>';
+      h += '<tr><td><span class="dot" style="background:' + esc(e.color || '#000') + '"></span>' + esc(e.label) + '</td><td class="n">' + e.count + '</td>' + cols(e.kind, e.count) + '</tr>';
     });
-    h += '<tr class="total"><td>' + esc(t('total')) + '</td><td class="n">' + total() + '</td></tr></table>';
+    h += '<tr class="total"><td>' + esc(t('total')) + '</td><td class="n">' + total() + '</td>' +
+      (cad ? '<td class="n">' + cadTotal() + '</td><td class="n">' + diff(cadTotal() - total()) + '</td>' : '') + '</tr></table>';
     var ex = extras();
     if (ex.length) {
       h += '<div class="note">' + esc(t('extra')) + '</div><table>';
@@ -311,7 +420,14 @@
       esc(st.x0 + '~' + st.x1 + ' · ' + st.y0 + '~' + st.y1) + '</div>';
     h += tablesHtml();
     var tl = triLine();
-    if (tl) h += '<div class="note">' + esc(tl) + '</div>';
+    if (tl) h += '<div class="note" style="white-space:pre-line">' + esc(tl) + '</div>';
+    if (st.cad) {
+      var inf = st.cad.info;
+      if (inf) h += '<div class="note">' + esc(t('cadInfo', cadName(), st.cad.file, inf.lines, inf.arcs, inf.texts)) + '</div>';
+      if (st.cad.err) h += '<div class="note warn">' + esc(st.cad.err) + '</div>';
+      h += '<div class="note">' + (st.cad.res && st.cad.res.image ? '<button id="cadView">' + esc(showCad() ? t('pdfShow') : t('cadShow', cadName())) + '</button> ' : '') +
+        '<button id="cadClear">' + esc(t('cadClear')) + '</button></div>';
+    }
     if (textMode()) {
       checks().forEach(function (c, i) {
         if (st.ok[ckey(c)]) return;
@@ -322,16 +438,18 @@
     var hand = st.adds.length + st.dels.length;
     h += '<div class="note">' + esc(t('samples', mine().length)) + (hand ? ' · ' + esc(t('hand', hand)) : '') + (st.engine ? '<br>' + esc(t('engine', st.engine)) : '') + '</div>';
     side.innerHTML = h;
+    if ($('cadView')) $('cadView').onclick = function () { st.cad.show = !st.cad.show; render(); };
+    if ($('cadClear')) $('cadClear').onclick = clearCad;
     side.querySelectorAll('button[data-ck]').forEach(function (b) {
       b.onclick = function () { decide(+b.dataset.ck, b.dataset.v === '1'); };
     });
   }
 
   // ------------------------------------------------------------------ figure
-  function overlaySvg(z, w, h) {
+  function overlaySvg(z, w, h, cadView) {
     var r = st.result, ox = r.ox, oy = r.oy, s = sleeve();
     var out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '">';
-    marks().forEach(function (m) {
+    (cadView ? cadMarks() : marks()).forEach(function (m) {
       var x = (m.x - ox) * z, y = (m.y - oy) * z, rad = (s ? 9 : 2.8) * z, sw = s ? Math.max(3.5, z * 1.6) : Math.max(1.5, z * 0.6);
       var c = colorOf(m.kind);
       out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rad.toFixed(1) + '" fill="none" stroke="' + c + '" stroke-width="' + sw.toFixed(1) + '"' + (m.hand ? ' stroke-dasharray="' + (sw * 2).toFixed(1) + ' ' + sw.toFixed(1) + '"' : '') + '/>';
@@ -339,6 +457,12 @@
         out += '<text x="' + (x + rad + 2).toFixed(1) + '" y="' + (y - rad).toFixed(1) + '" font-size="' + Math.max(11, z * 5).toFixed(0) + '" font-weight="700" fill="' + c + '">' + (m.wall > 0 ? m.wall : '?') + '</text>';
       }
     });
+    // where the PDF and the JWW / DXF differ: big black circles
+    cadDiffMarks().forEach(function (m) {
+      var x = (m.x - ox) * z, y = (m.y - oy) * z;
+      out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + ((s ? 13 : 8) * z).toFixed(1) + '" fill="none" stroke="#000" stroke-width="' + Math.max(2.5, z * 1.2).toFixed(1) + '"/>';
+    });
+    if (cadView) return out + '</svg>';
     checks().forEach(function (c, i) {
       if (textMode() && st.ok[ckey(c)]) return;
       var x = (c.x - ox) * z, y = (c.y - oy) * z, half = Math.max(7, (s ? 13 : 5.5) * z), sw = Math.max(2, 0.8 * z);
@@ -353,9 +477,10 @@
     var r = st.result;
     var img = $('img');
     if (!r) { img.removeAttribute('src'); $('ov').outerHTML = '<svg id="ov"></svg>'; return; }
-    if (img.getAttribute('src') !== r.image) img.src = r.image;
+    var cad = showCad(), src = cad ? st.cad.res.image : r.image;
+    if (img.getAttribute('src') !== src) img.src = src;
     img.width = r.iw; img.height = r.ih;
-    $('ov').outerHTML = overlaySvg(r.zi, r.iw, r.ih).replace('<svg ', '<svg id="ov" ');
+    $('ov').outerHTML = overlaySvg(r.zi, r.iw, r.ih, cad).replace('<svg ', '<svg id="ov" ');
   }
 
   function renderReport() {
@@ -474,6 +599,7 @@
   function recount() {
     var j = JSON.parse(window.aiwaAnchorRecount(JSON.stringify(mine())));
     st.result = Object.assign({}, st.result, j);
+    countCad();
   }
   // save a sample and count again at once; returns the change in the total (before − after)
   function learn(x) {
@@ -578,9 +704,12 @@
 
   // ------------------------------------------------------------------ table copy / print / place
   function tsv() {
-    var b = [st.file + '\t' + st.page.page + '\t' + st.x0 + '~' + st.x1 + '・' + st.y0 + '~' + st.y1, t('kind') + '\t' + t('count')];
-    legend().forEach(function (e) { b.push(e.label + '\t' + e.count); });
-    b.push(t('total') + '\t' + total());
+    var cad = st.cad && st.cad.res, jn = cad ? cadCount() : {};
+    function cols(k, n) { return cad ? '\t' + (jn[k] || 0) + '\t' + ((jn[k] || 0) - n) : ''; }
+    var b = [st.file + '\t' + st.page.page + '\t' + st.x0 + '~' + st.x1 + '・' + st.y0 + '~' + st.y1 + (cad ? '\t' + cadName() + ': ' + st.cad.file : ''),
+      t('kind') + '\t' + (cad ? 'PDF\t' + cadName() + '\t' + t('cadDiff') : t('count'))];
+    legend().forEach(function (e) { b.push(e.label + '\t' + e.count + cols(e.kind, e.count)); });
+    b.push(t('total') + '\t' + total() + (cad ? '\t' + cadTotal() + '\t' + (cadTotal() - total()) : ''));
     extras().forEach(function (e) { b.push(e.label + '\t' + e.count); });
     if (sleeve()) {
       var ks = sleeveKinds(), bs = blockKinds(), cs = codesByWall();
@@ -600,17 +729,21 @@
     b.onclick = function () {
       if (st.busy || b.dataset.mode === st.mode) return;
       st.mode = b.dataset.mode;
+      if (st.cad) st.cad.res = null;
       labels();
       post({ type: 'mode', mode: st.mode });
       if (st.pages.length) choosePage();
     };
   });
   $('page').onchange = function () {
+    if ($('page').value === 'all') { st.only = 0; open(st.url); return; }
     var p = st.pages.filter(function (x) { return String(x.page) === $('page').value; })[0];
     if (p) { select(p); count(); }
   };
   ['x0', 'x1', 'y0', 'y1'].forEach(function (id) { $(id).onchange = function () { st[id] = $(id).value; count(); }; });
   $('recount').onclick = count;
+  $('jww').onclick = function () { if (!st.busy) $('jwwFile').click(); };
+  $('jwwFile').onchange = function () { var f = $('jwwFile').files[0]; $('jwwFile').value = ''; if (f) pickCad(f); };
   $('copy').onclick = function () { if (st.result) { post({ type: 'copy', text: tsv() }); toast(t('copied')); } };
   $('print').onclick = function () { if (st.result) post({ type: 'print' }); };
   $('place').onclick = function () {
