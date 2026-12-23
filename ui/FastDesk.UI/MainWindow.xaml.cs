@@ -430,6 +430,13 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.S when ctrl && shift: SplitPages_Click(this, e); e.Handled = true; break;
+            // page / binder operations (not in the trash)
+            case Key.R when ctrl && !shift && !InTrash: RotateR_Click(this, e); e.Handled = true; break;
+            case Key.L when ctrl && !shift && !InTrash: RotateL_Click(this, e); e.Handled = true; break;
+            case Key.N when ctrl && shift && !InTrash: SplitEvery_Click(this, e); e.Handled = true; break;
+            case Key.M when ctrl && !shift && !InTrash: Merge_Click(this, e); e.Handled = true; break;
+            case Key.G when ctrl && !shift && !InTrash: Bind_Click(this, e); e.Handled = true; break;
+            case Key.G when ctrl && shift && !InTrash: Unbind_Click(this, e); e.Handled = true; break;
             case Key.Delete when InTrash: DeleteForever_Click(this, e); e.Handled = true; break;
             case Key.Delete: Trash_Click(this, e); e.Handled = true; break;
             case Key.D when ctrl: Duplicate_Click(this, e); e.Handled = true; break;
@@ -500,13 +507,13 @@ public partial class MainWindow : Window
             print.Items.Add(toPrinter);
             m.Items.Add(print);
             m.Items.Add(new Separator());
-            Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1, icon: "\uE723");
-            Item(L.T("풀기"), Unbind_Click, doc.IsBinder, icon: "\uE77A");
-            Item(L.T("하나로 합치기"), Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder, icon: "\uE8F1");
+            Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1, "Ctrl+G", icon: "\uE723");
+            Item(L.T("풀기"), Unbind_Click, doc.IsBinder, "Ctrl+Shift+G", icon: "\uE77A");
+            Item(L.T("하나로 합치기"), Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder, "Ctrl+M", icon: "\uE8F1");
             Item(L.T("한 장씩 분할"), SplitPages_Click, Desk.SelectedDocs.Any(d => d.PageCount > 1), "Ctrl+Shift+S", icon: "\uE8C6");
-            Item(L.T("N쪽씩 분할…"), SplitEvery_Click, Desk.SelectedDocs.Any(d => !d.IsBinder && d.PageCount > 1), icon: "\uE8A9");
-            Item(L.T("오른쪽으로 회전"), RotateR_Click, icon: "\uE7AD");
-            Item(L.T("왼쪽으로 회전"), RotateL_Click, icon: "\uE7AD", mirror: true);
+            Item(L.T("N쪽씩 분할…"), SplitEvery_Click, Desk.SelectedDocs.Any(d => !d.IsBinder && d.PageCount > 1), "Ctrl+Shift+N", icon: "\uE8A9");
+            Item(L.T("오른쪽으로 회전"), RotateR_Click, key: "Ctrl+R", icon: "\uE7AD");
+            Item(L.T("왼쪽으로 회전"), RotateL_Click, key: "Ctrl+L", icon: "\uE7AD", mirror: true);
             Item(L.T("태그…"), Tag_Click, icon: "\uE8EC");
             Item(L.T("다른 폴더로 이동…"), MoveToFolder_Click, icon: "\uE8DE");
             m.Items.Add(new Separator());
@@ -723,6 +730,7 @@ public partial class MainWindow : Window
     private void Unbind_Click(object s, RoutedEventArgs e)
     {
         var binders = Desk.SelectedDocs.Where(d => d.IsBinder).Select(d => d.Id).ToList();
+        if (binders.Count == 0) return;
         var released = new List<long>();
         foreach (var b in binders) Try(() => released.AddRange(_core.Call<List<long>>("docs.unbind", new { id = b })));
         ReloadDocs();
@@ -733,6 +741,7 @@ public partial class MainWindow : Window
     {
         var ids = SelectedIds();
         if (ids.Length == 0) return;
+        if (ids.Length == 1 && !Desk.SelectedDocs.Any(d => d.IsBinder)) { Status(L.T("합칠 문서를 2개 이상 선택하거나 묶음을 선택하세요.")); return; }
         long m = 0;
         if (Try(() => m = _core.Call<long>("docs.merge", new { ids }))) { ReloadDocs(); Desk.Select(new[] { m }); }
     }

@@ -56,6 +56,7 @@ public static partial class L
         ["하나의 문서로 병합"] = ["Merge into one document", "1 つの文書に結合", "Combinar en un solo documento", "合并为一个文档"],
         ["분할"] = ["Split", "分割", "Dividir", "拆分"],
         ["N쪽씩 분할"] = ["Split every N pages", "N ページごとに分割", "Dividir cada N páginas", "每 N 页拆分"],
+        ["합칠 문서를 2개 이상 선택하거나 묶음을 선택하세요."] = ["Select two or more documents, or a binder, to merge.", "結合する文書を 2 つ以上、またはバインダーを選択してください。", "Seleccione dos o más documentos, o una carpeta, para combinar.", "请选择两个或以上文档，或一个活页夹来合并。"],
         ["한 장씩"] = ["Single Pages", "1 ページずつ", "Páginas sueltas", "逐页"],
         ["한 장씩 분할 — 묶음·여러 페이지 문서를 묻지 않고 한 장씩 (Ctrl+Shift+S)"] = ["Split into single pages — binders and multi-page documents, without asking (Ctrl+Shift+S)", "1 ページずつ分割 — バインダーや複数ページの文書を確認なしで 1 ページずつに (Ctrl+Shift+S)", "Dividir en páginas sueltas: carpetas y documentos de varias páginas, sin preguntar (Ctrl+Shift+S)", "逐页拆分 — 活页夹和多页文档直接逐页拆开，不再询问 (Ctrl+Shift+S)"],
         ["한 장씩 분할"] = ["Split into Single Pages", "1 ページずつ分割", "Dividir en páginas sueltas", "逐页拆分"],

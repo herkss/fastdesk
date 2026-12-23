@@ -132,8 +132,10 @@ public partial class MainWindow
 
     private void RegisterCommands()
     {
-        void C(string id, string label, string glyph, RoutedEventHandler h, string? tip = null) =>
-            _commands[id] = new(id, L.T(label), glyph, tip is null ? null : L.T(tip), _ => h(this, new RoutedEventArgs()));
+        void C(string id, string label, string glyph, RoutedEventHandler h, string? tip = null, string? key = null) =>
+            _commands[id] = new(id, L.T(label), glyph,
+                key is null ? (tip is null ? null : L.T(tip)) : $"{L.T(tip ?? label)} ({key})",
+                _ => h(this, new RoutedEventArgs()));
         void D(string id, string label, string glyph, Action<FrameworkElement?> run, string? tip = null) =>
             _commands[id] = new(id, L.T(label), glyph, tip is null ? null : L.T(tip), run);
 
@@ -157,13 +159,13 @@ public partial class MainWindow
         C("clip_copy", "복사", "\uE8C8", CopyToClipboard_Click, "클립보드로 복사 — 탐색기 · 바탕화면에 붙여넣기 (Ctrl+C)");
         C("paste", "붙여넣기", "\uE77F", PasteFromClipboard_Click, "붙여넣기 (Ctrl+V)");
         C("delete_forever", "영구 삭제", "\uE74D", DeleteForever_Click, "휴지통에서 선택 항목을 영구 삭제");
-        C("bind", "묶기", "", Bind_Click, "선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다");
-        C("unbind", "풀기", "", Unbind_Click);
-        C("merge", "합치기", "", Merge_Click, "하나의 문서로 병합");
+        C("bind", "묶기", "", Bind_Click, "선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다", key: "Ctrl+G");
+        C("unbind", "풀기", "", Unbind_Click, key: "Ctrl+Shift+G");
+        C("merge", "합치기", "", Merge_Click, "하나의 문서로 병합", key: "Ctrl+M");
         C("split_pages", "한 장씩", "\uE8A5", SplitPages_Click, "한 장씩 분할 — 묶음·여러 페이지 문서를 묻지 않고 한 장씩 (Ctrl+Shift+S)");
-        C("split", "분할", "", SplitEvery_Click, "N쪽씩 분할");
-        C("rotate_l", "왼쪽 회전", "", RotateL_Click, "왼쪽으로 회전");
-        C("rotate_r", "오른쪽 회전", "", RotateR_Click, "오른쪽으로 회전");
+        C("split", "분할", "", SplitEvery_Click, "N쪽씩 분할", key: "Ctrl+Shift+N");
+        C("rotate_l", "왼쪽 회전", "", RotateL_Click, "왼쪽으로 회전", key: "Ctrl+L");
+        C("rotate_r", "오른쪽 회전", "", RotateR_Click, "오른쪽으로 회전", key: "Ctrl+R");
         C("grid", "격자", "", ArrangeGrid_Click, "격자 정렬");
         C("stack", "겹치기", "", ArrangeStack_Click);
         C("tag", "태그", "", Tag_Click, "태그…");
