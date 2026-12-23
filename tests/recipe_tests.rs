@@ -93,7 +93,7 @@ fn bind_unbind_roundtrip() {
     };
     let released = db.unbind(binder2).unwrap();
     assert_eq!(released, vec![c, a, b]);
-    // DocuWorks-style spread: diagonal, slightly overlapping, later ones on top.
+    // DocuWorks-style spread: diagonal, slightly overlapping, the first one in front.
     let spread: Vec<(f64, f64, i64)> = released
         .iter()
         .map(|id| {
@@ -115,8 +115,8 @@ fn bind_unbind_roundtrip() {
         "cards overlap"
     );
     assert!(
-        spread[0].2 < spread[1].2 && spread[1].2 < spread[2].2,
-        "z rises along the spread"
+        spread[0].2 > spread[1].2 && spread[1].2 > spread[2].2,
+        "the first document is on top, the last at the back"
     );
     assert_eq!(db.list_documents(ws).unwrap().len(), 3);
     assert!(db.document(binder2).is_err());
@@ -788,6 +788,15 @@ fn split_every_fans_out_like_unbind() {
         let k = (i + 1) as f64;
         assert_eq!((doc.x, doc.y), (x + k * 34.0, y + k * 30.0));
     }
+    // the first page (the original) is in front, the last page at the back
+    let z: Vec<i64> = std::iter::once(d)
+        .chain(parts.iter().copied())
+        .map(|id| db.document(id).unwrap().z)
+        .collect();
+    assert!(z.windows(2).all(|w| w[0] > w[1]), "{z:?}");
+    // and undo puts the document back in one piece
+    assert_eq!(db.undo().unwrap().as_deref(), Some("Split"));
+    assert_eq!(db.pages(d).unwrap().len(), 3);
 }
 
 #[test]

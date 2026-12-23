@@ -1172,7 +1172,7 @@ impl RecipeDb {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )?;
             let members = binder_member_ids(tx, binder)?;
-            // Fan out diagonally from the binder's spot, later documents on top.
+            // Fan out diagonally from the binder's spot, the first document in front.
             let top: i64 =
                 tx.query_row("SELECT COALESCE(MAX(z),0) FROM documents", [], |r| r.get(0))?;
             for (i, m) in members.iter().enumerate() {
@@ -1183,7 +1183,7 @@ impl RecipeDb {
                         folder,
                         x + k * SPREAD_DX,
                         y + k * SPREAD_DY,
-                        top + 1 + i as i64,
+                        top + (members.len() - i) as i64,
                         m
                     ],
                 )?;
@@ -1303,6 +1303,16 @@ impl RecipeDb {
                     add_to_binder_after(tx, b, nd, bord + n as i64)?;
                 }
                 out.push(nd);
+            }
+            // Stack like a fanned deck: the first part (the original) in front, the last at the back.
+            let top: i64 =
+                tx.query_row("SELECT COALESCE(MAX(z),0) FROM documents", [], |r| r.get(0))?;
+            let all: Vec<Id> = std::iter::once(doc).chain(out.iter().copied()).collect();
+            for (i, id) in all.iter().enumerate() {
+                tx.execute(
+                    "UPDATE documents SET z=? WHERE id=?",
+                    params![top + (all.len() - i) as i64, id],
+                )?;
             }
             Ok(out)
         })

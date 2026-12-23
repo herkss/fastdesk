@@ -770,12 +770,23 @@ public partial class MainWindow : Window
             var singles = new List<long>();
             if (d.IsBinder) Try(() => singles.AddRange(_core.Call<List<long>>("docs.unbind", new { id = d.Id })));
             else singles.Add(d.Id);
+            var group = new List<long>(); // in page order
             foreach (var id in singles)
             {
+                group.Add(id);
                 if (_core.Pages(id).Count > 1)
-                    Try(() => parts.AddRange(_core.Call<List<long>>("docs.split_every", new { id, n = 1 })));
-                parts.Add(id);
+                    Try(() => group.AddRange(_core.Call<List<long>>("docs.split_every", new { id, n = 1 })));
             }
+            if (d.IsBinder && group.Count > 1)
+            {
+                // A binder's documents were split one after another: restack the whole set so the
+                // first page is in front and the last at the back (positions stay as they are).
+                var moves = new List<object[]>();
+                foreach (var id in Enumerable.Reverse(group))
+                    try { var doc = _core.Document(id); moves.Add(new object[] { id, doc.X, doc.Y }); } catch (CoreException) { }
+                Try(() => _core.Do("docs.set_positions", new { moves }));
+            }
+            parts.AddRange(group);
         }
         ReloadDocs();
         Desk.Select(parts);
