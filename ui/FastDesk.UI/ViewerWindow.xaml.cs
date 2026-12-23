@@ -59,6 +59,7 @@ public partial class ViewerWindow : Window
         }
         BuildPropsBar();
         InitStampBar();
+        Canvas.RegionCopyRequested += CopyRegion;
         Canvas.CropRequested += r => Run(() => _core.Do("pages.crop", new { id = CurrentPage.Id, crop = r }), reload: true);
         Canvas.ZoomChanged += z => ZoomLabel.Text = $"{z * 100:0}%";
         Canvas.FlipRequested += d => { if (_current + d >= 0 && _current + d < _pages.Count) GoTo(_current + d); };
@@ -190,13 +191,15 @@ public partial class ViewerWindow : Window
     {
         if (e.OriginalSource is TextBox) return;
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        // Ctrl+V with a picture on the clipboard: make it a stamp (an annotation copied in the
-        // viewer still pastes as before, unless a stamp tool is active)
+        // Ctrl+V with a picture on the clipboard (a copied region, or any copied image): with a stamp
+        // tool it becomes a new stamp, otherwise it is pasted onto the page. An annotation copied in
+        // the viewer still pastes as before.
         if (ctrl && e.Key == Key.V && (Canvas.Tool is Tool.Stamp or Tool.ImageStamp || !PageCanvas.HasClipboard)
             && StampLibrary.ClipboardImage() is { } picture)
         {
             e.Handled = true;
-            NewStamp(picture, null);
+            if (Canvas.Tool is Tool.Stamp or Tool.ImageStamp) NewStamp(picture, null);
+            else PastePicture(picture);
             return;
         }
         switch (e.Key)
@@ -346,6 +349,7 @@ public partial class ViewerWindow : Window
     private void SetTool(Tool t)
     {
         bool changed = Canvas.Tool != t;
+        if (t != Tool.Region) Canvas.ClearRegion();
         Canvas.Tool = t;
         if (changed || PropsBar.Children.Count == 0) BuildPropsBar();
         foreach (var tb in ToolBar.Children.OfType<ToggleButton>()) tb.IsChecked = (string)tb.Tag == t.ToString();
@@ -356,6 +360,7 @@ public partial class ViewerWindow : Window
             Tool.Highlight => L.T("드래그: 자유선 · Shift+드래그: 직선"),
             Tool.Crop => L.T("드래그로 남길 영역 지정"),
             Tool.Mask => L.T("드래그: 흰색으로 가리기 (원본은 보존됨)"),
+            Tool.Region => L.T("드래그로 영역 선택 → Ctrl+C 복사 → 다른 문서(또는 다른 프로그램)에서 Ctrl+V"),
             _ => "",
         };
     }
@@ -415,7 +420,7 @@ public partial class ViewerWindow : Window
             l.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             return l;
         }
-        bool colours = t is not (Tool.Crop or Tool.ImageStamp);
+        bool colours = t is not (Tool.Crop or Tool.ImageStamp or Tool.Region);
         if (colours)
         {
             string current = t == Tool.Select ? "" : st.Color;

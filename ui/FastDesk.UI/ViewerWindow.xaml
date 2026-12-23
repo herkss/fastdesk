@@ -159,6 +159,9 @@
                             <ToggleButton Style="{StaticResource ToolToggle}" Tag="Crop" Click="Tool_Click" ToolTip="영역 크롭">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE7A8;" />
                             </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToolToggle}" Tag="Region" Click="Tool_Click" ToolTip="영역 선택 → Ctrl+C 복사 · 다른 문서에서 Ctrl+V 붙여넣기">
+                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8B3;" /><TextBlock Style="{StaticResource ToolLabel}" Text="영역 복사" /></StackPanel>
+                            </ToggleButton>
                         </StackPanel>
                         <!-- tool properties: colour swatches, opacity, width, size … (built per tool) -->
                         <StackPanel x:Name="PropsBar" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0" MinHeight="30" />

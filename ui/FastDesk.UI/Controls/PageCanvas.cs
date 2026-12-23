@@ -1,14 +1,16 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using FastDesk.Core;
 using FastDesk.UI.Services;
 using SkiaSharp;
 using SkiaSharp.Views.Desktop;
 using SkiaSharp.Views.WPF;
+using Page = FastDesk.Core.Page;
 
 namespace FastDesk.UI.Controls;
 
-public enum Tool { Select, Sticky, Highlight, Text, Rect, Ellipse, Line, Arrow, Stamp, ImageStamp, Mask, Crop }
+public enum Tool { Select, Sticky, Highlight, Text, Rect, Ellipse, Line, Arrow, Stamp, ImageStamp, Mask, Crop, Region }
 
 /// <summary>
 /// One page with its overlay layer. The base raster is drawn from the tile pyramid (the 1/8
@@ -45,8 +47,72 @@ public sealed class PageCanvas : SKElement
     /// <summary>An annotation was copied / cut (Ctrl+V pastes it rather than a picture).</summary>
     public static bool HasClipboard => _clipboard is not null;
 
+    /// <summary>A region was copied: Ctrl+V now pastes the picture, not an older copied annotation.</summary>
+    public static void ForgetClipboard() => _clipboard = null;
+
     public event Action? AnnotationsChanged;
     public event Action<CropRect>? CropRequested;
+    /// <summary>Ctrl+C (or the menu) on a selected region: the rectangle in displayed page points.</summary>
+    public event Action<SKRect>? RegionCopyRequested;
+
+    /// <summary>The area picked with the 영역 선택 tool, in source page space (kept until the page changes).</summary>
+    private SKRect? _region;
+    public bool HasRegion => _region is not null;
+
+    /// <summary>The selected region in displayed page points (rotation and crop applied).</summary>
+    public SKRect? RegionDisplay
+    {
+        get
+        {
+            if (_region is not { } r || _page is null) return null;
+            var (m, _, _) = Paint.PageMatrix(_page, 1f);
+            return m.MapRect(r).Standardized;
+        }
+    }
+
+    public void ClearRegion() { _region = null; InvalidateVisual(); }
+
+    public void CopyRegion() { if (RegionDisplay is { } r) RegionCopyRequested?.Invoke(r); }
+
+    private void RegionMenu()
+    {
+        var m = new ContextMenu();
+        var copy = new MenuItem { Header = L.T("선택 영역 복사"), InputGestureText = "Ctrl+C", Icon = MainWindow.MenuIcon("\uE8C8") };
+        copy.Click += (_, _) => CopyRegion();
+        var clear = new MenuItem { Header = L.T("선택 해제"), InputGestureText = "Esc", Icon = MainWindow.MenuIcon("\uE711") };
+        clear.Click += (_, _) => ClearRegion();
+        m.Items.Add(copy);
+        m.Items.Add(clear);
+        m.IsOpen = true;
+    }
+
+    /// <summary>Last mouse position over the page (paste goes there), in screen coordinates.</summary>
+    private Point? _hover;
+
+    /// <summary>
+    /// Paste a picture onto this page as an image annotation: <paramref name="wPt"/> × <paramref name="hPt"/>
+    /// as displayed, centred on the mouse (or the middle of the view), kept inside the page.
+    /// The blob must already be turned to match the page's rotation.
+    /// </summary>
+    public void PasteImage(string blob, double wPt, double hPt)
+    {
+        if (_core is null || _page is null) return;
+        var (dm, dw, dh) = Paint.PageMatrix(_page, 1f);
+        // fit on the page
+        double s = Math.Min(1, Math.Min(dw * 0.95 / wPt, dh * 0.95 / hPt));
+        wPt *= s; hPt *= s;
+        var at = _hover is { } hp && hp.X >= 0 && hp.Y >= 0 && hp.X <= ActualWidth && hp.Y <= ActualHeight
+            ? hp : new Point(ActualWidth / 2, ActualHeight / 2);
+        float cx = (float)((at.X - _pan.X) / _zoom), cy = (float)((at.Y - _pan.Y) / _zoom);
+        cx = (float)Math.Clamp(cx, wPt / 2, dw - wPt / 2);
+        cy = (float)Math.Clamp(cy, hPt / 2, dh - hPt / 2);
+        var disp = SKRect.Create(cx - (float)wPt / 2, cy - (float)hPt / 2, (float)wPt, (float)hPt);
+        dm.TryInvert(out var inv);
+        var r = inv.MapRect(disp).Standardized;
+        Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = blob, X = r.Left, Y = r.Top, W = r.Width, H = r.Height, Text = "" });
+        Tool = Tool.Select;
+        InvalidateVisual();
+    }
     public event Action<float>? ZoomChanged;
     /// <summary>Right-click on the page outside annotations (screen point).</summary>
     public event Action<Point>? PageMenuRequested;
@@ -84,6 +150,7 @@ public sealed class PageCanvas : SKElement
     {
         bool sizeChanged = _page is null || _page.DisplaySize != page.DisplaySize;
         bool turned = _page is not null && _page.Id != page.Id;
+        if (turned) _region = null;
         _page = page;
         _anns = anns;
         _numbering = numbering;
@@ -208,6 +275,14 @@ public sealed class PageCanvas : SKElement
         if (_inline?.Editing is { } ed) shown = shown.Where(a => a.Id != ed.Id).ToList();
         Paint.Annotations(c, shown, StampImage, SelectedAnnotation);
         if (_drag == Drag.Create) DrawPreview(c);
+        else if (_region is { } rg)
+        {
+            // the picked area: tinted, dashed, until another drag, Esc or a page turn
+            using var fill = new SKPaint { Color = new SKColor(0x19, 0x76, 0xd2, 28) };
+            using var edge = new SKPaint { Color = new SKColor(0x19, 0x76, 0xd2), IsStroke = true, StrokeWidth = 1.5f / _zoom, PathEffect = SKPathEffect.CreateDash(new[] { 6f / _zoom, 4f / _zoom }, 0), IsAntialias = true };
+            c.DrawRect(rg, fill);
+            c.DrawRect(rg, edge);
+        }
         c.Restore();
 
         _inline?.Place();
@@ -237,9 +312,51 @@ public sealed class PageCanvas : SKElement
     private SKImage? StampImage(string blob)
     {
         if (_stampImages.TryGetValue(blob, out var i)) return i;
-        var img = _tiles?.Get(blob, 0, 2);
-        if (img is not null) _stampImages[blob] = img;
-        return img;
+        if (_tiles is null || _core is null) return null;
+        // A big picture (a pasted region) spans several tiles: put them together once, at the
+        // sharpest level that stays a reasonable size.
+        var size = PictureSize(blob);
+        byte level = 2;
+        if (size is { } sz)
+            while (level > 0 && TileImages.LevelDims(sz.W, sz.H, level) is var (w, h, _, _) && Math.Max(w, h) > 2048) level--;
+        var (pw, ph, cols, rows) = size is { } z ? TileImages.LevelDims(z.W, z.H, level) : (0, 0, 1, 1);
+        if (cols * rows == 1)
+        {
+            var img = _tiles.Get(blob, 0, level);
+            if (img is not null) _stampImages[blob] = img;
+            return img;
+        }
+        var parts = new List<(int X, int Y, SKImage Img)>();
+        for (int ty = 0; ty < rows; ty++)
+            for (int tx = 0; tx < cols; tx++)
+            {
+                var t = _tiles.Get(blob, 0, level, (uint)tx, (uint)ty);
+                if (t is null) return null; // not all there yet: the next tile_ready repaints
+                parts.Add((tx * TileImages.Tile, ty * TileImages.Tile, t));
+            }
+        using var surface = SKSurface.Create(new SKImageInfo(pw, ph, SKColorType.Rgba8888, SKAlphaType.Premul));
+        surface.Canvas.Clear(SKColors.Transparent);
+        foreach (var (x, y, t) in parts) surface.Canvas.DrawImage(t, x, y);
+        var whole = surface.Snapshot();
+        _stampImages[blob] = whole;
+        return whole;
+    }
+
+    private readonly Dictionary<string, (double W, double H)?> _pictureSizes = new();
+
+    /// <summary>Page size (points) of a picture blob, as the core's tile pyramid sees it.</summary>
+    private (double W, double H)? PictureSize(string blob)
+    {
+        if (_pictureSizes.TryGetValue(blob, out var s)) return s;
+        (double, double)? r = null;
+        try
+        {
+            var n = _core!.CallRaw("blobs.page_size", new { blob });
+            if (n is not null) r = (n["width"]!.GetValue<double>(), n["height"]!.GetValue<double>());
+        }
+        catch (CoreException) { }
+        _pictureSizes[blob] = r;
+        return r;
     }
 
     private static Annotation Moved(Annotation a, float dx, float dy)
@@ -259,7 +376,7 @@ public sealed class PageCanvas : SKElement
     {
         var a = BuildAnnotation(preview: true);
         if (a is not null) Paint.Annotation(c, a, StampImage);
-        if (Tool == Tool.Crop)
+        if (Tool is Tool.Crop or Tool.Region)
         {
             using var p = new SKPaint { Color = new SKColor(0x19, 0x76, 0xd2), IsStroke = true, StrokeWidth = 1.5f / _zoom, PathEffect = SKPathEffect.CreateDash(new[] { 6f / _zoom, 4f / _zoom }, 0) };
             c.DrawRect(DragRect(), p);
@@ -378,6 +495,11 @@ public sealed class PageCanvas : SKElement
             if (e.ChangedButton == MouseButton.Left) { _drag = Drag.Pan; CaptureMouse(); }
             return;
         }
+        if (e.ChangedButton == MouseButton.Right && Tool == Tool.Region && _region is { } rg && rg.Contains(_downSrc))
+        {
+            RegionMenu();
+            return;
+        }
         if (e.ChangedButton == MouseButton.Right)
         {
             var hit = HitAnnotation(_downSrc);
@@ -441,6 +563,7 @@ public sealed class PageCanvas : SKElement
                 return;
             }
             default:
+                if (Tool == Tool.Region) _region = null; // a new drag picks a new area
                 _ink.Clear();
                 _ink.Add(new double[] { _downSrc.X, _downSrc.Y });
                 _drag = Drag.Create;
@@ -451,6 +574,7 @@ public sealed class PageCanvas : SKElement
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        _hover = e.GetPosition(this);
         if (_drag == Drag.None || _page is null) return;
         var p = e.GetPosition(this);
         if (_drag == Drag.Pan)
@@ -484,7 +608,13 @@ public sealed class PageCanvas : SKElement
         }
         else if (drag == Drag.Create)
         {
-            if (Tool == Tool.Crop)
+            if (Tool == Tool.Region)
+            {
+                var r = DragRect();
+                r.Intersect(SKRect.Create(0, 0, (float)_page.Width, (float)_page.Height));
+                _region = r.Width > 3 && r.Height > 3 ? r : null;
+            }
+            else if (Tool == Tool.Crop)
             {
                 var r = DragRect();
                 r.Intersect(SKRect.Create(0, 0, (float)_page.Width, (float)_page.Height));
@@ -794,6 +924,8 @@ public sealed class PageCanvas : SKElement
             return;
         }
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        if (ctrl && e.Key == Key.C && Tool == Tool.Region && _region is not null) { CopyRegion(); e.Handled = true; base.OnKeyDown(e); return; }
+        if (e.Key == Key.Escape && _region is not null) { ClearRegion(); }
         if (ctrl && e.Key == Key.C) { CopySelected(cut: false); e.Handled = true; }
         if (ctrl && e.Key == Key.X) { CopySelected(cut: true); e.Handled = true; }
         if (ctrl && e.Key == Key.V) { Paste(null); e.Handled = true; }

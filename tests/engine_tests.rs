@@ -1271,3 +1271,50 @@ fn stamp_library_images_survive_garbage_collection() {
         "unused images are still collected"
     );
 }
+
+#[test]
+fn a_region_of_a_page_renders_as_displayed() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let pdf = pdf_engine::sample_pdf(&[A4], "Region", None, 0).unwrap();
+    let doc = desk
+        .import_bytes(&pdf, "region.pdf", &ImportOptions::default())
+        .unwrap();
+    let page = desk.db.lock().pages(doc).unwrap()[0].id;
+    // a red mask in the top-left corner of the region, as an annotation
+    desk.db
+        .lock()
+        .add_annotation(
+            page,
+            &AnnotationKind::Mask {
+                x: 100.0,
+                y: 100.0,
+                w: 50.0,
+                h: 50.0,
+                color: "#ff0000".into(),
+            },
+        )
+        .unwrap();
+    let out = dir.path().join("region.png");
+    let (w, h) = desk
+        .render_region_png(page, 144.0, (100.0, 100.0, 200.0, 100.0), &out)
+        .unwrap();
+    assert_eq!((w, h), (400, 200), "2 px per point at 144 dpi");
+    let img = image::open(&out).unwrap().to_rgba8();
+    assert_eq!(img.dimensions(), (400, 200));
+    let inside = img.get_pixel(40, 40);
+    assert!(
+        inside[0] > 200 && inside[1] < 60 && inside[2] < 60,
+        "the mask is in the copy: {inside:?}"
+    );
+    let outside = img.get_pixel(300, 150);
+    assert!(
+        !(outside[0] > 200 && outside[1] < 60 && outside[2] < 60),
+        "the rest of the region is the page: {outside:?}"
+    );
+    // a region running off the page is clipped to it
+    let (w2, _) = desk
+        .render_region_png(page, 72.0, (500.0, 10.0, 300.0, 20.0), &out)
+        .unwrap();
+    assert_eq!(w2, 95);
+}

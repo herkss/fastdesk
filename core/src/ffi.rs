@@ -809,6 +809,21 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: A = args(a)?;
             ok(with_db(d, |db| db.restack_annotation(x.id, x.front))?)
         }
+        "blobs.page_size" => {
+            #[derive(Deserialize)]
+            struct A {
+                blob: String,
+                #[serde(default)]
+                index: usize,
+            }
+            let x: A = args(a)?;
+            let sizes = d.db.lock().blob_pages(&x.blob)?;
+            let (w, h) = sizes
+                .get(x.index)
+                .copied()
+                .ok_or_else(|| FdError::NotFound(format!("blob {}", x.blob)))?;
+            ok(json!({ "width": w, "height": h }))
+        }
         "blobs.put_image" => {
             #[derive(Deserialize)]
             struct A {
@@ -1105,6 +1120,27 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             } else {
                 d.render_page_png(x.page, dpi, path)?
             };
+            ok(json!({ "width": w, "height": h }))
+        }
+        "render.region_png" => {
+            #[derive(Deserialize)]
+            struct A {
+                page: Id,
+                path: String,
+                #[serde(default)]
+                dpi: Option<f64>,
+                x: f64,
+                y: f64,
+                w: f64,
+                h: f64,
+            }
+            let x: A = args(a)?;
+            let (w, h) = d.render_region_png(
+                x.page,
+                x.dpi.unwrap_or(220.0).clamp(36.0, 600.0),
+                (x.x, x.y, x.w, x.h),
+                std::path::Path::new(&x.path),
+            )?;
             ok(json!({ "width": w, "height": h }))
         }
         "gc" => ok(d.collect_garbage()?),

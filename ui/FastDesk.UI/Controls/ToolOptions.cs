@@ -25,6 +25,7 @@ public static class ToolOptions
         Tool.Stamp => "도장",
         Tool.ImageStamp => "이미지 도장",
         Tool.Mask => "마스킹",
+        Tool.Region => "영역 선택",
         _ => "크롭",
     });
 
@@ -35,7 +36,7 @@ public static class ToolOptions
     };
 
     /// <summary>True when the tool has options worth a sheet.</summary>
-    public static bool HasOptions(Tool t) => t is not (Tool.Select or Tool.Crop);
+    public static bool HasOptions(Tool t) => t is not (Tool.Select or Tool.Crop or Tool.Region);
 
     public static FrameworkElement Build(Tool tool, ToolStyle st, Action changed, Action? pickImage = null, string? title = null)
     {
@@ -180,7 +181,7 @@ public static class ToolOptions
                     pick.Click += (_, _) => pickImage();
                     Row("이미지", pick);
                 }
-                Row("폭", Slider(st.BoxW, 30, 400, v => st.BoxW = v, "0", 5));
+                Row("폭", Slider(st.BoxW, 20, 800, v => st.BoxW = v, "0", 5));
                 break;
             case Tool.Mask:
                 Row("색", Color(st.Color, false, v => st.Color = v!));

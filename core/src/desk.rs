@@ -750,6 +750,38 @@ impl Desk {
         Ok((img.width(), img.height()))
     }
 
+    /// A rectangle of one page exactly as displayed (annotations, rotation, crop, number), as PNG.
+    /// `rect` = (x, y, w, h) in displayed page points from the top-left corner.
+    pub fn render_region_png(
+        &self,
+        page_id: Id,
+        dpi: f64,
+        rect: (f64, f64, f64, f64),
+        path: &Path,
+    ) -> Result<(u32, u32)> {
+        let page = self.db.lock().page(page_id)?;
+        let pdf = self.export_pdf_bytes(&[page.doc_id], AnnotationMode::Flatten)?;
+        let img = pdf_engine::render_pdf_page_range(&pdf, dpi, Some(page.ord as usize))?
+            .pop()
+            .ok_or_else(|| FdError::NotFound(format!("page {page_id}")))?;
+        let s = dpi / 72.0;
+        let (iw, ih) = (img.width() as f64, img.height() as f64);
+        let x0 = (rect.0 * s).floor().clamp(0.0, iw - 1.0);
+        let y0 = (rect.1 * s).floor().clamp(0.0, ih - 1.0);
+        let x1 = ((rect.0 + rect.2) * s).ceil().clamp(x0 + 1.0, iw);
+        let y1 = ((rect.1 + rect.3) * s).ceil().clamp(y0 + 1.0, ih);
+        let cut = image::imageops::crop_imm(
+            &img,
+            x0 as u32,
+            y0 as u32,
+            (x1 - x0) as u32,
+            (y1 - y0) as u32,
+        )
+        .to_image();
+        write_atomic(path, &pdf_engine::encode_image(&cut, ImageFormat::Png)?)?;
+        Ok((cut.width(), cut.height()))
+    }
+
     pub fn render_page_png(&self, page_id: Id, dpi: f64, path: &Path) -> Result<(u32, u32)> {
         let page = self.db.lock().page(page_id)?;
         let (kind, bytes) = self.sources.source(&page.blob)?;

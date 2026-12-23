@@ -154,6 +154,7 @@ public sealed class ToolStyle
                 s.StampStyle = a.Style ?? "approved";
                 s.StampText = a.Text ?? "";
                 s.StampDate = a.Date is not null;
+                if (a.Style == "image" && a.W is { } iw) s.BoxW = iw;
                 break;
             case "mask":
                 s.Color = Split(a.Color, "#ffffff").Rgb;
@@ -208,6 +209,15 @@ public sealed class ToolStyle
                     u.Style = StampStyle;
                     u.Text = StampStyle == "custom" ? StampText : "";
                     u.Date = StampDate ? (a.Date ?? DateTime.Now.ToString("yyyy-MM-dd")) : null;
+                }
+                else if (a.W is { } w0 && a.H is { } h0 && w0 > 0 && Math.Abs(BoxW - w0) > 0.5)
+                {
+                    // a picture (stamp or pasted region) keeps its shape around its centre
+                    double w1 = BoxW, h1 = h0 * BoxW / w0;
+                    u.X = (a.X ?? 0) + (w0 - w1) / 2;
+                    u.Y = (a.Y ?? 0) + (h0 - h1) / 2;
+                    u.W = w1;
+                    u.H = h1;
                 }
                 break;
             case "mask":
