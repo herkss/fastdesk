@@ -197,7 +197,7 @@ public partial class MainWindow
     /// <summary>"보내기" items for the card context menu.</summary>
     private void AddShareMenu(ContextMenu m, DeskDocument doc)
     {
-        var send = new MenuItem { Header = L.T("보내기") };
+        var send = new MenuItem { Header = L.T("보내기"), Icon = MenuIcon("\uE724") };
         List<Collaborator> active = new();
         try { active = _core.Call<List<Collaborator>>("share.collaborators").Where(c => c.Status == "active").ToList(); } catch (CoreException) { }
         foreach (var c in active.Take(12))
@@ -217,7 +217,7 @@ public partial class MainWindow
         m.Items.Add(send);
         if (InReceived && SenderOf(doc.Id) is { } from)
         {
-            var reply = new MenuItem { Header = L.T("보낸 사람에게 회신…") };
+            var reply = new MenuItem { Header = L.T("보낸 사람에게 회신…"), Icon = MenuIcon("\uE8CA") };
             reply.Click += (_, _) => SendDocs(SelectedIds(), from);
             m.Items.Add(reply);
         }

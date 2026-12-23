@@ -348,19 +348,19 @@ public partial class MainWindow
     private void ShowRemoteMenu(DeskDocument? doc)
     {
         var m = new ContextMenu();
-        void Item(string h, Action a, bool enabled = true)
+        void Item(string h, Action a, bool enabled = true, string? icon = null)
         {
-            var mi = new MenuItem { Header = h, IsEnabled = enabled };
+            var mi = new MenuItem { Header = h, IsEnabled = enabled, Icon = icon is null ? null : MenuIcon(icon) };
             mi.Click += (_, _) => a();
             m.Items.Add(mi);
         }
         bool any = RemoteDesk.Selected.Count > 0;
-        Item(L.T("내 캔버스로 가져오기"), () => TakeRemote(open: false), any);
-        Item(L.T("가져와서 열기"), () => TakeRemote(open: true), any);
+        Item(L.T("내 캔버스로 가져오기"), () => TakeRemote(open: false), any, "\uE896");
+        Item(L.T("가져와서 열기"), () => TakeRemote(open: true), any, "\uE838");
         m.Items.Add(new Separator());
-        Item(L.T("미리보기"), () => { if (!PreviewOn) SetPreview(true); else UpdatePreview(force: true); }, any);
-        Item(L.T("모두 선택"), RemoteDesk.SelectAll);
-        Item(L.T("새로 고침"), () => RemoteRefresh_Click(this, new RoutedEventArgs()));
+        Item(L.T("미리보기"), () => { if (!PreviewOn) SetPreview(true); else UpdatePreview(force: true); }, any, "\uE721");
+        Item(L.T("모두 선택"), RemoteDesk.SelectAll, icon: "\uE8B3");
+        Item(L.T("새로 고침"), () => RemoteRefresh_Click(this, new RoutedEventArgs()), icon: "\uE72C");
         m.IsOpen = true;
     }
 }

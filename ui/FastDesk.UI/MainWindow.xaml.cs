@@ -440,82 +440,94 @@ public partial class MainWindow : Window
     private void ShowCardMenu(DeskDocument? doc)
     {
         var m = new ContextMenu();
-        void Item(string h, RoutedEventHandler a, bool enabled = true, string? key = null)
+        void Item(string h, RoutedEventHandler a, bool enabled = true, string? key = null, string? icon = null, bool mirror = false)
         {
-            var mi = new MenuItem { Header = h, IsEnabled = enabled, InputGestureText = key ?? "" };
+            var mi = new MenuItem { Header = h, IsEnabled = enabled, InputGestureText = key ?? "", Icon = icon is null ? null : MenuIcon(icon, mirror) };
             mi.Click += a;
             m.Items.Add(mi);
         }
         if (doc is null && InTrash)
         {
-            Item(L.T("휴지통 비우기"), EmptyTrash_Click);
+            Item(L.T("휴지통 비우기"), EmptyTrash_Click, icon: "\uE74D");
         }
         else if (doc is null)
         {
-            Item(L.T("빈 페이지 만들기…"), NewBlank_Click, _view == ViewKind.Folder);
+            Item(L.T("빈 페이지 만들기…"), NewBlank_Click, _view == ViewKind.Folder, icon: "\uE8A5");
             m.Items.Add(new Separator());
-            Item(L.T("가져오기…"), Import_Click);
-            Item(L.T("붙여넣기"), PasteFromClipboard_Click);
-            Item(L.T("격자 정렬"), ArrangeGrid_Click);
-            Item(L.T("겹치기"), ArrangeStack_Click);
-            Item(L.T("전체 보기"), ZoomFit_Click);
+            Item(L.T("가져오기…"), Import_Click, icon: "\uE8B5");
+            Item(L.T("붙여넣기"), PasteFromClipboard_Click, icon: "\uE77F");
+            Item(L.T("격자 정렬"), ArrangeGrid_Click, icon: "\uE8A9");
+            Item(L.T("겹치기"), ArrangeStack_Click, icon: "\uE81E");
+            Item(L.T("전체 보기"), ZoomFit_Click, icon: "\uE740");
         }
         else
         {
             bool inTrash = InTrash;
             if (inTrash)
             {
-                Item(L.T("열기"), Open_Click);
-                Item(L.T("미리보기"), (_, _) => SetPreview(true));
+                Item(L.T("열기"), Open_Click, icon: "\uE838");
+                Item(L.T("미리보기"), (_, _) => SetPreview(true), icon: "\uE721");
                 m.Items.Add(new Separator());
-                Item(L.T("복원"), Restore_Click);
-                Item(L.T("영구 삭제"), DeleteForever_Click);
+                Item(L.T("복원"), Restore_Click, icon: "\uE777");
+                Item(L.T("영구 삭제"), DeleteForever_Click, icon: "\uE74D");
                 m.Items.Add(new Separator());
-                Item(L.T("휴지통 비우기"), EmptyTrash_Click);
+                Item(L.T("휴지통 비우기"), EmptyTrash_Click, icon: "\uE74D");
                 m.Items.Add(new Separator());
-                Item(L.T("등록정보…"), Properties_Click);
+                Item(L.T("등록정보…"), Properties_Click, icon: "\uE946");
                 m.IsOpen = true;
                 return;
             }
-            Item(L.T("열기"), Open_Click);
-            Item(L.T("미리보기"), (_, _) => SetPreview(true));
-            Item(L.T("이름 바꾸기"), Rename_Click);
-            Item(L.T("복사"), CopyToClipboard_Click);
-            Item(L.T("복제"), Duplicate_Click, _view == ViewKind.Folder);
+            Item(L.T("열기"), Open_Click, icon: "\uE838");
+            Item(L.T("미리보기"), (_, _) => SetPreview(true), icon: "\uE721");
+            Item(L.T("이름 바꾸기"), Rename_Click, icon: "\uE8AC");
+            Item(L.T("복사"), CopyToClipboard_Click, icon: "\uE8C8");
+            Item(L.T("복제"), Duplicate_Click, _view == ViewKind.Folder, icon: "\uE710");
             m.Items.Add(new Separator());
             AddShareMenu(m, doc);
-            var print = new MenuItem { Header = L.T("인쇄"), IsEnabled = !inTrash };
-            var toDesk = new MenuItem { Header = L.T("FastDesk로 인쇄 (데스크에 PDF로)") };
+            var print = new MenuItem { Header = L.T("인쇄"), IsEnabled = !inTrash, Icon = MenuIcon("\uE749") };
+            var toDesk = new MenuItem { Header = L.T("FastDesk로 인쇄 (데스크에 PDF로)"), Icon = MenuIcon("\uE8A5") };
             toDesk.Click += PrintToDesk_Click;
-            var toPrinter = new MenuItem { Header = L.T("기본 프린터로 인쇄…") };
+            var toPrinter = new MenuItem { Header = L.T("기본 프린터로 인쇄…"), Icon = MenuIcon("\uE749") };
             toPrinter.Click += PrintToPrinter_Click;
             print.Items.Add(toDesk);
             print.Items.Add(toPrinter);
             m.Items.Add(print);
             m.Items.Add(new Separator());
-            Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1);
-            Item(L.T("풀기"), Unbind_Click, doc.IsBinder);
-            Item(L.T("하나로 합치기"), Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder);
-            Item(L.T("한 장씩 분할"), SplitPages_Click, Desk.SelectedDocs.Any(d => d.PageCount > 1), "Ctrl+Shift+S");
-            Item(L.T("N쪽씩 분할…"), SplitEvery_Click, Desk.SelectedDocs.Any(d => !d.IsBinder && d.PageCount > 1));
-            Item(L.T("오른쪽으로 회전"), RotateR_Click);
-            Item(L.T("왼쪽으로 회전"), RotateL_Click);
-            Item(L.T("태그…"), Tag_Click);
-            Item(L.T("다른 폴더로 이동…"), MoveToFolder_Click);
+            Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1, icon: "\uE723");
+            Item(L.T("풀기"), Unbind_Click, doc.IsBinder, icon: "\uE77A");
+            Item(L.T("하나로 합치기"), Merge_Click, Desk.Selected.Count > 1 || doc.IsBinder, icon: "\uE8F1");
+            Item(L.T("한 장씩 분할"), SplitPages_Click, Desk.SelectedDocs.Any(d => d.PageCount > 1), "Ctrl+Shift+S", icon: "\uE8C6");
+            Item(L.T("N쪽씩 분할…"), SplitEvery_Click, Desk.SelectedDocs.Any(d => !d.IsBinder && d.PageCount > 1), icon: "\uE8A9");
+            Item(L.T("오른쪽으로 회전"), RotateR_Click, icon: "\uE7AD");
+            Item(L.T("왼쪽으로 회전"), RotateL_Click, icon: "\uE7AD", mirror: true);
+            Item(L.T("태그…"), Tag_Click, icon: "\uE8EC");
+            Item(L.T("다른 폴더로 이동…"), MoveToFolder_Click, icon: "\uE8DE");
             m.Items.Add(new Separator());
-            Item(L.T("PDF 내보내기…"), ExportPdf_Click);
-            Item(L.T("이미지 내보내기…"), ExportImages_Click);
-            Item(L.T(".fdesk 저장…"), SavePackage_Click);
-            Item(L.T("OCR 실행"), Ocr_Click);
+            Item(L.T("PDF 내보내기…"), ExportPdf_Click, icon: "\uEDE1");
+            Item(L.T("이미지 내보내기…"), ExportImages_Click, icon: "\uE91B");
+            Item(L.T(".fdesk 저장…"), SavePackage_Click, icon: "\uE74E");
+            Item(L.T("OCR 실행"), Ocr_Click, icon: "\uE8D2");
             m.Items.Add(new Separator());
-            Item(L.T("휴지통으로"), Trash_Click);
+            Item(L.T("휴지통으로"), Trash_Click, icon: "\uE74D");
             m.Items.Add(new Separator());
-            var props = new MenuItem { Header = L.T("등록정보…"), InputGestureText = "Alt+Enter" };
+            var props = new MenuItem { Header = L.T("등록정보…"), InputGestureText = "Alt+Enter", Icon = MenuIcon("\uE946") };
             props.Click += Properties_Click;
             m.Items.Add(props);
         }
         m.IsOpen = true;
     }
+
+    /// <summary>Icon for a context-menu row (Segoe Fluent / MDL2 glyph; <paramref name="mirror"/> flips it, e.g. rotate left).</summary>
+    internal static TextBlock MenuIcon(string glyph, bool mirror = false) => new()
+    {
+        Text = glyph,
+        FontFamily = (FontFamily)Application.Current.FindResource("IconFont"),
+        FontSize = 14,
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        RenderTransformOrigin = new Point(0.5, 0.5),
+        RenderTransform = mirror ? new ScaleTransform(-1, 1) : Transform.Identity,
+    };
 
     // ------------------------------------------------------------------ commands
 
