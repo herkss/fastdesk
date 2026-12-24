@@ -390,9 +390,9 @@ pub fn upright_turn(bytes: &[u8], src_index: u32) -> Result<Option<i32>> {
     if total < 8 || n * 10 < total * 6 {
         return Ok(None);
     }
-    // text running at angle a (counter-clockwise, page space) on a page shown turned r clockwise
-    // reads at a − r; turning it a further a − r clockwise makes it upright
-    Ok(Some((best * 90 - rot).rem_euclid(360)))
+    // PDFium's glyph angle is clockwise as seen on screen: text at angle a on a page shown turned
+    // r clockwise appears turned a + r; turning it a further −(a + r) makes it upright
+    Ok(Some((-(best * 90) - rot).rem_euclid(360)))
 }
 
 // --------------------------------------------------------------------------- export
@@ -1792,6 +1792,61 @@ pub fn sample_pdf(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A page (no /Rotate) whose text is drawn turned `rot` degrees clockwise on screen.
+    fn sideways_text_pdf(rot: i32) -> Vec<u8> {
+        let _g = PDF_LOCK.lock();
+        let pdfium = pdfium().unwrap();
+        let mut doc = pdfium.create_new_pdf().unwrap();
+        let fonts = FontSet::load(&mut doc, false);
+        let (w, h) = (595.0, 842.0);
+        let mut page = doc
+            .pages_mut()
+            .create_page_at_end(PdfPagePaperSize::Custom(pts(w), pts(h)))
+            .unwrap();
+        // text laid out upright for a page shown turned (360 − rot): on this unturned page it
+        // therefore appears turned `rot` clockwise
+        let m = Affine::display_to_user((0.0, 0.0, w, h), (360 - rot).rem_euclid(360));
+        let dh = if rot % 180 == 0 { h } else { w };
+        for line in 0..6 {
+            for o in (Emitter {
+                doc: &doc,
+                fonts: &fonts,
+            })
+            .build(
+                &Prim::Text {
+                    x: 40.0,
+                    baseline: dh * 0.2 + line as f64 * 40.0,
+                    text: format!("Sideways text line number {line} for direction"),
+                    size: 18.0,
+                    color: "#000000ff".into(),
+                },
+                &m,
+            )
+            .unwrap()
+            {
+                page.objects_mut().add_object(o).unwrap();
+            }
+        }
+        page.regenerate_content().unwrap();
+        doc.save_to_bytes().unwrap()
+    }
+
+    #[test]
+    fn text_drawn_sideways_turns_the_right_way() {
+        if !available() {
+            return;
+        }
+        for rot in [90, 180, 270] {
+            let pdf = sideways_text_pdf(rot);
+            // shown turned `rot` clockwise: turning a further 360 − rot clockwise makes it upright
+            assert_eq!(
+                upright_turn(&pdf, 0).unwrap(),
+                Some((360 - rot) % 360),
+                "text turned {rot}° clockwise"
+            );
+        }
+    }
 
     #[test]
     fn banded_render_matches_full_render() {
