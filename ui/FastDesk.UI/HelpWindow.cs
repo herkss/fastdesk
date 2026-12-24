@@ -233,6 +233,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "복사 (탐색기 · 바탕화면에 붙여넣기) / 붙여넣기"),
         ("Ctrl+B", "폴더 창 열기 / 닫기"),
         ("Ctrl+C / X / V", "뷰어: 주석 복사 / 잘라내기 / 붙여넣기"),
+        ("화면 고정", "위쪽의 [화면 고정]을 체크하면 지금 배율(예: 20%)로 캔버스 확대 / 축소가 고정됩니다 — 스크롤은 됩니다"),
         ("Ctrl+P", "뷰어: 인쇄"),
     ],
     "제작: 허경수 · www.herks.co.kr");
@@ -355,6 +356,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "Copy (paste in Explorer or on the desktop) / paste"),
         ("Ctrl+B", "Show / hide the folder pane"),
         ("Ctrl+C / X / V", "Viewer: copy / cut / paste annotation"),
+        ("Lock view", "Tick Lock view at the top to keep the canvas at its current zoom (e.g. 20%); scrolling still works"),
         ("Ctrl+P", "Viewer: print"),
     ],
     "Made by 허경수 · www.herks.co.kr");
@@ -477,6 +479,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "コピー (エクスプローラーやデスクトップに貼り付け) / 貼り付け"),
         ("Ctrl+B", "フォルダーウィンドウの表示 / 非表示"),
         ("Ctrl+C / X / V", "ビューアー: 注釈のコピー / 切り取り / 貼り付け"),
+        ("表示を固定", "上部の [表示を固定] をチェックすると今の倍率 (例: 20%) でキャンバスの拡大 / 縮小が固定されます (スクロールは可能)"),
         ("Ctrl+P", "ビューアー: 印刷"),
     ],
     "制作: 허경수 · www.herks.co.kr");
@@ -599,6 +602,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "Copiar (pegar en el Explorador o el escritorio) / pegar"),
         ("Ctrl+B", "Mostrar / ocultar panel de carpetas"),
         ("Ctrl+C / X / V", "Visor: copiar / cortar / pegar anotación"),
+        ("Bloquear vista", "Marque Bloquear vista arriba para mantener el zoom actual del lienzo (p. ej. 20 %); el desplazamiento sigue funcionando"),
         ("Ctrl+P", "Visor: imprimir"),
     ],
     "Creado por 허경수 · www.herks.co.kr");
@@ -721,6 +725,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "复制（可粘贴到资源管理器或桌面）/ 粘贴"),
         ("Ctrl+B", "显示 / 隐藏文件夹窗格"),
         ("Ctrl+C / X / V", "查看器：复制 / 剪切 / 粘贴批注"),
+        ("锁定视图", "勾选顶部的 [锁定视图] 后，画布保持当前缩放比例（如 20%）；仍可滚动"),
         ("Ctrl+P", "查看器：打印"),
     ],
     "作者：허경수 · www.herks.co.kr");

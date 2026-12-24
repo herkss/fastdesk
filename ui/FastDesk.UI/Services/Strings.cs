@@ -160,6 +160,11 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["화면 고정"] = ["Lock view", "表示を固定", "Bloquear vista", "锁定视图"],
+        ["체크하면 지금 배율로 캔버스 확대 / 축소를 고정합니다"] = ["When ticked, the canvas keeps its current zoom (zoom in / out is disabled)", "チェックすると今の倍率でキャンバスの拡大 / 縮小を固定します", "Si se marca, el lienzo mantiene el zoom actual (no se puede acercar / alejar)", "勾选后画布保持当前缩放比例（无法放大 / 缩小）"],
+        ["화면 고정 중입니다 — 확대 / 축소하려면 [화면 고정] 체크를 해제하세요."] = ["The view is locked — untick Lock view to zoom in or out.", "表示を固定中です — 拡大 / 縮小するには [表示を固定] のチェックを外してください。", "La vista está bloqueada: desmarque Bloquear vista para acercar o alejar.", "视图已锁定 — 要放大 / 缩小，请取消勾选 [锁定视图]。"],
+        ["화면 고정: {0}% 배율로 고정했습니다."] = ["View locked at {0}%.", "表示を {0}% で固定しました。", "Vista bloqueada al {0} %.", "视图已锁定为 {0}%。"],
+        ["화면 고정을 해제했습니다."] = ["View unlocked.", "表示の固定を解除しました。", "Vista desbloqueada.", "已取消锁定视图。"],
         ["내 문서"] = ["Documents", "ドキュメント", "Documentos", "文档"],
         ["내 PC"] = ["This PC", "PC", "Este equipo", "此电脑"],
         ["바탕 화면"] = ["Desktop", "デスクトップ", "Escritorio", "桌面"],

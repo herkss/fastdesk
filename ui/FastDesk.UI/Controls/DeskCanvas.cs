@@ -201,14 +201,35 @@ public sealed class DeskCanvas : SKElement
         return p.X >= 0 && p.Y >= 0 && p.X <= ActualWidth && p.Y <= ActualHeight ? p : null;
     }
 
+    /// <summary>
+    /// 화면 고정: the zoom stays exactly where it is — buttons, Ctrl+wheel, Ctrl+± and "전체 보기"
+    /// do nothing (scrolling still works).
+    /// </summary>
+    public bool ZoomLocked { get; set; }
+    /// <summary>A zoom was asked for while the view is locked.</summary>
+    public event Action? ZoomBlocked;
+    /// <summary>The zoom changed (for the % shown next to 화면 고정).</summary>
+    public event Action? ZoomChanged;
+
+    /// <summary>Set the zoom directly (restoring a locked view), keeping the top-left corner.</summary>
+    public void SetZoom(float zoom)
+    {
+        _zoom = Math.Clamp(zoom, 0.05f, 8f);
+        ClampPan();
+        InvalidateVisual();
+        ZoomChanged?.Invoke();
+    }
+
     public void ZoomBy(float factor, Point? around = null)
     {
+        if (ZoomLocked) { ZoomBlocked?.Invoke(); return; }
         var c = around ?? SelectionAnchor() ?? new Point(ActualWidth / 2, ActualHeight / 2);
         var w = ToWorld(c);
         _zoom = Math.Clamp(_zoom * factor, 0.05f, 8f);
         _pan = new SKPoint((float)c.X - w.X * _zoom, (float)c.Y - w.Y * _zoom);
         ClampPan();
         InvalidateVisual();
+        ZoomChanged?.Invoke();
     }
 
     /// <summary>
@@ -229,12 +250,14 @@ public sealed class DeskCanvas : SKElement
 
     public void ZoomToFit()
     {
+        if (ZoomLocked) { ZoomBlocked?.Invoke(); return; }
         if (_docs.Count == 0 || ActualWidth < 10) return;
         // Fit from the desk corner (0,0) — the closed edges stay at the top-left of the view.
         float x1 = (float)_docs.Max(d => d.X) + CardW, y1 = (float)_docs.Max(d => d.Y) + CardH;
         _zoom = Math.Clamp(Math.Min((float)ActualWidth / (x1 + 30), (float)ActualHeight / (y1 + 30)), 0.05f, 2f);
         _pan = new SKPoint(0, 0);
         InvalidateVisual();
+        ZoomChanged?.Invoke();
     }
 
     private SKPoint ToWorld(Point p) => new((float)((p.X - _pan.X) / _zoom), (float)((p.Y - _pan.Y) / _zoom));

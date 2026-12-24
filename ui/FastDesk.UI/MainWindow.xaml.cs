@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         // Space tapped on the desk turns the preview's page (Shift+Space: back)
         Desk.SpaceTapped += back => { if (PreviewOn) PreviewGo(_previewIndex + (back ? -1 : 1)); };
         Desk.RenameRequested += (d, r) => { if (_view == ViewKind.Folder || _view == ViewKind.Tag) BeginInlineRename(d, r); };
+        InitZoomLock();
         Desk.FilesDropped += (files, at, binder) => ImportFiles(files, new[] { (double)at.X, at.Y }, binder);
         Desk.DragOutRequested += DragCardsOut;
         Desk.SelectionChanged += () =>
