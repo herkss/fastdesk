@@ -160,6 +160,7 @@ public sealed class HelpWindow : Window
         [
             "위쪽 검색창(Ctrl+F)에서 파일명·태그·본문을 한 번에 찾습니다.",
             "스캔 문서는 [OCR]을 눌러 글자를 인식하면 본문 검색이 됩니다. Tesseract가 설치되어 있으면 Tesseract를, 없으면 Windows OCR을 씁니다.",
+            "OCR 저장소: 왼쪽 폴더 창의 [OCR 저장소]에 OCR로 인식한 문서가 모두 모입니다(PDF에 원래 들어 있던 글자는 제외). 문서를 고르면 인식한 텍스트를 쪽별로 보고, 텍스트 복사 · 텍스트 파일(.txt)로 저장 · 모두 저장 · 문서 열기 · 다시 인식을 할 수 있습니다. 텍스트는 FastDesk 데이터베이스(recipe.db)에 문서와 함께 저장됩니다.",
         ]),
         new("내보내기와 공유",
         [
@@ -285,6 +286,7 @@ public sealed class HelpWindow : Window
         [
             "The search field at the top (Ctrl+F) finds file names, tags and page text at once.",
             "Run OCR on scanned documents to make their text searchable. Tesseract is used when installed, Windows OCR otherwise.",
+            "OCR Library: every document recognized by OCR is listed under OCR Library in the folder pane (text a PDF already contained is not). Choose one to read its text page by page, copy it, save it as a .txt file (or all of them), open the document or recognize it again. The text is stored with the document in the FastDesk database (recipe.db).",
         ]),
         new("Export and sharing",
         [
@@ -410,6 +412,7 @@ public sealed class HelpWindow : Window
         [
             "上部の検索欄 (Ctrl+F) でファイル名・タグ・本文をまとめて検索します。",
             "スキャン文書は [OCR] で文字認識すると本文検索できます。Tesseract があれば Tesseract、なければ Windows OCR を使います。",
+            "OCR 保管庫: フォルダー ペインの [OCR 保管庫] に OCR で認識した文書がすべて集まります (PDF に元からある文字は除く)。文書を選ぶと認識したテキストをページごとに表示し、コピー・テキスト ファイル (.txt) に保存・すべて保存・文書を開く・再認識ができます。テキストは文書と一緒に FastDesk のデータベース (recipe.db) に保存されます。",
         ]),
         new("書き出しと共有",
         [
@@ -535,6 +538,7 @@ public sealed class HelpWindow : Window
         [
             "El campo de búsqueda superior (Ctrl+F) busca a la vez nombres de archivo, etiquetas y texto.",
             "Ejecute OCR en los documentos escaneados para poder buscar su texto. Se usa Tesseract si está instalado y, si no, Windows OCR.",
+            "Biblioteca OCR: todos los documentos reconocidos por OCR aparecen en Biblioteca OCR del panel de carpetas (no el texto que el PDF ya tenía). Elija uno para leer su texto por páginas, copiarlo, guardarlo como .txt (o todos), abrir el documento o reconocerlo de nuevo. El texto se guarda con el documento en la base de datos de FastDesk (recipe.db).",
         ]),
         new("Exportar y compartir",
         [
@@ -660,6 +664,7 @@ public sealed class HelpWindow : Window
         [
             "顶部搜索框（Ctrl+F）可同时搜索文件名、标签和正文。",
             "对扫描文档执行 [OCR] 识别文字后即可搜索正文。已安装 Tesseract 时使用 Tesseract，否则使用 Windows OCR。",
+            "OCR 库：左侧文件夹窗格的 [OCR 库] 汇集所有经 OCR 识别的文档（PDF 原有的文字除外）。选择文档即可按页查看识别的文本，并可复制、另存为 .txt（或全部保存）、打开文档或重新识别。文本与文档一起保存在 FastDesk 数据库（recipe.db）中。",
         ]),
         new("导出与共享",
         [

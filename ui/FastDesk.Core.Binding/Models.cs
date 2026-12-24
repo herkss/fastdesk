@@ -188,6 +188,28 @@ public sealed class WatchedFolder
     public bool AutoOcr { get; set; }
 }
 
+/// <summary>A document in the OCR 저장소 (recognized text, not a PDF's own text layer).</summary>
+public sealed class OcrEntry
+{
+    public long DocId { get; set; }
+    public string Name { get; set; } = "";
+    public long? FolderId { get; set; }
+    public long PagesWithText { get; set; }
+    public long PageCount { get; set; }
+    public long Chars { get; set; }
+    public long Updated { get; set; }
+    public string Info => $"{PagesWithText}/{PageCount} · {Chars:N0}";
+    public string When => DateTimeOffset.FromUnixTimeMilliseconds(Updated).LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+}
+
+public sealed class PageText
+{
+    public long PageId { get; set; }
+    public long Page { get; set; }
+    public string Source { get; set; } = "";
+    public string Text { get; set; } = "";
+}
+
 public sealed class LinkEntry
 {
     public string Path { get; set; } = "";

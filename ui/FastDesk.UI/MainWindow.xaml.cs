@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     private SystemFolders _sys = null!;
     private List<Folder> _folders = new();
 
-    private enum ViewKind { Folder, Tag, Link, Pc }
+    private enum ViewKind { Folder, Tag, Link, Pc, Ocr }
     private ViewKind _view = ViewKind.Folder;
     private long _folderId;
     private string? _tag;
@@ -136,7 +136,7 @@ public partial class MainWindow : Window
         List<CoreEvent> events;
         try { events = _core.PollEvents(); }
         catch (CoreException) { return; }
-        bool reload = false;
+        bool reload = false, ocrDirty = false;
         foreach (var e in events)
         {
             switch (e.Type)
@@ -175,6 +175,9 @@ public partial class MainWindow : Window
                 case "share":
                     OnShareEvent(e);
                     break;
+                case "text_indexed" when e.Source != "pdf":
+                    ocrDirty = true;
+                    break;
                 case "error":
                     Status(e.Message ?? "error", error: true);
                     break;
@@ -188,6 +191,7 @@ public partial class MainWindow : Window
             reload = true;
             BuildTree();
         }
+        if (ocrDirty) AfterOcr();
         if (_showPrinted is { } sp)
         {
             _showPrinted = null;
@@ -285,6 +289,8 @@ public partial class MainWindow : Window
                     try { count = _core.Documents(f.Id).Count; } catch (CoreException) { }
                     FolderTree.Items.Add(Node(L.T("가상 프린터 수신함"), ("folder", f.Id), "\uE749", count > 0 ? count.ToString() : null));
                     FolderTree.Items.Add(ShareNode((h, t, g, b) => Node(h, t, g, b)));
+                    int ocr = OcrCount();
+                    FolderTree.Items.Add(Node(L.T("OCR 저장소"), ("ocr", 0L), "\uE8D2", ocr > 0 ? ocr.ToString() : null));
                     break;
                 }
                 case "link":
@@ -334,9 +340,12 @@ public partial class MainWindow : Window
             EnterRemote(rf.Item2, rf.Item3);
             return;
         }
-        if (tag is ValueTuple<string, long> { Item1: "folder" or "link" } or ValueTuple<string, string>) LeaveRemote();
+        if (tag is ValueTuple<string, long> { Item1: "folder" or "link" or "ocr" } or ValueTuple<string, string>) LeaveRemote();
         switch (tag)
         {
+            case ValueTuple<string, long> { Item1: "ocr" }:
+                _view = ViewKind.Ocr;
+                break;
             case ValueTuple<string, string> { Item1: "pc" } pc:
                 _view = ViewKind.Pc;
                 _pcPath = pc.Item2.Length == 0 ? null : pc.Item2;
@@ -409,6 +418,7 @@ public partial class MainWindow : Window
     {
         RememberPrintTarget();
         LinkPanel.Visibility = _view is ViewKind.Link or ViewKind.Pc ? Visibility.Visible : Visibility.Collapsed;
+        if (_view != ViewKind.Ocr) HideOcrLibrary();
         try
         {
             switch (_view)
@@ -434,6 +444,9 @@ public partial class MainWindow : Window
                 }
                 case ViewKind.Pc:
                     ShowPcFolder();
+                    break;
+                case ViewKind.Ocr:
+                    ShowOcrLibrary();
                     break;
                 case ViewKind.Link:
                 {
@@ -968,7 +981,8 @@ public partial class MainWindow : Window
         else
         {
             var pages = ids.SelectMany(id => _core.Pages(id)).ToList();
-            await TryAsync(async () => Status(L.F("Windows OCR 완료: {0}페이지", await WindowsOcr.RecognizeAsync(_core, pages))), L.F("Windows OCR: {0}페이지 처리 중…", pages.Count));
+            if (await TryAsync(async () => Status(L.F("Windows OCR 완료: {0}페이지 — 왼쪽 [OCR 저장소]에 저장되었습니다", await WindowsOcr.RecognizeAsync(_core, pages))), L.F("Windows OCR: {0}페이지 처리 중…", pages.Count)))
+                AfterOcr();
         }
     }
 

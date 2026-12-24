@@ -1833,6 +1833,54 @@ impl RecipeDb {
             .optional()?)
     }
 
+    /// OCR 저장소: documents with recognized text (OCR, not a PDF's own text layer), newest first.
+    /// Documents in the trash or only opened for viewing are left out.
+    pub fn ocr_library(&self) -> Result<Vec<OcrEntry>> {
+        let sys = self.system_folders()?;
+        let mut st = self.conn.prepare(
+            "SELECT d.id, d.name, COALESCE(bd.folder_id, d.folder_id) AS f, COUNT(*),
+                    SUM(length(o.text)), MAX(o.updated), (SELECT COUNT(*) FROM pages WHERE doc_id=d.id)
+             FROM ocr_text o JOIN pages p ON p.id=o.page_id JOIN documents d ON d.id=p.doc_id
+             LEFT JOIN binders b ON b.doc_id=d.id LEFT JOIN documents bd ON bd.id=b.binder_id
+             WHERE o.source<>'pdf' AND length(trim(o.text))>0
+             GROUP BY d.id HAVING f IS NULL OR f NOT IN (?, ?)
+             ORDER BY MAX(o.updated) DESC",
+        )?;
+        let v = st
+            .query_map([sys.trash, sys.links], |r| {
+                Ok(OcrEntry {
+                    doc_id: r.get(0)?,
+                    name: r.get(1)?,
+                    folder_id: r.get(2)?,
+                    pages_with_text: r.get(3)?,
+                    chars: r.get(4)?,
+                    updated: r.get(5)?,
+                    page_count: r.get(6)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// The text of every page of a document, in page order (pages without text are skipped).
+    pub fn document_text(&self, doc: Id) -> Result<Vec<PageText>> {
+        let mut st = self.conn.prepare(
+            "SELECT p.id, p.ord, o.source, o.text FROM pages p JOIN ocr_text o ON o.page_id=p.id
+             WHERE p.doc_id=? AND length(trim(o.text))>0 ORDER BY p.ord",
+        )?;
+        let v = st
+            .query_map([doc], |r| {
+                Ok(PageText {
+                    page_id: r.get(0)?,
+                    page: r.get::<_, i64>(1)? + 1,
+                    source: r.get(2)?,
+                    text: r.get(3)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
     /// Pages that have no text yet (OCR backlog).
     pub fn pages_without_text(&self, doc: Option<Id>, limit: i64) -> Result<Vec<Page>> {
         let pages = match doc {
@@ -2711,4 +2759,25 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
             }
         }
     }
+}
+
+/// One document in the OCR 저장소.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OcrEntry {
+    pub doc_id: Id,
+    pub name: String,
+    pub folder_id: Option<Id>,
+    pub pages_with_text: i64,
+    pub page_count: i64,
+    pub chars: i64,
+    pub updated: i64,
+}
+
+/// Recognized text of one page (`page` is 1-based).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PageText {
+    pub page_id: Id,
+    pub page: i64,
+    pub source: String,
+    pub text: String,
 }

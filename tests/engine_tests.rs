@@ -1451,3 +1451,41 @@ fn a_pc_file_opens_for_viewing_without_landing_on_a_desk() {
     );
     assert!(desk.db.lock().document(kept).is_ok());
 }
+
+#[test]
+fn ocr_library_lists_recognized_documents_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let pdf = pdf_engine::sample_pdf(&[A4, A4, A4], "OCR", None, 0).unwrap();
+    let scan = desk
+        .import_bytes(&pdf, "스캔.pdf", &ImportOptions::default())
+        .unwrap();
+    let plain = desk
+        .import_bytes(&pdf, "텍스트.pdf", &ImportOptions::default())
+        .unwrap();
+    let gone = desk
+        .import_bytes(&pdf, "버림.pdf", &ImportOptions::default())
+        .unwrap();
+    let db = desk.db.lock();
+    let sp = db.pages(scan).unwrap();
+    db.set_page_text(sp[2].id, "windows-ocr", Some("ko"), "셋째 쪽 견적")
+        .unwrap();
+    db.set_page_text(sp[0].id, "windows-ocr", Some("ko"), "첫 쪽")
+        .unwrap();
+    db.set_page_text(sp[1].id, "windows-ocr", None, "   ")
+        .unwrap();
+    // a PDF's own text layer is not OCR
+    db.set_page_text(db.pages(plain).unwrap()[0].id, "pdf", None, "layer")
+        .unwrap();
+    db.set_page_text(db.pages(gone).unwrap()[0].id, "tesseract", None, "x")
+        .unwrap();
+    drop(db);
+    desk.db.lock().trash(&[gone]).unwrap();
+    let lib = desk.db.lock().ocr_library().unwrap();
+    assert_eq!(lib.len(), 1, "{lib:?}");
+    assert_eq!(lib[0].doc_id, scan);
+    assert_eq!((lib[0].pages_with_text, lib[0].page_count), (2, 3));
+    let text = desk.db.lock().document_text(scan).unwrap();
+    let pages: Vec<_> = text.iter().map(|t| (t.page, t.text.as_str())).collect();
+    assert_eq!(pages, [(1, "첫 쪽"), (3, "셋째 쪽 견적")]);
+}

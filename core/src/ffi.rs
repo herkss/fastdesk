@@ -1040,6 +1040,11 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: A = args(a)?;
             ok(d.ocr_document(x.id, x.force)?)
         }
+        "ocr.library" => ok(d.db.lock().ocr_library()?),
+        "ocr.document_text" => {
+            let x: IdArg = args(a)?;
+            ok(d.db.lock().document_text(x.id)?)
+        }
         "ocr.set_text" => {
             #[derive(Deserialize)]
             struct A {
