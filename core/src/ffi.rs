@@ -1122,6 +1122,26 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             };
             ok(json!({ "width": w, "height": h }))
         }
+        "render.pages_png" => {
+            #[derive(Deserialize)]
+            struct P {
+                id: Id,
+                dpi: f64,
+            }
+            #[derive(Deserialize)]
+            struct A {
+                doc: Id,
+                pages: Vec<P>,
+                dir: String,
+            }
+            let x: A = args(a)?;
+            let pages: Vec<(Id, f64)> = x.pages.iter().map(|p| (p.id, p.dpi)).collect();
+            let out = d.render_pages_png(x.doc, &pages, std::path::Path::new(&x.dir))?;
+            ok(out
+                .into_iter()
+                .map(|(p, w, h)| json!({ "path": p, "width": w, "height": h }))
+                .collect::<Vec<_>>())
+        }
         "render.region_png" => {
             #[derive(Deserialize)]
             struct A {

@@ -1318,3 +1318,56 @@ fn a_region_of_a_page_renders_as_displayed() {
         .unwrap();
     assert_eq!(w2, 95);
 }
+
+#[test]
+fn pages_render_for_printing_as_displayed() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let pdf = pdf_engine::sample_pdf(&[A4, A4, A4], "Print", None, 0).unwrap();
+    let doc = desk
+        .import_bytes(&pdf, "print.pdf", &ImportOptions::default())
+        .unwrap();
+    let pages = desk.db.lock().pages(doc).unwrap();
+    desk.db
+        .lock()
+        .add_annotation(
+            pages[2].id,
+            &AnnotationKind::Mask {
+                x: 0.0,
+                y: 0.0,
+                w: 72.0,
+                h: 72.0,
+                color: "#ff0000".into(),
+            },
+        )
+        .unwrap();
+    let out = desk
+        .render_pages_png(
+            doc,
+            &[(pages[2].id, 72.0), (pages[0].id, 144.0)],
+            &dir.path().join("print"),
+        )
+        .unwrap();
+    assert_eq!(out.len(), 2, "only the asked pages, in the asked order");
+    let a4 = (A4.0.round() as u32, A4.1.round() as u32);
+    assert_eq!((out[0].1, out[0].2), a4, "72 dpi = 1 px per point");
+    assert_eq!(
+        (out[1].1, out[1].2),
+        (a4.0 * 2, a4.1 * 2),
+        "each page at its own dpi"
+    );
+    let img = image::open(&out[0].0).unwrap().to_rgba8();
+    let px = img.get_pixel(30, 30);
+    assert!(
+        px[0] > 200 && px[1] < 60 && px[2] < 60,
+        "annotations are printed: {px:?}"
+    );
+    let other = desk
+        .import_bytes(&pdf, "other.pdf", &ImportOptions::default())
+        .unwrap();
+    assert!(
+        desk.render_pages_png(other, &[(pages[0].id, 72.0)], dir.path())
+            .is_err(),
+        "a page of another document is refused"
+    );
+}

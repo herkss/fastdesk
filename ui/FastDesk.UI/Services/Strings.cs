@@ -160,6 +160,10 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["인쇄…"] = ["Print…", "印刷…", "Imprimir…", "打印…"],
+        ["인쇄 (Ctrl+P)"] = ["Print (Ctrl+P)", "印刷 (Ctrl+P)", "Imprimir (Ctrl+P)", "打印 (Ctrl+P)"],
+        ["인쇄 준비 중… ({0}쪽)"] = ["Preparing to print… ({0} pages)", "印刷を準備中… ({0} ページ)", "Preparando impresión… ({0} páginas)", "正在准备打印…（{0} 页）"],
+        ["인쇄를 보냈습니다: {0}쪽 → {1}"] = ["Sent to the printer: {0} pages → {1}", "印刷しました: {0} ページ → {1}", "Enviado a imprimir: {0} páginas → {1}", "已发送打印：{0} 页 → {1}"],
         ["기본 프린터로 인쇄…"] = ["Print to Default Printer…", "既定のプリンターで印刷…", "Imprimir en la impresora predeterminada…", "使用默认打印机打印…"],
         ["하나로 합치기"] = ["Merge into One", "1 つに結合", "Combinar en uno", "合并为一个"],
         ["오른쪽으로 회전"] = ["Rotate Right", "右に回転", "Girar a la derecha", "向右旋转"],

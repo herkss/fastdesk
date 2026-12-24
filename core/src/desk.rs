@@ -750,6 +750,41 @@ impl Desk {
         Ok((img.width(), img.height()))
     }
 
+    /// Pages of one document exactly as displayed, each at its own dpi, as PNG files in `dir`
+    /// (for printing). The document is flattened once for all of them.
+    pub fn render_pages_png(
+        &self,
+        doc_id: Id,
+        pages: &[(Id, f64)],
+        dir: &Path,
+    ) -> Result<Vec<(PathBuf, u32, u32)>> {
+        std::fs::create_dir_all(dir)?;
+        let ords = {
+            let db = self.db.lock();
+            pages
+                .iter()
+                .map(|(id, _)| {
+                    let p = db.page(*id)?;
+                    if p.doc_id != doc_id {
+                        return Err(FdError::NotFound(format!("page {id} in document {doc_id}")));
+                    }
+                    Ok(p.ord as usize)
+                })
+                .collect::<Result<Vec<_>>>()?
+        };
+        let pdf = self.export_pdf_bytes(&[doc_id], AnnotationMode::Flatten)?;
+        let mut out = vec![];
+        for (i, (ord, (_, dpi))) in ords.iter().zip(pages).enumerate() {
+            let img = pdf_engine::render_pdf_page_range(&pdf, dpi.clamp(36.0, 600.0), Some(*ord))?
+                .pop()
+                .ok_or_else(|| FdError::NotFound(format!("page {}", ord + 1)))?;
+            let path = dir.join(format!("{:04}.png", i + 1));
+            write_atomic(&path, &pdf_engine::encode_image(&img, ImageFormat::Png)?)?;
+            out.push((path, img.width(), img.height()));
+        }
+        Ok(out)
+    }
+
     /// A rectangle of one page exactly as displayed (annotations, rotation, crop, number), as PNG.
     /// `rect` = (x, y, w, h) in displayed page points from the top-left corner.
     pub fn render_region_png(

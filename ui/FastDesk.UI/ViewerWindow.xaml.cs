@@ -210,6 +210,7 @@ public partial class ViewerWindow : Window
             case Key.End when ctrl: GoTo(_pages.Count - 1); e.Handled = true; break;
             case Key.Z when ctrl: Undo_Click(this, e); e.Handled = true; break;
             case Key.Y when ctrl: Redo_Click(this, e); e.Handled = true; break;
+            case Key.P when ctrl: e.Handled = true; PrintPages(); break;
             case Key.Escape: SetTool(Tool.Select); break;
         }
     }
@@ -583,6 +584,7 @@ public partial class ViewerWindow : Window
         Item(m, "실행취소", () => Undo_Click(this, e), "Ctrl+Z");
         Item(m, "다시실행", () => Redo_Click(this, e), "Ctrl+Y");
         Sep();
+        Item(m, "인쇄…", PrintPages, "Ctrl+P");
         Item(m, "PDF 내보내기", () => ExportPdf_Click(this, e));
         m.IsOpen = true;
     }

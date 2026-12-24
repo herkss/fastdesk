@@ -35,6 +35,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource ToolButton}" Click="Undo_Click" ToolTip="실행취소 (Ctrl+Z)"><TextBlock Style="{StaticResource IconText}" Text="&#xE7A7;" /></Button>
                     <Button Style="{StaticResource ToolButton}" Click="Redo_Click" ToolTip="다시실행 (Ctrl+Y)"><TextBlock Style="{StaticResource IconText}" Text="&#xE7A6;" /></Button>
+                    <Button Style="{StaticResource ToolButton}" Click="Print_Click" ToolTip="인쇄 (Ctrl+P)" Margin="8,0,0,0"><TextBlock Style="{StaticResource IconText}" Text="&#xE749;" /></Button>
                     <Button Content="PDF 내보내기" IsDefault="True" Margin="8,0,0,0" Click="ExportPdf_Click" />
                 </StackPanel>
 

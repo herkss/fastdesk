@@ -141,6 +141,7 @@ public sealed class HelpWindow : Window
             "아래 도구: 포스트잇, 형광펜, 텍스트, 사각형·원·직선·화살표, 도장(결재·날짜·이미지), 흰색 마스킹.",
             "도장 줄(위쪽 바로 아래): 모든 도장이 미리보기 아이콘으로 나열되어, 누르면 바로 그 도장으로 찍을 수 있습니다. 도장·서명 그림을 복사한 뒤 뷰어에서 Ctrl+V(또는 [붙여넣기])를 누르면 흰 배경을 투명하게 다듬어 새 도장으로 등록됩니다. [추가…]나 그림 파일 끌어 놓기로도 등록하고, 아이콘 우클릭으로 이름 바꾸기·삭제합니다.",
             "영역 복사: 뷰어 아래 도구에서 [영역 복사]를 고르고 페이지를 드래그해 영역을 정한 뒤 Ctrl+C(또는 우클릭 → 선택 영역 복사). 주석·마스킹까지 보이는 그대로 그림으로 복사됩니다. 다른 문서를 뷰어로 열고 Ctrl+V를 누르면 같은 크기로 붙고(끌어서 이동, 우클릭 → 속성에서 크기), 워드·엑셀·메신저 등 다른 프로그램에도 그림으로 붙여넣을 수 있습니다. 다른 곳에서 복사한 그림도 Ctrl+V로 페이지에 붙습니다(도장 도구를 고른 상태에서는 새 도장으로 등록).",
+            "뷰어 인쇄: 뷰어 위쪽 오른쪽의 프린터 단추(또는 Ctrl+P, 페이지 우클릭 → 인쇄…)로 Windows 인쇄 창을 엽니다. 프린터·매수와 함께 모든 페이지 / 현재 페이지 / 선택한 페이지 / 페이지 범위를 고를 수 있고, 주석·마스킹·회전·크롭·페이지 번호가 보이는 그대로 300 dpi로 인쇄됩니다. 페이지는 용지 방향에 맞춰 돌리고, 용지보다 크면 줄여서 가운데에 놓습니다.",
             "앙카·스리브 산출 (aiwa): 도면 PDF 카드를 우클릭 → [도면 산출 (aiwa) → 앙카 산출… / 스리브 산출…], 또는 리본 [홈 → 도면 산출]. aiwa와 같은 산출 엔진이 범례·통심을 찾아 종류별로 세고(스리브는 벽두께별), 그림에 색 동그라미로 표시합니다. 동그라미를 누르면 빼기·종류 변경, 빈 곳을 누르면 추가하며, 고친 모양은 견본으로 이 PC에 저장되어 다음 도면부터 반영됩니다. [표 복사]는 엑셀용, [인쇄], [캔버스에 결과 놓기]는 결과를 A3 PDF 문서로 데스크에 놓습니다. CAD에서 만든 PDF만 읽을 수 있습니다(WebView2 런타임 필요).",
             "뷰어에서는 위쪽 [앙카 산출] [스리브 산출] 버튼이나 페이지 우클릭 → [도면 산출 (aiwa)]로 보고 있는 페이지를 바로 셉니다. [JWW·DXF 대조…]로 같은 도면의 JWW·DXF 파일을 열면 종류별 PDF / CAD 수량과 차이를 표에 보여 주고, 위치가 다른 곳을 검은 큰 동그라미로 표시합니다. 도장 줄의 도장 아이콘을 우클릭하면 수정·그림 바꾸기·삭제·도장 줄 숨기기를 할 수 있고, 숨긴 도장 줄은 아래 도구 줄의 [도장 줄 보이기]로 다시 보입니다.",
             "텍스트 도구: 페이지를 클릭하면 그 자리에 커서가 깜빡이고 바로 입력됩니다. Enter = 적용, Shift+Enter = 줄바꿈, Esc = 취소. 휠을 페이지 끝까지 내리면 다음 페이지로(위로 올리면 이전 페이지로) 넘어가고, Ctrl+휠은 확대/축소입니다.",
@@ -231,6 +232,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "복사 (탐색기 · 바탕화면에 붙여넣기) / 붙여넣기"),
         ("Ctrl+B", "폴더 창 열기 / 닫기"),
         ("Ctrl+C / X / V", "뷰어: 주석 복사 / 잘라내기 / 붙여넣기"),
+        ("Ctrl+P", "뷰어: 인쇄"),
     ],
     "제작: 허경수 · www.herks.co.kr");
 
@@ -260,6 +262,7 @@ public sealed class HelpWindow : Window
             "Tools: sticky note, highlighter, text, rectangle / ellipse / line / arrow, stamps (approval, date, image) and white masking.",
             "Stamp bar (just below the top bar): every stamp is listed as a preview icon; click one to stamp with it right away. Copy a seal or signature picture and press Ctrl+V in the viewer (or Paste) to register it as a new stamp, with its white background made transparent. Add… or dropping a picture file works too; right-click an icon to rename or remove it.",
             "Copy area: pick Copy area in the viewer's tools, drag over the page to choose an area, then Ctrl+C (or right-click → Copy selected area). It is copied as a picture exactly as shown, annotations and masks included. Open another document and press Ctrl+V to paste it at the same size (drag to move, right-click → Properties to resize); Word, Excel, messengers and other programs paste it as a picture too. Pictures copied elsewhere also paste onto the page with Ctrl+V (with a stamp tool selected, they become a new stamp instead).",
+            "Print from the viewer: the printer button at the top right (or Ctrl+P, or right-click the page → Print…) opens the Windows print dialog. Choose the printer, copies and all pages / current page / selected pages / a page range; pages print exactly as shown (annotations, masks, rotation, crop, page numbers) at 300 dpi, turned to the paper's orientation and shrunk to fit only when larger than the paper.",
             "Anchor / sleeve count (aiwa): right-click a drawing PDF card → Drawing count (aiwa) → Anchor count… / Sleeve count…, or Home → Drawing count on the ribbon. The same engine as aiwa finds the legend and grid lines, counts by kind (sleeves also by wall thickness) and marks each symbol with a coloured circle. Click a circle to remove it or change its kind, click an empty spot to add one; corrected shapes are kept as samples on this PC and used for later drawings. Copy table (for Excel), Print, and Place result on canvas (an A3 PDF on the desk). CAD PDFs only (needs the WebView2 runtime).",
             "In the viewer, the Anchor count / Sleeve count buttons at the top (or right-click the page → Drawing count (aiwa)) count the page you are looking at. Compare JWW / DXF… opens the drawing's JWW or DXF file and shows PDF / CAD quantities per kind with the difference; places that differ get big black circles. Right-click a stamp icon in the stamp bar to edit it, change its picture, remove it or hide the bar; Show stamp bar in the tools below brings a hidden bar back.",
             "Text tool: click the page and type right there (a caret blinks where you clicked). Enter = apply, Shift+Enter = new line, Esc = cancel. Scrolling past the end of a page turns to the next one (up: the previous one); Ctrl+wheel zooms.",
@@ -350,6 +353,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "Copy (paste in Explorer or on the desktop) / paste"),
         ("Ctrl+B", "Show / hide the folder pane"),
         ("Ctrl+C / X / V", "Viewer: copy / cut / paste annotation"),
+        ("Ctrl+P", "Viewer: print"),
     ],
     "Made by 허경수 · www.herks.co.kr");
 
@@ -379,6 +383,7 @@ public sealed class HelpWindow : Window
             "ツール: 付箋、蛍光ペン、テキスト、四角形・楕円・直線・矢印、スタンプ (承認・日付・画像)、ホワイトマスク。",
             "スタンプ バー (上部バーのすぐ下): すべてのスタンプがプレビュー アイコンで並び、クリックするとすぐそのスタンプを押せます。印鑑やサインの画像をコピーしてビューアーで Ctrl+V (または [貼り付け]) を押すと、白い背景を透明にして新しいスタンプとして登録されます。[追加…] や画像ファイルのドロップでも登録でき、アイコンを右クリックすると名前の変更・削除ができます。",
             "範囲コピー: ビューアーのツールで [範囲コピー] を選び、ページをドラッグして範囲を決めてから Ctrl+C (または右クリック → 選択範囲をコピー)。注釈やマスクも表示どおり画像としてコピーされます。別の文書をビューアーで開いて Ctrl+V を押すと同じサイズで貼り付けられ (ドラッグで移動、右クリック → プロパティでサイズ変更)、Word・Excel・メッセンジャーなど他のアプリにも画像として貼り付けられます。ほかでコピーした画像も Ctrl+V でページに貼り付けられます (スタンプ ツール選択中は新しいスタンプとして登録)。",
+            "ビューアーで印刷: ビューアー右上のプリンターボタン (または Ctrl+P、ページを右クリック → 印刷…) で Windows の印刷画面を開きます。プリンター・部数と、すべてのページ / 現在のページ / 選択したページ / ページ範囲を選べます。注釈・マスキング・回転・トリミング・ページ番号は表示どおり 300 dpi で印刷され、ページは用紙の向きに合わせて回転し、用紙より大きい場合だけ縮小して中央に置きます。",
             "アンカー・スリーブ算出 (aiwa): 図面 PDF のカードを右クリック → [図面 算出 (aiwa) → アンカー算出… / スリーブ算出…]、またはリボン [ホーム → 図面 算出]。aiwa と同じ 算出エンジンが 凡例・通り芯を 見つけて 種類別に (スリーブは 壁厚別にも) 数え、記号に 色の丸を 付けます。丸を押すと 外す・種類の変更、空いた所を押すと 追加。直した形は 見本として この PC に 保存され、次の図面から 使われます。[表を 複写] (Excel 用)・[印刷]・[キャンバスに 結果を 置く] (A3 の PDF をデスクに)。CAD から出した PDF のみ (WebView2 ランタイムが必要)。",
             "ビューアーでは 上の [アンカー算出] [スリーブ算出] ボタン、または ページの右クリック → [図面 算出 (aiwa)] で 見ている ページを すぐ 数えます。[JWW・DXF と 比べる…] で 同じ図面の JWW・DXF を開くと 種類別の PDF / CAD の数と 差を 表に出し、位置の違う所を 黒の大きい丸で 示します。スタンプ バーの アイコンを右クリックすると 編集・画像の変更・削除・スタンプ バーを隠す ができ、隠したバーは 下のツールの [スタンプ バーを表示] で 戻せます。",
             "テキストツール: ページをクリックするとその位置でカーソルが点滅し、そのまま入力できます。Enter = 確定、Shift+Enter = 改行、Esc = 取消。ホイールでページの端を越えると次のページへ (上へは前のページへ)、Ctrl+ホイールで拡大/縮小。",
@@ -469,6 +474,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "コピー (エクスプローラーやデスクトップに貼り付け) / 貼り付け"),
         ("Ctrl+B", "フォルダーウィンドウの表示 / 非表示"),
         ("Ctrl+C / X / V", "ビューアー: 注釈のコピー / 切り取り / 貼り付け"),
+        ("Ctrl+P", "ビューアー: 印刷"),
     ],
     "制作: 허경수 · www.herks.co.kr");
 
@@ -498,6 +504,7 @@ public sealed class HelpWindow : Window
             "Herramientas: nota adhesiva, resaltador, texto, rectángulo / elipse / línea / flecha, sellos (aprobación, fecha, imagen) y enmascarado blanco.",
             "Barra de sellos (justo debajo de la barra superior): todos los sellos aparecen como iconos de vista previa; haga clic en uno para sellar con él. Copie una imagen de sello o firma y pulse Ctrl+V en el visor (o Pegar) para registrarla como sello nuevo, con el fondo blanco transparente. También con Añadir… o arrastrando un archivo de imagen; clic derecho en un icono para cambiar el nombre o quitarlo.",
             "Copiar área: elija Copiar área en las herramientas del visor, arrastre sobre la página para elegir un área y pulse Ctrl+C (o clic derecho → Copiar el área seleccionada). Se copia como imagen tal como se ve, con anotaciones y máscaras. Abra otro documento y pulse Ctrl+V para pegarla al mismo tamaño (arrastre para moverla, clic derecho → Propiedades para cambiar el tamaño); Word, Excel, mensajería y otros programas también la pegan como imagen. Las imágenes copiadas en otro lugar también se pegan en la página con Ctrl+V (con una herramienta de sello seleccionada, se registran como sello nuevo).",
+            "Imprimir desde el visor: el botón de impresora arriba a la derecha (o Ctrl+P, o clic derecho en la página → Imprimir…) abre el cuadro de impresión de Windows. Elija impresora, copias y todas las páginas / página actual / páginas seleccionadas / un intervalo; las páginas se imprimen tal como se ven (anotaciones, máscaras, giro, recorte, numeración) a 300 ppp, giradas según la orientación del papel y reducidas solo si son más grandes que el papel.",
             "Conteo de anclajes y manguitos (aiwa): clic derecho en la tarjeta de un plano PDF → Conteo de planos (aiwa) → Conteo de anclajes… / Conteo de manguitos…, o Inicio → Conteo de planos en la cinta. El mismo motor que aiwa encuentra la leyenda y los ejes, cuenta por tipo (los manguitos también por grosor de muro) y marca cada símbolo con un círculo de color. Haga clic en un círculo para quitarlo o cambiar su tipo, o en un lugar vacío para añadir uno; las formas corregidas se guardan como muestras en este PC. Copiar tabla (para Excel), Imprimir y Colocar el resultado en el lienzo (un PDF A3 en el escritorio). Solo PDF de CAD (requiere el runtime WebView2).",
             "En el visor, los botones Conteo de anclajes / Conteo de manguitos de arriba (o clic derecho en la página → Conteo de planos (aiwa)) cuentan la página que está viendo. Comparar JWW / DXF… abre el archivo JWW o DXF del plano y muestra las cantidades PDF / CAD por tipo con la diferencia; los lugares distintos se marcan con círculos negros grandes. Clic derecho en un icono de la barra de sellos para editarlo, cambiar su imagen, quitarlo u ocultar la barra; Mostrar barra de sellos en las herramientas de abajo la recupera.",
             "Herramienta de texto: haga clic en la página y escriba allí mismo (el cursor parpadea donde hizo clic). Intro = aplicar, Mayús+Intro = nueva línea, Esc = cancelar. Al desplazar más allá del final de una página pasa a la siguiente (hacia arriba: la anterior); Ctrl+rueda hace zoom.",
@@ -588,6 +595,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "Copiar (pegar en el Explorador o el escritorio) / pegar"),
         ("Ctrl+B", "Mostrar / ocultar panel de carpetas"),
         ("Ctrl+C / X / V", "Visor: copiar / cortar / pegar anotación"),
+        ("Ctrl+P", "Visor: imprimir"),
     ],
     "Creado por 허경수 · www.herks.co.kr");
 
@@ -617,6 +625,7 @@ public sealed class HelpWindow : Window
             "工具：便利贴、荧光笔、文本、矩形 / 椭圆 / 直线 / 箭头、印章（审批、日期、图像）、白色遮盖。",
             "印章栏（顶部栏正下方）：所有印章都以预览图标列出，单击即可直接盖章。复制印章或签名图片后在查看器中按 Ctrl+V（或 [粘贴]），即可将其白色背景设为透明并登记为新印章。也可通过 [添加…] 或拖放图片文件登记；右键单击图标可重命名或删除。",
             "区域复制：在查看器工具中选择 [区域复制]，在页面上拖动选择区域后按 Ctrl+C（或右键 → 复制所选区域）。会按显示效果（含注释和遮盖）复制为图片。用查看器打开另一个文档并按 Ctrl+V，即可以相同大小粘贴（拖动可移动，右键 → 属性可调整大小）；也可以作为图片粘贴到 Word、Excel、聊天工具等其他程序。从其他地方复制的图片同样可用 Ctrl+V 粘贴到页面（选择印章工具时则登记为新印章）。",
+            "查看器打印：点击查看器右上角的打印机按钮（或 Ctrl+P，或右键页面 → 打印…）打开 Windows 打印对话框。可选择打印机、份数以及全部页面 / 当前页 / 所选页面 / 页面范围；页面按显示效果（批注、遮盖、旋转、裁剪、页码）以 300 dpi 打印，按纸张方向自动旋转，仅在大于纸张时缩小并居中。",
             "锚栓 / 套管统计 (aiwa)：右键单击图纸 PDF 卡片 → [图纸统计 (aiwa) → 锚栓统计… / 套管统计…]，或功能区 [主页 → 图纸统计]。与 aiwa 相同的统计引擎会找到图例和轴线，按类型（套管还按墙厚）计数，并用彩色圆圈标出每个符号。单击圆圈可删除或更改类型，单击空白处可添加；修正后的形状作为样本保存在本机，用于之后的图纸。[复制表格]（用于 Excel）、[打印]、[将结果放到画布]（A3 PDF 放到桌面）。仅限 CAD 导出的 PDF（需要 WebView2 运行时）。",
             "在查看器中，可用顶部的 [锚栓统计] [套管统计] 按钮（或右键单击页面 → [图纸统计 (aiwa)]）直接统计当前页。[与 JWW / DXF 比较…] 打开同一图纸的 JWW 或 DXF 文件后，表格按类型显示 PDF / CAD 数量及差值，位置不同处以黑色大圆圈标出。右键单击印章栏中的印章图标可编辑、更换图片、删除或隐藏印章栏；隐藏后可用下方工具栏的 [显示印章栏] 恢复。",
             "文本工具：在页面上单击，光标在该处闪烁，直接输入即可。Enter = 应用，Shift+Enter = 换行，Esc = 取消。滚轮滚过页面末尾会翻到下一页（向上则上一页），Ctrl+滚轮缩放。",
@@ -707,6 +716,7 @@ public sealed class HelpWindow : Window
         ("Ctrl+C / Ctrl+V", "复制（可粘贴到资源管理器或桌面）/ 粘贴"),
         ("Ctrl+B", "显示 / 隐藏文件夹窗格"),
         ("Ctrl+C / X / V", "查看器：复制 / 剪切 / 粘贴批注"),
+        ("Ctrl+P", "查看器：打印"),
     ],
     "作者：허경수 · www.herks.co.kr");
 }
