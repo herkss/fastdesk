@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     private SystemFolders _sys = null!;
     private List<Folder> _folders = new();
 
-    private enum ViewKind { Folder, Tag, Link }
+    private enum ViewKind { Folder, Tag, Link, Pc }
     private ViewKind _view = ViewKind.Folder;
     private long _folderId;
     private string? _tag;
@@ -271,6 +271,7 @@ public partial class MainWindow : Window
                 }
                 case "tags":
                 {
+                    FolderTree.Items.Add(PcNode((h, t, g, b) => Node(h, t, g, b)));
                     var n = Node(L.T("태그"), ("none", 0L), "\uE8EC");
                     foreach (var t in _core.Tags())
                         n.Items.Add(Node(t.Name, ("tag", t.Name), "\uE8EC", t.Count.ToString()));
@@ -310,6 +311,10 @@ public partial class MainWindow : Window
         if (tag is ValueTuple<string, long> { Item1: "folder" or "link" } or ValueTuple<string, string>) LeaveRemote();
         switch (tag)
         {
+            case ValueTuple<string, string> { Item1: "pc" } pc:
+                _view = ViewKind.Pc;
+                _pcPath = pc.Item2.Length == 0 ? null : pc.Item2;
+                break;
             case ValueTuple<string, long> { Item1: "folder" } f:
                 _view = ViewKind.Folder;
                 _folderId = f.Item2;
@@ -374,7 +379,7 @@ public partial class MainWindow : Window
     private void ReloadDocs(bool keepSelection = true)
     {
         RememberPrintTarget();
-        LinkPanel.Visibility = _view == ViewKind.Link ? Visibility.Visible : Visibility.Collapsed;
+        LinkPanel.Visibility = _view is ViewKind.Link or ViewKind.Pc ? Visibility.Visible : Visibility.Collapsed;
         try
         {
             switch (_view)
@@ -398,6 +403,9 @@ public partial class MainWindow : Window
                     CurrentFolderLabel.Text = "# " + _tag;
                     break;
                 }
+                case ViewKind.Pc:
+                    ShowPcFolder();
+                    break;
                 case ViewKind.Link:
                 {
                     var lf = _folders.First(x => x.Id == _folderId);
@@ -1084,6 +1092,12 @@ public partial class MainWindow : Window
 
     private async void ImportLinked_Click(object s, RoutedEventArgs e)
     {
+        // a folder in the list (내 PC): go into it, like Explorer
+        if (LinkList.SelectedItems.Count == 1 && LinkList.SelectedItem is LinkEntry { IsDir: true } dir)
+        {
+            RevealPcFolder(dir.Path);
+            return;
+        }
         var files = LinkList.SelectedItems.Cast<LinkEntry>().Where(x => x.Supported).Select(x => x.Path).ToArray();
         if (files.Length == 0) return;
         ImportResult? r = null;

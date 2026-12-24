@@ -476,6 +476,14 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: IdArg = args(a)?;
             ok(d.list_link_folder(x.id)?)
         }
+        "fs.list" => {
+            #[derive(Deserialize)]
+            struct A {
+                path: String,
+            }
+            let x: A = args(a)?;
+            ok(crate::desk::list_dir(std::path::Path::new(&x.path))?)
+        }
 
         // ---------------------------------------------------------------- documents
         "docs.list" => {

@@ -391,6 +391,11 @@ public partial class MainWindow
                 Item("폴더 이름 바꾸기…", RenameFolder_Click);
                 Item("링크 폴더 제거", DeleteFolder_Click);
                 break;
+            case ValueTuple<string, string> { Item1: "pc" } pc when pc.Item2.Length > 0:
+                Item("탐색기에서 열기", OpenInExplorer_Click);
+                Item("이 폴더의 문서 모두 가져오기", (_, _) => ImportPcFolder(pc.Item2));
+                Item("링크 폴더로 추가", (_, _) => AddPcFolderAsLink(pc.Item2));
+                break;
             case ValueTuple<string, long> { Item1: "linkroot" }:
                 Item("링크 폴더 추가…", NewLinkFolder_Click);
                 break;

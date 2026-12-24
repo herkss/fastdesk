@@ -160,6 +160,18 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["내 문서"] = ["Documents", "ドキュメント", "Documentos", "文档"],
+        ["내 PC"] = ["This PC", "PC", "Este equipo", "此电脑"],
+        ["바탕 화면"] = ["Desktop", "デスクトップ", "Escritorio", "桌面"],
+        ["다운로드"] = ["Downloads", "ダウンロード", "Descargas", "下载"],
+        ["사진"] = ["Pictures", "ピクチャ", "Imágenes", "图片"],
+        ["네트워크 드라이브"] = ["Network drive", "ネットワーク ドライブ", "Unidad de red", "网络驱动器"],
+        ["이동식 디스크"] = ["Removable disk", "リムーバブル ディスク", "Disco extraíble", "可移动磁盘"],
+        ["로컬 디스크"] = ["Local disk", "ローカル ディスク", "Disco local", "本地磁盘"],
+        ["탐색기에서 열기"] = ["Open in Explorer", "エクスプローラーで開く", "Abrir en el Explorador", "在资源管理器中打开"],
+        ["이 폴더의 문서 모두 가져오기"] = ["Import all documents in this folder", "このフォルダーの文書をすべて取り込む", "Importar todos los documentos de esta carpeta", "导入此文件夹中的所有文档"],
+        ["링크 폴더로 추가"] = ["Add as link folder", "リンク フォルダーとして追加", "Añadir como carpeta vinculada", "添加为链接文件夹"],
+        ["이 폴더에는 가져올 수 있는 파일이 없습니다."] = ["This folder has no files that can be imported.", "このフォルダーには取り込めるファイルがありません。", "Esta carpeta no tiene archivos que se puedan importar.", "此文件夹中没有可导入的文件。"],
         ["인쇄…"] = ["Print…", "印刷…", "Imprimir…", "打印…"],
         ["인쇄 (Ctrl+P)"] = ["Print (Ctrl+P)", "印刷 (Ctrl+P)", "Imprimir (Ctrl+P)", "打印 (Ctrl+P)"],
         ["인쇄 준비 중… ({0}쪽)"] = ["Preparing to print… ({0} pages)", "印刷を準備中… ({0} ページ)", "Preparando impresión… ({0} páginas)", "正在准备打印…（{0} 页）"],

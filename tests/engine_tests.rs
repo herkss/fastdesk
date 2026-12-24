@@ -1371,3 +1371,27 @@ fn pages_render_for_printing_as_displayed() {
         "a page of another document is refused"
     );
 }
+
+#[test]
+fn any_folder_on_this_pc_lists_folders_first() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("도면 10")).unwrap();
+    std::fs::create_dir(dir.path().join("도면 9")).unwrap();
+    std::fs::write(dir.path().join("a.pdf"), b"%PDF").unwrap();
+    std::fs::write(dir.path().join("b.txt"), b"x").unwrap();
+    let v = fastdesk_core::desk::list_dir(dir.path()).unwrap();
+    let names: Vec<_> = v
+        .iter()
+        .map(|e| (e.name.as_str(), e.is_dir, e.supported))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("도면 9", true, false),
+            ("도면 10", true, false),
+            ("a.pdf", false, true),
+            ("b.txt", false, false)
+        ]
+    );
+    assert!(fastdesk_core::desk::list_dir(&dir.path().join("없음")).is_err());
+}

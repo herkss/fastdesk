@@ -837,37 +837,43 @@ impl Desk {
             .find(|f| f.id == folder)
             .and_then(|f| f.link_path)
             .ok_or_else(|| FdError::Invalid("not a link folder".into()))?;
-        let mut v = vec![];
-        for e in std::fs::read_dir(&path)? {
-            let e = e?;
-            let meta = e.metadata()?;
-            let name = e.file_name().to_string_lossy().to_string();
-            let ext = Path::new(&name)
-                .extension()
-                .and_then(|x| x.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            v.push(LinkEntry {
-                path: e.path().to_string_lossy().into(),
-                name,
-                is_dir: meta.is_dir(),
-                size: meta.len(),
-                modified: meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as i64)
-                    .unwrap_or(0),
-                supported: SUPPORTED_EXT.contains(&ext.as_str()),
-            });
-        }
-        v.sort_by(|a, b| {
-            b.is_dir
-                .cmp(&a.is_dir)
-                .then(crate::recipe_db::natural_cmp(&a.name, &b.name))
-        });
-        Ok(v)
+        list_dir(Path::new(&path))
     }
+}
+
+/// Entries of any directory on this PC (folders first, natural order), for the 내 PC tree and
+/// link folders. Entries that cannot be read (no permission, gone meanwhile) are skipped.
+pub fn list_dir(path: &Path) -> Result<Vec<LinkEntry>> {
+    let mut v = vec![];
+    for e in std::fs::read_dir(path)? {
+        let Ok(e) = e else { continue };
+        let Ok(meta) = e.metadata() else { continue };
+        let name = e.file_name().to_string_lossy().to_string();
+        let ext = Path::new(&name)
+            .extension()
+            .and_then(|x| x.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        v.push(LinkEntry {
+            path: e.path().to_string_lossy().into(),
+            name,
+            is_dir: meta.is_dir(),
+            size: meta.len(),
+            modified: meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0),
+            supported: SUPPORTED_EXT.contains(&ext.as_str()),
+        });
+    }
+    v.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then(crate::recipe_db::natural_cmp(&a.name, &b.name))
+    });
+    Ok(v)
 }
 
 #[derive(Debug, Clone, Serialize)]
