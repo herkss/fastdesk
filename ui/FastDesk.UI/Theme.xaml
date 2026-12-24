@@ -78,11 +78,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="{DynamicResource R.Control}" Background="Transparent" Padding="8,6" MinWidth="58">
+                    <Border x:Name="Bd" CornerRadius="{DynamicResource R.Control}" Background="Transparent" Padding="4,3" MinWidth="30">
                         <StackPanel HorizontalAlignment="Center">
-                            <TextBlock x:Name="Icon" Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="18"
+                            <TextBlock x:Name="Icon" Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="10"
                                        HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
-                            <ContentPresenter Margin="0,3,0,0" HorizontalAlignment="Center" TextElement.FontSize="11"
+                            <ContentPresenter Margin="0,1,0,0" HorizontalAlignment="Center" TextElement.FontSize="8.5"
                                               TextElement.Foreground="{DynamicResource TextSecondary}" />
                         </StackPanel>
                     </Border>

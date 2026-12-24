@@ -103,7 +103,7 @@
                 <!-- in-place editors over the desk (e.g. renaming a card) -->
                 <Canvas x:Name="DeskOverlay" />
 
-                <Border x:Name="DockBar" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+                <Border x:Name="DockBar" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14" Padding="3">
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource DockButton}" Tag="&#xE8E5;" Content="열기" Click="Open_Click" />
                         <Button Style="{StaticResource DockButton}" Tag="&#xE8FF;" Content="미리보기" Click="Preview_Click" ToolTip="선택한 문서를 오른쪽에서 페이지를 넘기며 보기 (Ctrl+P)" />
