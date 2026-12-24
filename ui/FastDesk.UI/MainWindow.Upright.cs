@@ -49,7 +49,7 @@ public partial class MainWindow
                 {
                     unsure = r.Unknown.Count - scan.Found.Count;
                     ocrInfo = L.F("OCR 언어: {0}", string.Join(", ", scan.Languages))
-                        + (scan.Languages.Any(l => l.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) ? "" : " — " + L.T("일본어 OCR이 없어 일본어 스캔은 판단할 수 없습니다 (설정 → 시간 및 언어 → 언어 → 일본어 추가 → 광학 문자 인식)"))
+                        + (scan.Languages.Any(l => l.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) || _core.Status().Ocr ? "" : " — " + L.T("일본어 OCR이 없어 일본어 스캔은 판단할 수 없습니다 (설정 → 시간 및 언어 → 언어 → 일본어 추가 → 광학 문자 인식)"))
                         + (scan.Error is { } err ? " — " + err : "");
                 }
                 var pages = docIds.SelectMany(id => { try { return _core.Pages(id); } catch (CoreException) { return new List<Page>(); } }).ToDictionary(p => p.Id);

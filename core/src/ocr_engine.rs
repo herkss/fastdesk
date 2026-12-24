@@ -76,6 +76,64 @@ impl TesseractCli {
     }
 }
 
+impl TesseractCli {
+    /// Which clockwise turn (0/90/180/270) makes the page read upright: the page is read in all
+    /// four directions and one must read clearly better than the others. None when unclear.
+    pub fn upright_turn(&self, img: &RgbaImage, langs: &str) -> Option<i32> {
+        let gray = image::DynamicImage::ImageRgba8(img.clone());
+        let turned = [
+            gray.clone(),
+            gray.rotate90(),
+            gray.rotate180(),
+            gray.rotate270(),
+        ];
+        let scores: Vec<usize> = std::thread::scope(|sc| {
+            let hs: Vec<_> = turned
+                .iter()
+                .map(|im| {
+                    let rgba = im.to_rgba8();
+                    sc.spawn(move || {
+                        self.recognize(&rgba, langs)
+                            .map(|t| readable_chars(&t))
+                            .unwrap_or(0)
+                    })
+                })
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap_or(0)).collect()
+        });
+        pick_turn(&scores)
+    }
+}
+
+/// Characters that look like real text: kana, kanji, Hangul, and letters in words of 2+ letters.
+pub fn readable_chars(t: &str) -> usize {
+    let cjk = |c: char| matches!(c as u32, 0x3040..=0x30ff | 0x4e00..=0x9fff | 0xac00..=0xd7a3);
+    t.split_whitespace()
+        .map(|w| {
+            let k = w.chars().filter(|c| cjk(*c)).count();
+            let letters = w.chars().filter(|c| c.is_alphabetic() && !cjk(*c)).count();
+            k + if letters >= 2 && letters * 2 >= w.chars().count() {
+                letters
+            } else {
+                0
+            }
+        })
+        .sum()
+}
+
+/// The direction (index × 90°) that reads clearly best, if any.
+pub fn pick_turn(scores: &[usize]) -> Option<i32> {
+    let (best, &top) = scores.iter().enumerate().max_by_key(|(_, s)| **s)?;
+    let second = scores
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != best)
+        .map(|(_, s)| *s)
+        .max()
+        .unwrap_or(0);
+    (top >= 10 && (top as f64 + 1.0) / (second as f64 + 1.0) >= 1.6).then_some(best as i32 * 90)
+}
+
 impl OcrEngine for TesseractCli {
     fn name(&self) -> &str {
         "tesseract"
@@ -281,5 +339,22 @@ mod tests {
             "설계도면 Rev A\n기초"
         );
         assert_eq!(normalize_ocr_text("  hello   world  "), "hello world");
+    }
+}
+
+#[cfg(test)]
+mod turn_tests {
+    use super::*;
+
+    #[test]
+    fn the_clearly_best_reading_direction_wins() {
+        assert_eq!(readable_chars("見積書 合計 abc x 1"), 8);
+        assert_eq!(pick_turn(&[3, 40, 2, 5]), Some(90));
+        assert_eq!(
+            pick_turn(&[30, 28, 2, 5]),
+            None,
+            "two directions read alike"
+        );
+        assert_eq!(pick_turn(&[4, 6, 2, 5]), None, "too little text");
     }
 }

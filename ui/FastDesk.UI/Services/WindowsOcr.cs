@@ -66,12 +66,24 @@ public static class WindowsOcr
     /// </summary>
     public static Task<TurnScan?> DetectTurnsAsync(FastDeskCore core, IReadOnlyList<long> pages) => Task.Run(async () =>
     {
-        var engines = OcrEngine.AvailableRecognizerLanguages
-            .Select(l => OcrEngine.TryCreateFromLanguage(l))
+        // the profile's OCR languages plus Japanese / Korean / Chinese / English asked for by name:
+        // an installed recognizer is not always listed for the profile
+        var candidates = OcrEngine.AvailableRecognizerLanguages.ToList();
+        foreach (var tag in new[] { "ja", "ja-JP", "ko", "ko-KR", "zh-Hans-CN", "zh-Hant-TW", "en-US" })
+        {
+            try
+            {
+                var l = new Language(tag);
+                if (OcrEngine.IsLanguageSupported(l)) candidates.Add(l);
+            }
+            catch { /* unknown tag on this system */ }
+        }
+        var engines = candidates
+            .Select(l => { try { return OcrEngine.TryCreateFromLanguage(l); } catch { return null; } })
             .Where(e => e is not null).Cast<OcrEngine>()
             .GroupBy(e => e.RecognizerLanguage.LanguageTag.Split('-')[0])
             .Select(g => g.First())
-            .Take(4).ToList();
+            .Take(5).ToList();
         if (engines.Count == 0) return null;
         var langs = engines.Select(e => e.RecognizerLanguage.LanguageTag).ToArray();
         var tmp = Path.Combine(Path.GetTempPath(), "FastDeskOcr");

@@ -119,6 +119,8 @@ pub struct Desk {
     pub tiles: TileCache,
     sources: Arc<Sources>,
     text: TextWorker,
+    /// Tesseract, when installed (also used to tell which way up a scan is).
+    tesseract: Option<Arc<TesseractCli>>,
     ocr_available: bool,
     ocr_langs: Arc<Mutex<String>>,
     pyramid: bool,
@@ -189,9 +191,9 @@ impl Desk {
             sources.clone(),
             events.clone(),
         )?;
-        let engine: Option<Arc<dyn OcrEngine>> =
-            TesseractCli::detect(opts.tesseract_path.as_deref(), root.join("tmp"))
-                .map(|t| Arc::new(t) as Arc<dyn OcrEngine>);
+        let tesseract =
+            TesseractCli::detect(opts.tesseract_path.as_deref(), root.join("tmp")).map(Arc::new);
+        let engine: Option<Arc<dyn OcrEngine>> = tesseract.clone().map(|t| t as Arc<dyn OcrEngine>);
         let ocr_available = engine.is_some();
         let ocr_langs = Arc::new(Mutex::new(opts.ocr_langs.clone()));
         let text = TextWorker::start(
@@ -211,6 +213,7 @@ impl Desk {
             tiles,
             sources,
             text,
+            tesseract,
             ocr_available,
             ocr_langs,
             pyramid: opts.pyramid,
@@ -296,6 +299,31 @@ impl Desk {
                 Some(_) => {}
                 None => unknown.push(p.id),
             }
+        }
+        // scans: Tesseract (when installed) reads each page in all four directions
+        if let Some(tess) = &self.tesseract {
+            let langs = self.ocr_langs.lock().clone();
+            let mut still = vec![];
+            for id in unknown {
+                let p = self.db.lock().page(id)?;
+                let turn = self.sources.source(&p.blob).ok().and_then(|(kind, bytes)| {
+                    let img = pdf_engine::render_page_keyed(
+                        &p.blob,
+                        &bytes,
+                        kind,
+                        p.src_index,
+                        150.0 / 72.0,
+                    )
+                    .ok()?;
+                    tess.upright_turn(&img, &langs)
+                });
+                match turn {
+                    Some(t) if t != p.rotation.rem_euclid(360) => set.push((p.id, t)),
+                    Some(_) => {}
+                    None => still.push(id),
+                }
+            }
+            unknown = still;
         }
         let rotated = set.len();
         if rotated > 0 {
