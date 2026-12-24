@@ -99,7 +99,7 @@ jobs:
         run: |
           choco install innosetup -y --no-progress
           if ("${{ github.ref }}".StartsWith("refs/tags/v")) { $ver = "${{ github.ref_name }}".TrimStart('v') }
-          else { $ver = "0.2.9.${{ github.run_number }}" }
+          else { $ver = "0.3.0.${{ github.run_number }}" }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DSourceDir=$PWD\dist\FastDesk" "/O$PWD\dist" installer\FastDesk.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # stable name for "latest release" download links
