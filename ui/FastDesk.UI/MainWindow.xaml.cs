@@ -156,6 +156,11 @@ public partial class MainWindow : Window
                             ? tf.Kind switch { "workspace" => L.T("작업 공간"), "inbox" => L.T("수신함"), _ => tf.Name } : "";
                         Status(L.F("인쇄 도착: {0} → {1} ({2:0} ms)", e.Name, where, e.ElapsedMs));
                         FlashTaskbar();
+                        // show it on the canvas even when another folder or view is open (e.g. printed
+                        // from the anchor count window)
+                        if (_remote is null && e.FolderId is long pf && !(_view == ViewKind.Folder && _folderId == pf))
+                            _showPrinted = (pf, e.DocId ?? 0);
+                        else if (e.DocId is long pd) _selectPrinted = pd;
                     }
                     else Status(L.F("가져옴: {0} ({1:0} ms)", e.Name, e.ElapsedMs));
                     break;
@@ -180,7 +185,25 @@ public partial class MainWindow : Window
             reload = true;
             BuildTree();
         }
+        if (_showPrinted is { } sp)
+        {
+            _showPrinted = null;
+            SelectTreeTag(("folder", sp.Folder)); // selecting the folder reloads the desk
+            if (_view != ViewKind.Folder || _folderId != sp.Folder)
+            {
+                _view = ViewKind.Folder;
+                _folderId = sp.Folder;
+                reload = true;
+            }
+            else reload = false;
+            _selectPrinted = sp.Doc;
+        }
         if (reload) ReloadDocs();
+        if (_selectPrinted is long sd)
+        {
+            _selectPrinted = null;
+            Desk.Select(new[] { sd });
+        }
         if (_needsRedraw)
         {
             _needsRedraw = false;
@@ -334,11 +357,14 @@ public partial class MainWindow : Window
     }
 
     private long? _printTarget;
+    private (long Folder, long Doc)? _showPrinted;
+    private long? _selectPrinted;
 
     /// <summary>Jobs printed to the FastDesk printer land on the desk currently shown.</summary>
     private void RememberPrintTarget()
     {
-        if (_view != ViewKind.Folder || _folderId == _sys.Trash || _printTarget == _folderId) return;
+        // the inbox is never a print target: printouts go onto a desk (the workspace by default)
+        if (_view != ViewKind.Folder || _folderId == _sys.Trash || _folderId == _sys.Inbox || _printTarget == _folderId) return;
         _printTarget = _folderId;
         try { _core.Do("settings.set", new { key = "printer.target_folder", value = _folderId.ToString() }); }
         catch (CoreException) { }

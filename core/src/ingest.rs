@@ -217,7 +217,8 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
     // Printed jobs land on the desk the user is looking at (the UI records it in
-    // `printer.target_folder`); without one, or if it's gone/trash, they go to the Inbox.
+    // `printer.target_folder`); without one, or if it is the inbox, gone or trash, they go onto
+    // the workspace desk — never into the virtual printer inbox.
     let folder = print_target_folder(d)?;
     // A print job is simply a PDF document on the desk (no automatic tag).
     let tags = info.tags.clone();
@@ -250,14 +251,12 @@ fn print_target_folder(d: &Desk) -> Result<crate::model::Id> {
         Some(f)
             if matches!(
                 db.folder_kind(f),
-                Ok(crate::model::FolderKind::Workspace
-                    | crate::model::FolderKind::User
-                    | crate::model::FolderKind::Inbox)
+                Ok(crate::model::FolderKind::Workspace | crate::model::FolderKind::User)
             ) =>
         {
             f
         }
-        _ => sys.inbox,
+        _ => sys.workspace,
     })
 }
 

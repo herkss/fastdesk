@@ -745,21 +745,27 @@ fn inbox_and_watched_folder_cards_under_half_second() {
         "no binder appears later"
     );
 
-    // Target unusable (trash) → falls back to the inbox.
-    desk.db
-        .lock()
-        .set_setting("printer.target_folder", &sys.trash.to_string())
-        .unwrap();
-    drop_file(
-        desk.inbox_dir(),
-        "job3.pdf",
-        &pdf_engine::sample_pdf(&[A4], "X", None, 0).unwrap(),
-    );
-    let t = Instant::now();
-    while desk.db.lock().list_documents(sys.inbox).unwrap().is_empty() {
-        assert!(t.elapsed() < Duration::from_secs(5), "fallback to inbox");
-        std::thread::sleep(Duration::from_millis(20));
+    // Target unusable (trash) or the inbox → the workspace desk, never the inbox.
+    for (n, target) in [sys.trash, sys.inbox].into_iter().enumerate() {
+        desk.db
+            .lock()
+            .set_setting("printer.target_folder", &target.to_string())
+            .unwrap();
+        drop_file(
+            desk.inbox_dir(),
+            &format!("job{}.pdf", n + 3),
+            &pdf_engine::sample_pdf(&[A4], "X", None, 0).unwrap(),
+        );
+        let t = Instant::now();
+        while desk.db.lock().list_documents(sys.workspace).unwrap().len() < n + 1 {
+            assert!(
+                t.elapsed() < Duration::from_secs(5),
+                "fallback to the workspace"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
+    assert!(desk.db.lock().list_documents(sys.inbox).unwrap().is_empty());
 
     // Watched folder with initial tags.
     let watch = dir.path().join("scans");
@@ -800,11 +806,11 @@ fn inbox_and_watched_folder_cards_under_half_second() {
         watch.join("site.pdf").exists(),
         "watched originals are left in place"
     );
-    // Not imported twice.
+    // Not imported twice (the workspace also holds the two print jobs above).
     std::thread::sleep(Duration::from_millis(1800));
     assert_eq!(
         desk.db.lock().list_documents(sys.workspace).unwrap().len(),
-        1
+        3
     );
     desk.stop_ingest();
 }

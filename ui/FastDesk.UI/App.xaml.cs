@@ -59,6 +59,13 @@ public partial class App : Application
         }
         // UI language (fixed for this run) and theme, both stored in the desk's settings table.
         L.Init(GetSetting("ui.language"));
+        // Dark is the default theme: a theme saved by an older version is switched to dark once;
+        // a theme picked after that is kept.
+        if (GetSetting("ui.theme_dark_default") is null)
+        {
+            SaveSetting("ui.theme", Themes.DefaultId);
+            SaveSetting("ui.theme_dark_default", "1");
+        }
         Themes.Apply(GetSetting("ui.theme"));
 
         var main = new MainWindow();
