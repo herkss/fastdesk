@@ -165,6 +165,7 @@ public sealed class HelpWindow : Window
             "위쪽 검색창(Ctrl+F)에서 파일명·태그·본문을 한 번에 찾습니다.",
             "스캔 문서는 [OCR]을 눌러 글자를 인식하면 본문 검색이 됩니다. Tesseract가 설치되어 있으면 Tesseract를, 없으면 Windows OCR을 씁니다.",
             "OCR 저장소: 왼쪽 폴더 창의 [OCR 저장소]에 OCR로 인식한 문서가 모두 모입니다(PDF에 원래 들어 있던 글자는 제외). 문서를 고르면 인식한 텍스트를 쪽별로 보고, 텍스트 복사 · 텍스트 파일(.txt)로 저장 · 모두 저장 · 문서 열기 · 다시 인식을 할 수 있습니다. 텍스트는 FastDesk 데이터베이스(recipe.db)에 문서와 함께 저장됩니다.",
+            "DocuWorks 문서(.xdw/.xbd): 캔버스에 끌어 놓거나 가져오기·내 PC 목록에서 가져오면, PC에 설치된 DocuWorks 또는 무료 DocuWorks Viewer Light가 FastDesk 프린터로 인쇄해 PDF로 캔버스에 놓입니다(FastDesk가 형식을 직접 읽지는 않습니다). DocuWorks의 주석은 페이지에 그대로 새겨집니다.",
         ]),
         new("내보내기와 공유",
         [
@@ -295,6 +296,7 @@ public sealed class HelpWindow : Window
             "The search field at the top (Ctrl+F) finds file names, tags and page text at once.",
             "Run OCR on scanned documents to make their text searchable. Tesseract is used when installed, Windows OCR otherwise.",
             "OCR Library: every document recognized by OCR is listed under OCR Library in the folder pane (text a PDF already contained is not). Choose one to read its text page by page, copy it, save it as a .txt file (or all of them), open the document or recognize it again. The text is stored with the document in the FastDesk database (recipe.db).",
+            "DocuWorks documents (.xdw/.xbd): drop them on the canvas or import them (also from This PC) and the installed DocuWorks or free DocuWorks Viewer Light prints them to the FastDesk printer, so they arrive as PDFs (FastDesk does not read the format itself). DocuWorks annotations are printed into the pages.",
         ]),
         new("Export and sharing",
         [
@@ -425,6 +427,7 @@ public sealed class HelpWindow : Window
             "上部の検索欄 (Ctrl+F) でファイル名・タグ・本文をまとめて検索します。",
             "スキャン文書は [OCR] で文字認識すると本文検索できます。Tesseract があれば Tesseract、なければ Windows OCR を使います。",
             "OCR 保管庫: フォルダー ペインの [OCR 保管庫] に OCR で認識した文書がすべて集まります (PDF に元からある文字は除く)。文書を選ぶと認識したテキストをページごとに表示し、コピー・テキスト ファイル (.txt) に保存・すべて保存・文書を開く・再認識ができます。テキストは文書と一緒に FastDesk のデータベース (recipe.db) に保存されます。",
+            "DocuWorks 文書 (.xdw/.xbd): キャンバスにドロップするか取り込む (PC 一覧からも可) と、インストール済みの DocuWorks または無料の DocuWorks Viewer Light が FastDesk プリンターに印刷し、PDF としてキャンバスに置かれます (FastDesk は形式を直接読みません)。DocuWorks の注釈はページに印刷されます。",
         ]),
         new("書き出しと共有",
         [
@@ -555,6 +558,7 @@ public sealed class HelpWindow : Window
             "El campo de búsqueda superior (Ctrl+F) busca a la vez nombres de archivo, etiquetas y texto.",
             "Ejecute OCR en los documentos escaneados para poder buscar su texto. Se usa Tesseract si está instalado y, si no, Windows OCR.",
             "Biblioteca OCR: todos los documentos reconocidos por OCR aparecen en Biblioteca OCR del panel de carpetas (no el texto que el PDF ya tenía). Elija uno para leer su texto por páginas, copiarlo, guardarlo como .txt (o todos), abrir el documento o reconocerlo de nuevo. El texto se guarda con el documento en la base de datos de FastDesk (recipe.db).",
+            "Documentos DocuWorks (.xdw/.xbd): suéltelos en el lienzo o impórtelos (también desde Este equipo) y DocuWorks o el gratuito DocuWorks Viewer Light los imprime en la impresora FastDesk, de modo que llegan como PDF (FastDesk no lee el formato). Las anotaciones de DocuWorks quedan impresas en las páginas.",
         ]),
         new("Exportar y compartir",
         [
@@ -685,6 +689,7 @@ public sealed class HelpWindow : Window
             "顶部搜索框（Ctrl+F）可同时搜索文件名、标签和正文。",
             "对扫描文档执行 [OCR] 识别文字后即可搜索正文。已安装 Tesseract 时使用 Tesseract，否则使用 Windows OCR。",
             "OCR 库：左侧文件夹窗格的 [OCR 库] 汇集所有经 OCR 识别的文档（PDF 原有的文字除外）。选择文档即可按页查看识别的文本，并可复制、另存为 .txt（或全部保存）、打开文档或重新识别。文本与文档一起保存在 FastDesk 数据库（recipe.db）中。",
+            "DocuWorks 文档（.xdw/.xbd）：拖放到画布或导入（也可从此电脑列表），已安装的 DocuWorks 或免费的 DocuWorks Viewer Light 会打印到 FastDesk 打印机，以 PDF 放到画布上（FastDesk 不直接读取该格式）。DocuWorks 的批注会印在页面上。",
         ]),
         new("导出与共享",
         [

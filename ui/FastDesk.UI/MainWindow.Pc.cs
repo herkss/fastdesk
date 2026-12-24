@@ -194,8 +194,12 @@ public partial class MainWindow
     private async void ImportPcFolder(string path)
     {
         string[] files;
-        try { files = _core.Call<List<LinkEntry>>("fs.list", new { path }).Where(x => !x.IsDir && x.Supported).Select(x => x.Path).ToArray(); }
+        List<LinkEntry> all;
+        try { all = _core.Call<List<LinkEntry>>("fs.list", new { path }); }
         catch (CoreException ex) { Status(ex.Message, error: true); return; }
+        files = all.Where(x => !x.IsDir && x.Supported).Select(x => x.Path).ToArray();
+        var xdw = all.Where(x => !x.IsDir && IsDocuWorks(x.Path)).Select(x => x.Path).ToList();
+        if (xdw.Count > 0) { ConvertDocuWorks(xdw); if (files.Length == 0) return; }
         if (files.Length == 0) { Status(L.T("이 폴더에는 가져올 수 있는 파일이 없습니다.")); return; }
         ImportResult? r = null;
         if (await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = files, folder = _sys.Workspace }), L.T("가져오는 중…")))

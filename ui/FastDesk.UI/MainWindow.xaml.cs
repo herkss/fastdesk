@@ -632,6 +632,8 @@ public partial class MainWindow : Window
 
     private async void ImportFiles(string[] files, double[]? pos, long? intoBinder = null)
     {
+        var xdw = files.Where(IsDocuWorks).ToArray();
+        if (xdw.Length > 0) { ConvertDocuWorks(xdw); files = files.Except(xdw).ToArray(); }
         var shares = files.Where(f => f.EndsWith(".fdshare", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (shares.Length > 0) ImportShareFiles(shares);
         var packages = files.Where(f => f.EndsWith(".fdesk", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -708,7 +710,7 @@ public partial class MainWindow : Window
 
     private void Import_Click(object s, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Multiselect = true, Filter = L.T("문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp;*.fdesk;*.fdshare|모든 파일|*.*") };
+        var dlg = new OpenFileDialog { Multiselect = true, Filter = L.T("문서|*.pdf;*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp;*.gif;*.webp;*.fdesk;*.fdshare|모든 파일|*.*") + "|DocuWorks|*.xdw;*.xbd" };
         if (dlg.ShowDialog(this) == true) ImportFiles(dlg.FileNames, null);
     }
 
@@ -1139,7 +1141,10 @@ public partial class MainWindow : Window
 
     private async void ImportLinked_Click(object s, RoutedEventArgs e)
     {
+        var xdw = LinkList.SelectedItems.Cast<LinkEntry>().Where(x => !x.IsDir && IsDocuWorks(x.Path)).Select(x => x.Path).ToList();
+        if (xdw.Count > 0) ConvertDocuWorks(xdw);
         var picked = LinkList.SelectedItems.Cast<LinkEntry>().Where(x => !x.IsDir && x.Supported).ToList();
+        if (picked.Count == 0 && xdw.Count > 0) return;
         if (picked.Count == 0)
         {
             Status(L.T("가져올 PDF · 그림 파일을 고르세요."));
