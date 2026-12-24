@@ -55,15 +55,17 @@ public static class WindowsOcr
         return done;
     });
 
+    /// <summary>Outcome of <see cref="DetectTurnsAsync"/>.</summary>
+    public sealed record TurnScan(List<(long Page, int Turn)> Found, string[] Languages, string? Error);
+
     /// <summary>
     /// For pages without a text layer (scans): which clockwise turn (0/90/180/270) makes the
-    /// content read upright, by recognizing a small rendering four ways and keeping the one that
-    /// reads best. Pages with no clear winner are left out. Null when Windows OCR is unavailable.
+    /// content read upright, by recognizing the page four ways with every installed OCR language
+    /// and keeping the direction one language reads clearly best. Pages with no clear winner are
+    /// left out. Null when Windows OCR is unavailable.
     /// </summary>
-    public static Task<List<(long Page, int Turn)>?> DetectTurnsAsync(FastDeskCore core, IReadOnlyList<long> pages) => Task.Run(async () =>
+    public static Task<TurnScan?> DetectTurnsAsync(FastDeskCore core, IReadOnlyList<long> pages) => Task.Run(async () =>
     {
-        // Every installed recognizer is tried (Japanese, Korean, English …): a Korean engine reads a
-        // Japanese page badly in every direction, the Japanese one reads it well the right way up.
         var engines = OcrEngine.AvailableRecognizerLanguages
             .Select(l => OcrEngine.TryCreateFromLanguage(l))
             .Where(e => e is not null).Cast<OcrEngine>()
@@ -71,17 +73,21 @@ public static class WindowsOcr
             .Select(g => g.First())
             .Take(4).ToList();
         if (engines.Count == 0) return null;
+        var langs = engines.Select(e => e.RecognizerLanguage.LanguageTag).ToArray();
         var tmp = Path.Combine(Path.GetTempPath(), "FastDeskOcr");
         Directory.CreateDirectory(tmp);
         var found = new List<(long, int)>();
+        string? error = null;
         foreach (var id in pages)
         {
             var png = Path.Combine(tmp, $"turn-{id}.png");
             try
             {
-                core.Do("render.page_png", new { page = id, path = png, dpi = 110.0 });
+                // 200 dpi: small Japanese / Korean print needs ~25 px per character to be read at all
+                core.Do("render.page_png", new { page = id, path = png, dpi = 200.0 });
                 var file = await StorageFile.GetFileFromPathAsync(png);
-                var scores = new int[4];
+                // scores[engine, direction]
+                var scores = new int[engines.Count, 4];
                 for (int k = 0; k < 4; k++)
                 {
                     using var stream = await file.OpenAsync(FileAccessMode.Read);
@@ -90,37 +96,65 @@ public static class WindowsOcr
                     {
                         Rotation = k switch { 1 => BitmapRotation.Clockwise90Degrees, 2 => BitmapRotation.Clockwise180Degrees, 3 => BitmapRotation.Clockwise270Degrees, _ => BitmapRotation.None },
                     };
+                    // very large pages: scale down so the longest side fits the OCR limit
+                    uint max = Math.Max(decoder.PixelWidth, decoder.PixelHeight);
+                    if (max > OcrEngine.MaxImageDimension)
+                    {
+                        double f = (double)OcrEngine.MaxImageDimension / max;
+                        turn.ScaledWidth = (uint)(decoder.PixelWidth * f);
+                        turn.ScaledHeight = (uint)(decoder.PixelHeight * f);
+                    }
                     using var bmp = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, turn,
                         ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-                    if (bmp.PixelWidth > OcrEngine.MaxImageDimension || bmp.PixelHeight > OcrEngine.MaxImageDimension) break;
-                    foreach (var engine in engines)
-                        scores[k] = Math.Max(scores[k], Readable(await engine.RecognizeAsync(bmp)));
+                    for (int e = 0; e < engines.Count; e++)
+                        scores[e, k] = Readable(await engines[e].RecognizeAsync(bmp), engines[e].RecognizerLanguage.LanguageTag);
                 }
-                int best = Array.IndexOf(scores, scores.Max());
-                int second = scores.Where((_, i) => i != best).DefaultIfEmpty(0).Max();
-                // a clear winner with real words: upright reading gives far more than the other ways
-                if (scores[best] >= 12 && scores[best] >= second * 2) found.Add((id, best * 90));
+                // each language decides on its own: the wrong language reads every direction about
+                // equally badly, the right one reads one direction far better than the rest
+                int? pick = null;
+                double bestRatio = 0;
+                for (int e = 0; e < engines.Count; e++)
+                {
+                    int best = 0;
+                    for (int k = 1; k < 4; k++) if (scores[e, k] > scores[e, best]) best = k;
+                    int second = 0;
+                    for (int k = 0; k < 4; k++) if (k != best) second = Math.Max(second, scores[e, k]);
+                    double ratio = (scores[e, best] + 1.0) / (second + 1.0);
+                    if (scores[e, best] >= 10 && ratio >= 1.6 && ratio > bestRatio) { bestRatio = ratio; pick = best; }
+                }
+                if (pick is { } t) found.Add((id, t * 90));
             }
-            catch { /* unreadable page: leave it as it is */ }
+            catch (Exception ex) { error ??= ex.Message; }
             finally
             {
                 try { File.Delete(png); } catch { /* temp */ }
             }
         }
-        return found;
+        return new TurnScan(found, langs, error);
     });
 
-    /// <summary>Characters in words that look like real words (2+ letters or Hangul/kana/kanji).</summary>
-    private static int Readable(OcrResult r)
+    /// <summary>
+    /// How much of a result looks like real text in the engine's own language: kana/kanji for
+    /// Japanese, Hangul for Korean, CJK ideographs for Chinese, words of 2+ letters otherwise.
+    /// </summary>
+    private static int Readable(OcrResult r, string lang)
     {
+        static bool Kana(char c) => c is >= '\u3040' and <= '\u30FF';
+        static bool Han(char c) => c is >= '\u4E00' and <= '\u9FFF';
+        static bool Hangul(char c) => c is >= '\uAC00' and <= '\uD7A3';
+        var code = lang.Split('-')[0];
         int n = 0;
         foreach (var line in r.Lines)
             foreach (var w in line.Words)
             {
                 var t = w.Text;
-                int letters = t.Count(char.IsLetterOrDigit);
-                bool cjk = t.Any(c => c is >= '\uAC00' and <= '\uD7A3' or >= '\u3040' and <= '\u30FF' or >= '\u4E00' and <= '\u9FFF');
-                if (cjk || letters >= 2 && letters * 2 >= t.Length) n += letters;
+                n += code switch
+                {
+                    "ja" => t.Count(c => Kana(c) || Han(c)),
+                    "ko" => t.Count(Hangul),
+                    "zh" => t.Count(Han),
+                    _ => t.Count(char.IsLetter) is var letters && letters >= 2 && letters * 2 >= t.Length ? letters : 0,
+                };
             }
         return n;
     }
