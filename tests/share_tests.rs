@@ -472,6 +472,10 @@ fn pdf_format_arrives_as_a_flattened_pdf() {
         "annotations are burned into the PDF"
     );
     assert_eq!(b.db.lock().blob_kind(&page.blob).unwrap(), SourceKind::Pdf);
+    // the share record is written right after the document lands
+    assert!(wait_until(5, || !share::items(&b, Some("in"), None, 5)
+        .unwrap()
+        .is_empty()));
     assert_eq!(
         share::items(&b, Some("in"), None, 5).unwrap()[0].format,
         "pdf"
