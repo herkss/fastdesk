@@ -160,6 +160,10 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["바로 세우는 중…"] = ["Turning pages upright…", "正しい向きに回転中…", "Enderezando páginas…", "正在摆正页面…"],
+        ["끝날 때까지 잠시 기다려 주세요."] = ["Please wait until it finishes.", "終わるまでお待ちください。", "Espere a que termine.", "请稍候，直到完成。"],
+        ["페이지 방향을 확인하고 있습니다…"] = ["Checking which way up the pages are…", "ページの向きを確認しています…", "Comprobando la orientación de las páginas…", "正在检查页面方向…"],
+        ["스캔 페이지를 읽어 방향을 확인하는 중… ({0} / {1})"] = ["Reading scanned pages to find their direction… ({0} / {1})", "スキャン ページを読んで向きを確認中… ({0} / {1})", "Leyendo páginas escaneadas para ver su orientación… ({0} / {1})", "正在读取扫描页面判断方向…（{0} / {1}）"],
         ["OCR 언어: {0}"] = ["OCR languages: {0}", "OCR 言語: {0}", "Idiomas OCR: {0}", "OCR 语言：{0}"],
         ["일본어 OCR이 없어 일본어 스캔은 판단할 수 없습니다 (설정 → 시간 및 언어 → 언어 → 일본어 추가 → 광학 문자 인식)"] = ["No Japanese OCR, so Japanese scans cannot be judged (Settings → Time & language → Language → Japanese → Optical character recognition)", "日本語 OCR がないため日本語のスキャンは判断できません (設定 → 時刻と言語 → 言語 → 日本語 → 光学式文字認識)", "Sin OCR japonés no se pueden evaluar escaneos en japonés (Configuración → Hora e idioma → Idioma → Japonés → Reconocimiento óptico de caracteres)", "没有日语 OCR，无法判断日语扫描件（设置 → 时间和语言 → 语言 → 日语 → 光学字符识别）"],
         ["DocuWorks 문서를 PDF로 바꾸려면 FastDesk 프린터가 필요합니다 — 설정 → FastDesk 가상 프린터 → 설치 / 복구"] = ["Converting DocuWorks documents needs the FastDesk printer — Settings → FastDesk virtual printer → Install / Repair", "DocuWorks 文書を PDF にするには FastDesk プリンターが必要です — 設定 → FastDesk 仮想プリンター → インストール / 修復", "Para convertir documentos DocuWorks se necesita la impresora FastDesk — Configuración → Impresora virtual → Instalar / Reparar", "转换 DocuWorks 文档需要 FastDesk 打印机 — 设置 → FastDesk 虚拟打印机 → 安装 / 修复"],

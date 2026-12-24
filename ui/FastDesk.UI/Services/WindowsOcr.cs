@@ -64,7 +64,7 @@ public static class WindowsOcr
     /// and keeping the direction one language reads clearly best. Pages with no clear winner are
     /// left out. Null when Windows OCR is unavailable.
     /// </summary>
-    public static Task<TurnScan?> DetectTurnsAsync(FastDeskCore core, IReadOnlyList<long> pages) => Task.Run(async () =>
+    public static Task<TurnScan?> DetectTurnsAsync(FastDeskCore core, IReadOnlyList<long> pages, IProgress<int>? progress = null) => Task.Run(async () =>
     {
         // the profile's OCR languages plus Japanese / Korean / Chinese / English asked for by name:
         // an installed recognizer is not always listed for the profile
@@ -90,8 +90,10 @@ public static class WindowsOcr
         Directory.CreateDirectory(tmp);
         var found = new List<(long, int)>();
         string? error = null;
+        int done = 0;
         foreach (var id in pages)
         {
+            progress?.Report(++done);
             var png = Path.Combine(tmp, $"turn-{id}.png");
             try
             {

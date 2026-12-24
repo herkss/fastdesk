@@ -31,6 +31,9 @@ public partial class MainWindow
         int unsure = 0;
         string ocrInfo = "";
         int turned = 0;
+        // the desk stays locked while pages are checked, so nothing changes under the job
+        var busy = new UprightProgressWindow(this) { Message = L.T("페이지 방향을 확인하고 있습니다…") };
+        busy.Start();
         try
         {
             var r = await _core.CallAsync<UprightResult>("pages.upright", new { ids = docIds });
@@ -38,7 +41,9 @@ public partial class MainWindow
             if (r.Unknown.Count > 0)
             {
                 Status(L.F("페이지 방향 확인 중… ({0}장)", r.Unknown.Count));
-                var scan = await WindowsOcr.DetectTurnsAsync(_core, r.Unknown.Take(60).ToList());
+                var check = r.Unknown.Take(60).ToList();
+                var progress = new Progress<int>(n => busy.Message = L.F("스캔 페이지를 읽어 방향을 확인하는 중… ({0} / {1})", n, check.Count));
+                var scan = await WindowsOcr.DetectTurnsAsync(_core, check, progress);
                 var found = scan?.Found;
                 if (scan is null)
                 {
@@ -62,7 +67,8 @@ public partial class MainWindow
                 }
             }
         }
-        catch (Exception ex) { Status(ex.Message, error: true); return; }
+        catch (Exception ex) { busy.Finish(); Status(ex.Message, error: true); return; }
+        busy.Finish();
         if (turned == 0)
         {
             if (unsure == 0) Status(L.T("모든 페이지가 이미 바로 보입니다."));
