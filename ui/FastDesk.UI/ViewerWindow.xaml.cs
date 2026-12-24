@@ -80,8 +80,27 @@ public partial class ViewerWindow : Window
             Canvas.SetZoom(Canvas.Zoom * (float)Math.Pow(1.15, e.Delta / 120.0), over ? at : null);
             e.Handled = true;
         };
-        SourceInitialized += (_, _) => WindowStyling.Apply(this);
+        SourceInitialized += (_, _) =>
+        {
+            WindowStyling.Apply(this);
+            // Ctrl+wheel straight from the Windows message (MK_CONTROL), so it zooms even when
+            // WPF does not see Ctrl as held (touchpad pinch, remote desktop, some mouse drivers)
+            if (System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle) is { } src)
+                src.AddHook(WheelHook);
+        };
         Loaded += (_, _) => Reload(refit: true);
+    }
+
+    private IntPtr WheelHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_MOUSEWHEEL = 0x020A, MK_CONTROL = 0x0008;
+        if (msg != WM_MOUSEWHEEL || ((long)wParam & MK_CONTROL) == 0 || !IsActive) return IntPtr.Zero;
+        int delta = (short)(((long)wParam >> 16) & 0xFFFF);
+        var at = Mouse.GetPosition(Canvas);
+        bool over = at.X >= 0 && at.Y >= 0 && at.X <= Canvas.ActualWidth && at.Y <= Canvas.ActualHeight;
+        Canvas.SetZoom(Canvas.Zoom * (float)Math.Pow(1.15, delta / 120.0), over ? at : null);
+        handled = true;
+        return IntPtr.Zero;
     }
 
     private Page CurrentPage => _pages[Math.Clamp(_current, 0, _pages.Count - 1)];
