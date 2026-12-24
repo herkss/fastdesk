@@ -385,7 +385,7 @@ public partial class MainWindow
     {
         var b = new Button
         {
-            Style = (Style)FindResource("RibbonButton"),
+            Style = (Style)FindResource(Appearance.RibbonStyle switch { "button" => "RibbonButtonBoxed", "tile" => "RibbonButtonTile", _ => "RibbonButton" }),
             Tag = c.Glyph,
             Content = c.Id == "ribbon" && _ribbonCollapsed ? L.T("리본 펼치기") : c.Label,
             ToolTip = c.Tip ?? c.Label,

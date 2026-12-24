@@ -62,8 +62,22 @@ public sealed class SettingsWindow : Window
         }
         GeneralRow(0, L.T("언어"), langBox);
         GeneralRow(1, L.T("테마"), themeBox);
+        ComboBox LookBox(string key, (string Id, string Name)[] items, string current)
+        {
+            var box = new ComboBox { MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (var (id, name) in items)
+                box.Items.Add(new ComboBoxItem { Tag = id, Content = L.T(name), IsSelected = id == current });
+            box.SelectionChanged += (_, _) =>
+            {
+                if (box.SelectedItem is ComboBoxItem { Tag: string id }) App.SetAppearance(key, id);
+            };
+            return box;
+        }
+        GeneralRow(2, L.T("캔버스 바탕"), LookBox("ui.grid", Services.Appearance.Grids, Services.Appearance.Grid));
+        GeneralRow(3, L.T("화면 고정 모양"), LookBox("ui.lock_style", Services.Appearance.LockStyles, Services.Appearance.LockStyle));
+        GeneralRow(4, L.T("메뉴 아이콘"), LookBox("ui.ribbon_style", Services.Appearance.RibbonStyles, Services.Appearance.RibbonStyle));
         root.Children.Add(general);
-        var themeNote = new TextBlock { Text = L.T("테마는 바로 적용됩니다."), FontSize = 11, Margin = new Thickness(90, 0, 0, 0) };
+        var themeNote = new TextBlock { Text = L.T("테마와 모양은 바로 적용됩니다."), FontSize = 11, Margin = new Thickness(90, 0, 0, 0) };
         themeNote.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         root.Children.Add(themeNote);
 

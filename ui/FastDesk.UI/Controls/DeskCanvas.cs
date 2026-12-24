@@ -58,8 +58,8 @@ public sealed class DeskCanvas : SKElement
         Cursor = Cursors.Arrow;
         // Repaint with the new palette when the theme changes (subscribed only while on screen).
         Action repaint = InvalidateVisual;
-        Loaded += (_, _) => Themes.Changed += repaint;
-        Unloaded += (_, _) => Themes.Changed -= repaint;
+        Loaded += (_, _) => { Themes.Changed += repaint; Appearance.Changed += repaint; };
+        Unloaded += (_, _) => { Themes.Changed -= repaint; Appearance.Changed -= repaint; };
     }
 
     public void Attach(TileImages tiles) => _tiles = tiles;
@@ -570,14 +570,65 @@ public sealed class DeskCanvas : SKElement
 
     private void DrawGrid(SKCanvas c, SKRect view)
     {
-        // subtle dot grid (fades out when zoomed far out)
-        if (_zoom < 0.35f) return;
-        using var p = new SKPaint { Color = Themes.Current.Dark ? new SKColor(255, 255, 255, 26) : new SKColor(0, 0, 0, 22), IsAntialias = true };
+        // background pattern chosen in Settings (fades out when zoomed far out)
+        var kind = Appearance.Grid;
+        if (kind == "none" || _zoom < 0.35f) return;
+        bool dark = Themes.Current.Dark;
+        SKColor Ink(byte a) => dark ? new SKColor(255, 255, 255, a) : new SKColor(0, 0, 0, a);
         const float step = 30;
-        float r = 1.1f / _zoom;
-        for (float x = MathF.Floor(view.Left / step) * step; x < view.Right; x += step)
-            for (float y = MathF.Floor(view.Top / step) * step; y < view.Bottom; y += step)
-                c.DrawCircle(x, y, r, p);
+        float x0 = MathF.Floor(view.Left / step) * step, y0 = MathF.Floor(view.Top / step) * step;
+        float hair = 1f / _zoom;
+        switch (kind)
+        {
+            case "lines":
+            {
+                using var p = new SKPaint { Color = Ink(18), StrokeWidth = hair };
+                for (float x = x0; x < view.Right; x += step) c.DrawLine(x, view.Top, x, view.Bottom, p);
+                for (float y = y0; y < view.Bottom; y += step) c.DrawLine(view.Left, y, view.Right, y, p);
+                break;
+            }
+            case "graph":
+            {
+                using var fine = new SKPaint { Color = Ink(12), StrokeWidth = hair };
+                using var bold = new SKPaint { Color = Ink(30), StrokeWidth = 1.4f / _zoom };
+                const float minor = step / 2;
+                // every 10th thin line (5 grid steps) is bold
+                for (int k = (int)MathF.Floor(view.Left / minor); k * minor < view.Right; k++)
+                    c.DrawLine(k * minor, view.Top, k * minor, view.Bottom, k % 10 == 0 ? bold : fine);
+                for (int k = (int)MathF.Floor(view.Top / minor); k * minor < view.Bottom; k++)
+                    c.DrawLine(view.Left, k * minor, view.Right, k * minor, k % 10 == 0 ? bold : fine);
+                break;
+            }
+            case "cross":
+            {
+                using var p = new SKPaint { Color = Ink(34), StrokeWidth = hair, IsAntialias = true };
+                float a = 3.5f / _zoom;
+                for (float x = x0; x < view.Right; x += step)
+                    for (float y = y0; y < view.Bottom; y += step)
+                    {
+                        c.DrawLine(x - a, y, x + a, y, p);
+                        c.DrawLine(x, y - a, x, y + a, p);
+                    }
+                break;
+            }
+            case "ruled":
+            {
+                using var p = new SKPaint { Color = Ink(22), StrokeWidth = hair };
+                for (float y = y0; y < view.Bottom; y += step) c.DrawLine(view.Left, y, view.Right, y, p);
+                using var margin = new SKPaint { Color = new SKColor(220, 80, 80, (byte)(dark ? 60 : 50)), StrokeWidth = 1.4f / _zoom };
+                if (view.Left < 60 && view.Right > 60) c.DrawLine(60, view.Top, 60, view.Bottom, margin);
+                break;
+            }
+            default:
+            {
+                using var p = new SKPaint { Color = Ink((byte)(dark ? 26 : 22)), IsAntialias = true };
+                float r = 1.1f / _zoom;
+                for (float x = x0; x < view.Right; x += step)
+                    for (float y = y0; y < view.Bottom; y += step)
+                        c.DrawCircle(x, y, r, p);
+                break;
+            }
+        }
     }
 
     private static SKRect FitPage(Page? p, SKRect area)

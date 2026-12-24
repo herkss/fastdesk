@@ -16,6 +16,9 @@ public partial class MainWindow
     private void InitZoomLock()
     {
         Desk.ZoomChanged += ShowZoom;
+        ApplyLook();
+        Appearance.Changed += ApplyLook;
+        Closed += (_, _) => Appearance.Changed -= ApplyLook;
         Desk.ZoomBlocked += () => Status(L.T("화면 고정 중입니다 — 확대 / 축소하려면 [화면 고정] 체크를 해제하세요."));
         string? saved = null;
         try { saved = _core.Call<string?>("settings.get", new { key = ZoomLockKey }); } catch (CoreException) { }
@@ -26,6 +29,19 @@ public partial class MainWindow
         }
         ZoomLockBox.IsChecked = Desk.ZoomLocked;
         ShowZoom();
+    }
+
+    /// <summary>The look options from Settings: the 화면 고정 control and the menu icons.</summary>
+    private void ApplyLook()
+    {
+        ZoomLockBox.Style = Appearance.LockStyle switch
+        {
+            "button" => (Style)FindResource("LockButton"),
+            "chip" => (Style)FindResource("LockChip"),
+            "check" => (Style)FindResource(typeof(System.Windows.Controls.CheckBox)),
+            _ => (Style)FindResource("LockSwitch"),
+        };
+        if (IsLoaded) ShowTab(_tab);
     }
 
     private void ShowZoom() => ZoomText.Text = $"{Math.Round(Desk.Zoom * 100)}%";

@@ -202,6 +202,7 @@ public sealed class HelpWindow : Window
         new("설정 · 리본",
         [
             "[파일 → 설정…]에서 언어(시스템·한국어·English·日本語·Español·中文), 테마(기본·다크·맥·아이폰·갤럭시·종이), 감시 폴더, 프린터, OCR을 바꿉니다. [보기] 메뉴에서도 테마와 언어를 바로 고를 수 있습니다.",
+            "모양: [설정 → 일반]에서 캔버스 바탕(점·줄·모눈종이·십자·공책 줄·없음), 화면 고정 모양(슬라이드 스위치·자물쇠 단추·동그란 자물쇠 아이콘·기본 체크박스), 메뉴 아이콘(아이콘만·버튼식·타일식)을 고르면 바로 바뀝니다.",
             "위쪽 탭(파일·홈·편집·폴더·보기·내 메뉴·도움말)을 누르면 아이콘 리본이 바뀝니다. 선택된 탭을 다시 누르면 리본이 접힙니다(Ctrl+F1).",
             "아이콘을 우클릭 → [빠른 실행 도구 모음에 추가]로 오른쪽 위 빠른 실행 아이콘에 등록하고, 우클릭으로 제거·이동합니다. [내 메뉴 → 새 단축 아이콘]으로 프로그램·파일·폴더·웹 주소·FastDesk 폴더를 여는 나만의 아이콘을 만들 수 있습니다.",
         ]),
@@ -326,6 +327,7 @@ public sealed class HelpWindow : Window
         new("Settings · ribbon",
         [
             "File → Settings… changes the language, theme (Default, Dark, Mac, iPhone, Galaxy, Paper), watched folders, printer and OCR. Theme and language are also in the View menu.",
+            "Look: in Settings → General choose the canvas background (dots, lines, graph paper, crosses, ruled, none), the Lock view look (slide switch, lock button, round lock icon, plain checkbox) and the menu icons (icons only, buttons, tiles); changes apply at once.",
             "Click a tab (File · Home · Edit · Folder · View · My Menu · Help) to switch the icon ribbon; click the selected tab again to collapse it (Ctrl+F1).",
             "Right-click any icon → Add to Quick Access Toolbar to pin it top right; right-click there to remove or move it. My Menu → New Shortcut creates your own icons that open a program, file, folder, web address or FastDesk folder.",
         ]),
@@ -450,6 +452,7 @@ public sealed class HelpWindow : Window
         new("設定 · リボン",
         [
             "[ファイル → 設定…] で言語、テーマ (標準・ダーク・Mac・iPhone・Galaxy・ペーパー)、監視フォルダー、プリンター、OCR を変更します。テーマと言語は [表示] メニューからも選べます。",
+            "外観: [設定 → 一般] でキャンバスの背景 (ドット・線・方眼紙・十字・罫線・なし)、表示固定の形 (スライドスイッチ・鍵ボタン・丸い鍵アイコン・標準チェックボックス)、メニュー アイコン (アイコンのみ・ボタン・タイル) を選ぶとすぐに変わります。",
             "上部のタブ (ファイル・ホーム・編集・フォルダー・表示・マイメニュー・ヘルプ) を押すとアイコンのリボンが切り替わります。選択中のタブをもう一度押すとリボンを折りたためます (Ctrl+F1)。",
             "アイコンを右クリック → [クイック アクセス ツール バーに追加] で右上に登録し、右クリックで削除・移動できます。[マイメニュー → 新しいショートカット] でプログラム・ファイル・フォルダー・Web アドレス・FastDesk フォルダーを開く独自のアイコンを作れます。",
         ]),
@@ -574,6 +577,7 @@ public sealed class HelpWindow : Window
         new("Configuración · cinta",
         [
             "Archivo → Configuración… cambia el idioma, el tema (Predeterminado, Oscuro, Mac, iPhone, Galaxy, Papel), las carpetas vigiladas, la impresora y el OCR. El tema y el idioma también están en el menú Ver.",
+            "Aspecto: en Configuración → General elija el fondo del lienzo (puntos, líneas, papel milimetrado, cruces, rayado, ninguno), el aspecto de Bloquear vista (interruptor, botón de candado, icono redondo, casilla simple) y los iconos del menú (solo iconos, botones, mosaicos); se aplica al instante.",
             "Pulse una pestaña (Archivo · Inicio · Editar · Carpeta · Ver · Mi menú · Ayuda) para cambiar la cinta de iconos; pulse otra vez la pestaña activa para contraerla (Ctrl+F1).",
             "Clic derecho en un icono → Agregar a la barra de acceso rápido para fijarlo arriba a la derecha; clic derecho allí para quitarlo o moverlo. Mi menú → Nuevo acceso directo crea iconos propios que abren un programa, archivo, carpeta, dirección web o carpeta de FastDesk.",
         ]),
@@ -698,6 +702,7 @@ public sealed class HelpWindow : Window
         new("设置 · 功能区",
         [
             "在 [文件 → 设置…] 中更改语言、主题（默认、深色、Mac、iPhone、Galaxy、纸张）、监视文件夹、打印机和 OCR。也可以在 [视图] 菜单中直接选择主题和语言。",
+            "外观：在 [设置 → 常规] 中选择画布背景（点、线条、方格纸、十字、横线、无）、锁定视图样式（滑动开关、锁按钮、圆形锁图标、普通复选框）和菜单图标（仅图标、按钮式、磁贴式），立即生效。",
             "点击顶部选项卡（文件 · 开始 · 编辑 · 文件夹 · 视图 · 我的菜单 · 帮助）切换图标功能区；再次点击当前选项卡可折叠功能区（Ctrl+F1）。",
             "右键单击图标 → [添加到快速访问工具栏] 即可固定到右上角，在那里右键可删除或移动。[我的菜单 → 新建快捷图标] 可创建打开程序、文件、文件夹、网址或 FastDesk 文件夹的自定义图标。",
         ]),

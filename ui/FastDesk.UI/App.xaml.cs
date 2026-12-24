@@ -67,6 +67,7 @@ public partial class App : Application
             SaveSetting("ui.theme_dark_default", "1");
         }
         Themes.Apply(GetSetting("ui.theme"));
+        Appearance.Load(GetSetting);
 
         var main = new MainWindow();
         MainWindow = main;
@@ -133,6 +134,9 @@ public partial class App : Application
         Themes.Apply(id);
         SaveSetting("ui.theme", Themes.Current.Id);
     }
+
+    /// <summary>Change a look option (grid, 화면 고정 control, menu icons) immediately and remember it.</summary>
+    public static void SetAppearance(string key, string value) => Appearance.Set(key, value, SaveSetting);
 
     /// <summary>Remember the language; it applies after a restart, which is offered right away.</summary>
     public static void SetLanguage(string code, Window owner)
