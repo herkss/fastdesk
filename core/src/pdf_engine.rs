@@ -370,9 +370,10 @@ pub fn upright_turn(bytes: &[u8], src_index: u32) -> Result<Option<i32>> {
     };
     let mut votes = [0usize; 4];
     for ch in text.chars().iter() {
+        // glyphs without a Unicode mapping (common in Japanese CID fonts) still show the direction
         if ch
             .unicode_char()
-            .is_none_or(|c| c.is_whitespace() || c.is_control())
+            .is_some_and(|c| c.is_whitespace() || c.is_control())
         {
             continue;
         }

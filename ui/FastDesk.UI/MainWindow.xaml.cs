@@ -563,6 +563,7 @@ public partial class MainWindow : Window
             Item(L.T("한 장씩 분할"), SplitPages_Click, Desk.SelectedDocs.Any(d => d.PageCount > 1), "Ctrl+Shift+S", icon: "\uE8C6");
             Item(L.T("N쪽씩 분할…"), SplitEvery_Click, Desk.SelectedDocs.Any(d => !d.IsBinder && d.PageCount > 1), "Ctrl+Shift+N", icon: "\uE8A9");
             Item(L.T("오른쪽으로 회전"), RotateR_Click, key: "Ctrl+R", icon: "\uE7AD");
+            Item(L.T("내용 바로 세우기"), Upright_Click, icon: "\uE7AD");
             Item(L.T("왼쪽으로 회전"), RotateL_Click, key: "Ctrl+L", icon: "\uE7AD", mirror: true);
             Item(L.T("태그…"), Tag_Click, icon: "\uE8EC");
             Item(L.T("다른 폴더로 이동…"), MoveToFolder_Click, icon: "\uE8DE");

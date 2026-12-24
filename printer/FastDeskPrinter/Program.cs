@@ -161,6 +161,34 @@ internal static class Program
         File.WriteAllText(Path.Combine(InboxDir, baseName + ".json"), JsonSerializer.Serialize(new { title, printed_at = stamp.ToString("O") }));
         File.Move(tmp, Path.Combine(InboxDir, baseName + ".pdf"));
         Log($"job '{title}' {size} bytes → {baseName}.pdf");
+        EnsureFastDesk();
+    }
+
+    private static readonly object StartLock = new();
+    private static DateTime _lastStart;
+
+    /// <summary>
+    /// FastDesk closed when a job arrives: start it, so the printout is placed on the canvas right
+    /// away (it picks up the waiting job from the Inbox as it starts).
+    /// </summary>
+    private static void EnsureFastDesk()
+    {
+        lock (StartLock)
+        {
+            try
+            {
+                int session = Process.GetCurrentProcess().SessionId;
+                if (Process.GetProcessesByName("FastDesk").Any(p => p.SessionId == session)) return;
+                // several jobs at once: one start is enough
+                if (DateTime.UtcNow - _lastStart < TimeSpan.FromSeconds(20)) return;
+                var exe = Path.Combine(AppContext.BaseDirectory, "FastDesk.exe");
+                if (!File.Exists(exe)) return;
+                Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
+                _lastStart = DateTime.UtcNow;
+                Log("started FastDesk for the printout");
+            }
+            catch (Exception ex) { Log("could not start FastDesk: " + ex.Message); }
+        }
     }
 
     /// <summary>Document name of the job currently printing on the FastDesk queue (best effort, via WMI-free spooler API).</summary>

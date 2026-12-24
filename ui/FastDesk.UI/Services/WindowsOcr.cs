@@ -62,7 +62,15 @@ public static class WindowsOcr
     /// </summary>
     public static Task<List<(long Page, int Turn)>?> DetectTurnsAsync(FastDeskCore core, IReadOnlyList<long> pages) => Task.Run(async () =>
     {
-        if (CreateEngine() is not { } engine) return null;
+        // Every installed recognizer is tried (Japanese, Korean, English …): a Korean engine reads a
+        // Japanese page badly in every direction, the Japanese one reads it well the right way up.
+        var engines = OcrEngine.AvailableRecognizerLanguages
+            .Select(l => OcrEngine.TryCreateFromLanguage(l))
+            .Where(e => e is not null).Cast<OcrEngine>()
+            .GroupBy(e => e.RecognizerLanguage.LanguageTag.Split('-')[0])
+            .Select(g => g.First())
+            .Take(4).ToList();
+        if (engines.Count == 0) return null;
         var tmp = Path.Combine(Path.GetTempPath(), "FastDeskOcr");
         Directory.CreateDirectory(tmp);
         var found = new List<(long, int)>();
@@ -85,8 +93,8 @@ public static class WindowsOcr
                     using var bmp = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, turn,
                         ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
                     if (bmp.PixelWidth > OcrEngine.MaxImageDimension || bmp.PixelHeight > OcrEngine.MaxImageDimension) break;
-                    var result = await engine.RecognizeAsync(bmp);
-                    scores[k] = Readable(result);
+                    foreach (var engine in engines)
+                        scores[k] = Math.Max(scores[k], Readable(await engine.RecognizeAsync(bmp)));
                 }
                 int best = Array.IndexOf(scores, scores.Max());
                 int second = scores.Where((_, i) => i != best).DefaultIfEmpty(0).Max();

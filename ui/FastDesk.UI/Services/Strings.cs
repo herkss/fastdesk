@@ -160,6 +160,10 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["이 PC에 Windows OCR 언어가 없어 스캔 페이지의 방향은 판단하지 못했습니다 (설정 → 시간 및 언어 → 언어에서 일본어/한국어 추가)."] = ["No Windows OCR language on this PC, so scanned pages could not be checked (Settings → Time & language → Language: add Japanese/Korean).", "この PC に Windows OCR の言語がないため、スキャン ページの向きは判断できませんでした (設定 → 時刻と言語 → 言語で日本語/韓国語を追加)。", "No hay idiomas de Windows OCR en este equipo; no se pudo comprobar la orientación de los escaneos (Configuración → Hora e idioma → Idioma).", "此电脑没有 Windows OCR 语言，无法判断扫描页面的方向（设置 → 时间和语言 → 语言中添加日语/韩语）。"],
+        ["{0}장은 방향을 판단하지 못해 그대로 두었습니다 — 필요하면 Ctrl+R / Ctrl+L로 돌려 주세요."] = ["{0} pages could not be judged and were left as they are — turn them with Ctrl+R / Ctrl+L if needed.", "{0} 枚は向きを判断できずそのままにしました — 必要なら Ctrl+R / Ctrl+L で回転してください。", "No se pudo determinar la orientación de {0} páginas; gírelas con Ctrl+R / Ctrl+L si hace falta.", "有 {0} 张无法判断方向，保持原样 — 如需要请用 Ctrl+R / Ctrl+L 旋转。"],
+        ["내용이 바로 보이도록 {0}장을 돌렸습니다 · {1}장은 방향을 판단하지 못했습니다 (Ctrl+Z로 되돌리기)"] = ["Turned {0} pages upright · {1} could not be judged (Ctrl+Z to undo)", "{0} 枚を正しい向きに回転 · {1} 枚は判断できませんでした (Ctrl+Z で元に戻す)", "Se giraron {0} páginas · {1} no se pudieron determinar (Ctrl+Z para deshacer)", "已旋转 {0} 张 · {1} 张无法判断（Ctrl+Z 撤销）"],
+        ["내용 바로 세우기"] = ["Turn content upright", "内容を正しい向きに", "Enderezar contenido", "摆正内容"],
         ["페이지 방향 확인 중… ({0}장)"] = ["Checking page direction… ({0})", "ページの向きを確認中… ({0} 枚)", "Comprobando la orientación… ({0})", "正在检查页面方向…（{0} 张）"],
         ["모든 페이지가 이미 바로 보입니다."] = ["All pages already read upright.", "すべてのページはすでに正しい向きです。", "Todas las páginas ya están derechas.", "所有页面方向都已正确。"],
         ["내용이 바로 보이도록 {0}장을 돌렸습니다 (Ctrl+Z로 되돌리기)"] = ["Turned {0} pages so they read upright (Ctrl+Z to undo)", "内容が正しく見えるよう {0} 枚を回転しました (Ctrl+Z で元に戻す)", "Se giraron {0} páginas para leerlas derechas (Ctrl+Z para deshacer)", "已旋转 {0} 张页面使内容正向显示（Ctrl+Z 撤销）"],
