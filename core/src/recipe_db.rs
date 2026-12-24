@@ -1547,6 +1547,22 @@ impl RecipeDb {
     }
 
     /// Rotate clockwise by `delta` degrees (multiple of 90).
+    /// Set each page's rotation (0/90/180/270), all in one undo step.
+    pub fn set_rotations(&mut self, label: &str, items: &[(Id, i32)]) -> Result<()> {
+        if items.iter().any(|(_, r)| r % 90 != 0) {
+            return invalid("rotation must be a multiple of 90");
+        }
+        self.step(label, |tx| {
+            let mut st = tx.prepare_cached("UPDATE pages SET rotation=? WHERE id=?")?;
+            for (p, r) in items {
+                if st.execute(params![norm_rotation(*r), p])? == 0 {
+                    return Err(FdError::NotFound(format!("page {p}")));
+                }
+            }
+            Ok(())
+        })
+    }
+
     pub fn rotate_pages(&mut self, page_ids: &[Id], delta: i32) -> Result<()> {
         if delta % 90 != 0 {
             return invalid("rotation must be a multiple of 90");

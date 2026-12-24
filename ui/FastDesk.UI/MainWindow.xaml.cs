@@ -793,6 +793,7 @@ public partial class MainWindow : Window
         foreach (var b in binders) Try(() => released.AddRange(_core.Call<List<long>>("docs.unbind", new { id = b })));
         ReloadDocs();
         Desk.Select(released);
+        TurnUpright(released);
     }
 
     private void Merge_Click(object s, RoutedEventArgs e)
@@ -814,6 +815,7 @@ public partial class MainWindow : Window
             if (Try(() => parts.AddRange(_core.Call<List<long>>("docs.split_every", new { id = d.Id, n })))) parts.Add(d.Id);
         ReloadDocs();
         Desk.Select(parts);
+        TurnUpright(parts);
     }
 
     /// <summary>Split every selected multi-page card into single pages, no questions asked (a binder is unbound first).</summary>
@@ -849,6 +851,7 @@ public partial class MainWindow : Window
         ReloadDocs();
         Desk.Select(parts);
         Status(L.F("한 장씩 분할했습니다: {0}장", parts.Count));
+        TurnUpright(parts);
     }
 
     // ------------------------------------------------------------------ 앙카 / 스리브 산출 (aiwa engine)

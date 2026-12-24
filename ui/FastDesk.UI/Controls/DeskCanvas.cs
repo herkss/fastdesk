@@ -293,8 +293,9 @@ public sealed class DeskCanvas : SKElement
     private bool Hits(DeskDocument d, SKPoint w)
     {
         var r = CardRect(d);
-        if (!r.Contains(w)) return false;
-        var fit = FitPage(Shown(d), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+        // big paper (A3) reaches beyond the card slot: test against that reach first
+        if (!SKRect.Inflate(r, 80, 80).Contains(w)) return false;
+        var fit = FitPage(d, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
         var paper = SKRect.Inflate(fit, 3, 3);
         if (d.IsBinder) paper = new SKRect(paper.Left, paper.Top - 8, paper.Right + 8, paper.Bottom);
         if (paper.Contains(w)) return true;
@@ -379,7 +380,7 @@ public sealed class DeskCanvas : SKElement
             var thumbArea = new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH);
 
             var page = Shown(d);
-            var fit = FitPage(page, thumbArea);
+            var fit = FitPage(d, thumbArea);
             if (sel) c.DrawRoundRect(SKRect.Inflate(fit, 7, 7), radius + 4, radius + 4, selHalo);
             if (d.IsBinder)
             {
@@ -486,12 +487,12 @@ public sealed class DeskCanvas : SKElement
             bool sel = _selected.Contains(d.Id);
             if (moving && sel && !copying) continue;
             var r = CardRect(d);
-            if (!r.IntersectsWith(view)) continue; // viewport culling
+            if (!SKRect.Inflate(r, 80, 80).IntersectsWith(view)) continue; // viewport culling
             DrawCard(d, r, sel);
             if (_bindTarget == d.Id)
             {
                 // "drop here to bind": the card underneath darkens
-                var fit = FitPage(Shown(d), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                var fit = FitPage(d, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
                 using var dim = new SKPaint { Color = new SKColor(0, 0, 0, 105), IsAntialias = true };
                 c.DrawRoundRect(SKRect.Inflate(fit, 2, 2), radius + 1, radius + 1, dim);
                 c.DrawRoundRect(SKRect.Inflate(fit, 6, 6), radius + 5, radius + 5, selPaint);
@@ -502,7 +503,7 @@ public sealed class DeskCanvas : SKElement
             foreach (var d in _docs.Where(d => _selected.Contains(d.Id)))
             {
                 var r = CardRect(d, moved: true);
-                if (!r.IntersectsWith(view)) continue;
+                if (!SKRect.Inflate(r, 80, 80).IntersectsWith(view)) continue;
                 using var layer = new SKPaint { Color = SKColors.White.WithAlpha(170) };
                 if (copying) c.SaveLayer(layer);
                 DrawCard(d, r, true);
@@ -510,7 +511,7 @@ public sealed class DeskCanvas : SKElement
                 {
                     c.Restore();
                     // "+" badge = copy
-                    var fit = FitPage(Shown(d), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                    var fit = FitPage(d, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
                     using var plusBg = new SKPaint { Color = theme.Sk(theme.Accent), IsAntialias = true };
                     using var plus = new SKPaint { Color = SKColors.White, IsStroke = true, StrokeWidth = 2.2f, StrokeCap = SKStrokeCap.Round, IsAntialias = true };
                     var pc = new SKPoint(fit.Right - 2, fit.Top + 2);
@@ -535,7 +536,7 @@ public sealed class DeskCanvas : SKElement
             {
                 // the card the red dot will pick
                 var r = CardRect(pd);
-                var fit = FitPage(Shown(pd), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
+                var fit = FitPage(pd, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH));
                 using var ring = new SKPaint { Color = red, IsStroke = true, StrokeWidth = 2f / _zoom, IsAntialias = true };
                 c.DrawRoundRect(SKRect.Inflate(fit, 2, 2), radius + 1, radius + 1, ring);
             }
@@ -631,10 +632,25 @@ public sealed class DeskCanvas : SKElement
         }
     }
 
-    private static SKRect FitPage(Page? p, SKRect area)
+    /// <summary>Desk units per PDF point: an A4 portrait page fills the card slot.</summary>
+    private const float PaperScale = (CardH - LabelH - 8) / 842f;
+    /// <summary>Largest paper shown at true scale (A3's long side); bigger drawings are drawn A3-sized.</summary>
+    private const double MaxPaperSide = 1191;
+
+    /// <summary>
+    /// The paper of a card, drawn at its real size relative to the others (A4 is half of A3), sitting
+    /// on the name label. The size comes from the first page (a binder's cover); the page shown is
+    /// fitted into that sheet.
+    /// </summary>
+    private SKRect FitPage(DeskDocument d, SKRect area)
     {
-        var (w, h) = p is null ? (595.0, 842.0) : p.DisplaySize;
-        float s = (float)Math.Min((area.Width - 8) / w, (area.Height - 8) / h);
+        var shown = Shown(d);
+        var basis = d.Cover ?? shown;
+        var (bw, bh) = basis is null ? (595.0, 842.0) : basis.DisplaySize;
+        double k = Math.Min(1, MaxPaperSide / Math.Max(1, Math.Max(bw, bh))) * PaperScale;
+        double boxW = bw * k, boxH = bh * k;
+        var (w, h) = shown is null ? (bw, bh) : shown.DisplaySize;
+        float s = (float)Math.Min(boxW / Math.Max(1, w), boxH / Math.Max(1, h));
         float fw = (float)w * s, fh = (float)h * s;
         return SKRect.Create(area.MidX - fw / 2, area.Bottom - fh - 2, fw, fh);
     }
@@ -701,7 +717,7 @@ public sealed class DeskCanvas : SKElement
         if (hit is not null && hit.PageCount > 1 && _zoom > 0.25f)
         {
             var r = CardRect(hit);
-            var (_, prev, next, _) = Pager(FitPage(Shown(hit), new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH)), ShownPage(hit.Id), hit.PageCount);
+            var (_, prev, next, _) = Pager(FitPage(hit, new SKRect(r.Left, r.Top, r.Right, r.Bottom - LabelH)), ShownPage(hit.Id), hit.PageCount);
             if (prev.Contains(_downWorld) || next.Contains(_downWorld))
             {
                 ShowPage(hit.Id, ShownPage(hit.Id) + (next.Contains(_downWorld) ? 1 : -1));

@@ -272,6 +272,38 @@ impl Desk {
         }
     }
 
+    /// Turn the pages of these documents so their content reads upright (used after unbinding /
+    /// splitting). Pages whose direction the text layer shows are turned here as one undo step;
+    /// the rest (scans without text) are returned for the caller to check by OCR.
+    pub fn upright_pages(&self, doc_ids: &[Id]) -> Result<UprightResult> {
+        let mut set = vec![];
+        let mut unknown = vec![];
+        let pages: Vec<Page> = {
+            let db = self.db.lock();
+            let mut v = vec![];
+            for id in doc_ids {
+                v.extend(db.pages(*id)?);
+            }
+            v
+        };
+        for p in pages {
+            let turn = match self.sources.source(&p.blob) {
+                Ok((SourceKind::Pdf, bytes)) => pdf_engine::upright_turn(&bytes, p.src_index)?,
+                _ => None,
+            };
+            match turn {
+                Some(t) if t != p.rotation.rem_euclid(360) => set.push((p.id, t)),
+                Some(_) => {}
+                None => unknown.push(p.id),
+            }
+        }
+        let rotated = set.len();
+        if rotated > 0 {
+            self.db.lock().set_rotations("Turn upright", &set)?;
+        }
+        Ok(UprightResult { rotated, unknown })
+    }
+
     /// Open a file from this PC in the viewer without putting it on any desk: it is imported
     /// outside undo into the hidden Links root and removed again by [`Desk::close_viewing`].
     pub fn open_for_viewing(&self, path: &Path) -> Result<Id> {
@@ -896,6 +928,14 @@ pub fn list_dir(path: &Path) -> Result<Vec<LinkEntry>> {
             .then(crate::recipe_db::natural_cmp(&a.name, &b.name))
     });
     Ok(v)
+}
+
+/// Result of [`Desk::upright_pages`].
+#[derive(Debug, Clone, Serialize)]
+pub struct UprightResult {
+    pub rotated: usize,
+    /// Pages without enough text to tell their direction (scans, drawings).
+    pub unknown: Vec<Id>,
 }
 
 #[derive(Debug, Clone, Serialize)]

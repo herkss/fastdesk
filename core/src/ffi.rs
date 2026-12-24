@@ -476,6 +476,18 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: IdArg = args(a)?;
             ok(d.list_link_folder(x.id)?)
         }
+        "pages.upright" => {
+            let x: IdsArg = args(a)?;
+            ok(d.upright_pages(&x.ids)?)
+        }
+        "pages.set_rotations" => {
+            #[derive(Deserialize)]
+            struct A {
+                items: Vec<(Id, i32)>,
+            }
+            let x: A = args(a)?;
+            ok(with_db(d, |db| db.set_rotations("Turn upright", &x.items))?)
+        }
         "view.open" => {
             #[derive(Deserialize)]
             struct A {

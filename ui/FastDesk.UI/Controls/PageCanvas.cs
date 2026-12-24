@@ -160,9 +160,9 @@ public sealed class PageCanvas : SKElement
         if (refit || sizeChanged) _fitPending = true;
         else if (turned && _enter != 0 && ActualHeight > 0)
         {
-            // turned by the wheel: the next page comes in from the top, the previous one from the bottom
+            // turned by the wheel: either way the page shows from its top
             var (_, _, dh) = Paint.PageMatrix(page, _zoom);
-            _pan.Y = dh <= ActualHeight - 40 ? (float)(ActualHeight - dh) / 2 : _enter > 0 ? 20 : (float)ActualHeight - 20 - dh;
+            _pan.Y = dh <= ActualHeight - 40 ? (float)(ActualHeight - dh) / 2 : 20;
         }
         _enter = 0;
         InvalidateVisual();
@@ -439,24 +439,13 @@ public sealed class PageCanvas : SKElement
             SetZoom(_zoom * (e.Delta > 0 ? 1.15f : 1 / 1.15f), e.GetPosition(this));
         else if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && _page is not null)
         {
-            // Scroll the page; past its end the wheel turns to the next page (before its top: the previous one).
+            // Wheel alone turns the page (one notch = one page, even with a fast wheel);
+            // Ctrl+wheel zooms, Shift+wheel scrolls sideways, dragging moves a zoomed page.
             _enter = 0;
             if (Environment.TickCount64 < _wheelLockUntil) { e.Handled = true; return; }
-            var (_, _, dh) = Paint.PageMatrix(_page, _zoom);
-            float top = 20, bottom = (float)ActualHeight - 20;
-            bool down = e.Delta < 0;
-            if (down ? _pan.Y + dh <= bottom + 0.5f : _pan.Y >= top - 0.5f)
-            {
-                _enter = down ? 1 : -1;
-                _wheelLockUntil = Environment.TickCount64 + 250; // one notch = one page, even with a fast wheel
-                FlipRequested?.Invoke(_enter);
-            }
-            else
-            {
-                float y = _pan.Y + e.Delta * 0.5f;
-                _pan.Y = down ? Math.Max(y, bottom - dh) : Math.Min(y, top);
-                InvalidateVisual();
-            }
+            _enter = e.Delta < 0 ? 1 : -1;
+            _wheelLockUntil = Environment.TickCount64 + 200;
+            FlipRequested?.Invoke(_enter);
         }
         else
         {

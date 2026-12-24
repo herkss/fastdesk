@@ -76,6 +76,13 @@ public sealed class SettingsWindow : Window
         GeneralRow(2, L.T("캔버스 바탕"), LookBox("ui.grid", Services.Appearance.Grids, Services.Appearance.Grid));
         GeneralRow(3, L.T("화면 고정 모양"), LookBox("ui.lock_style", Services.Appearance.LockStyles, Services.Appearance.LockStyle));
         GeneralRow(4, L.T("메뉴 아이콘"), LookBox("ui.ribbon_style", Services.Appearance.RibbonStyles, Services.Appearance.RibbonStyle));
+        var upright = new CheckBox
+        {
+            Content = L.T("묶음을 풀거나 분할할 때 내용이 바로 보이도록 페이지 자동 회전"),
+            IsChecked = core.Call<string?>("settings.get", new { key = "desk.auto_upright" }) != "0",
+        };
+        upright.Click += (_, _) => core.Do("settings.set", new { key = "desk.auto_upright", value = upright.IsChecked == true ? "1" : "0" });
+        GeneralRow(5, L.T("바로 세우기"), upright);
         root.Children.Add(general);
         var themeNote = new TextBlock { Text = L.T("테마와 모양은 바로 적용됩니다."), FontSize = 11, Margin = new Thickness(90, 0, 0, 0) };
         themeNote.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");

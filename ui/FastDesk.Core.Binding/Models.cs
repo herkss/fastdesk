@@ -202,6 +202,12 @@ public sealed class OcrEntry
     public string When => DateTimeOffset.FromUnixTimeMilliseconds(Updated).LocalDateTime.ToString("yyyy-MM-dd HH:mm");
 }
 
+public sealed class UprightResult
+{
+    public int Rotated { get; set; }
+    public List<long> Unknown { get; set; } = new();
+}
+
 public sealed class PageText
 {
     public long PageId { get; set; }

@@ -160,6 +160,11 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["페이지 방향 확인 중… ({0}장)"] = ["Checking page direction… ({0})", "ページの向きを確認中… ({0} 枚)", "Comprobando la orientación… ({0})", "正在检查页面方向…（{0} 张）"],
+        ["모든 페이지가 이미 바로 보입니다."] = ["All pages already read upright.", "すべてのページはすでに正しい向きです。", "Todas las páginas ya están derechas.", "所有页面方向都已正确。"],
+        ["내용이 바로 보이도록 {0}장을 돌렸습니다 (Ctrl+Z로 되돌리기)"] = ["Turned {0} pages so they read upright (Ctrl+Z to undo)", "内容が正しく見えるよう {0} 枚を回転しました (Ctrl+Z で元に戻す)", "Se giraron {0} páginas para leerlas derechas (Ctrl+Z para deshacer)", "已旋转 {0} 张页面使内容正向显示（Ctrl+Z 撤销）"],
+        ["묶음을 풀거나 분할할 때 내용이 바로 보이도록 페이지 자동 회전"] = ["Turn pages upright automatically when unbinding or splitting", "束を解除・分割するとき内容が正しく見えるようページを自動回転", "Girar las páginas automáticamente al desagrupar o dividir", "解除或拆分时自动旋转页面使内容正向显示"],
+        ["바로 세우기"] = ["Upright", "正しい向き", "Enderezar", "自动摆正"],
         ["OCR 저장소"] = ["OCR Library", "OCR 保管庫", "Biblioteca OCR", "OCR 库"],
         ["OCR로 인식한 문서"] = ["Documents recognized by OCR", "OCR で認識した文書", "Documentos reconocidos por OCR", "已 OCR 识别的文档"],
         ["모두 텍스트 파일로 저장…"] = ["Save all as text files…", "すべてテキスト ファイルに保存…", "Guardar todo como texto…", "全部另存为文本文件…"],

@@ -357,6 +357,43 @@ pub fn extract_text(bytes: &[u8], src_index: u32) -> Result<String> {
     Ok(page.text().map(|t| t.all()).unwrap_or_default())
 }
 
+/// Which way the text of a page runs, from its text layer: the clockwise turn (0/90/180/270) that
+/// makes it read upright as displayed (the page's own /Rotate included). None when the page has
+/// too little text, or no clear majority direction, to tell.
+pub fn upright_turn(bytes: &[u8], src_index: u32) -> Result<Option<i32>> {
+    let _g = PDF_LOCK.lock();
+    let doc = pdfium()?.load_pdf_from_byte_slice(bytes, None)?;
+    let page = doc.pages().get(src_index as PdfPageIndex)?;
+    let rot = page.rotation().map(rotation_deg).unwrap_or(0);
+    let Ok(text) = page.text() else {
+        return Ok(None);
+    };
+    let mut votes = [0usize; 4];
+    for ch in text.chars().iter() {
+        if ch
+            .unicode_char()
+            .is_none_or(|c| c.is_whitespace() || c.is_control())
+        {
+            continue;
+        }
+        let Ok(a) = ch.angle_degrees() else { continue };
+        votes[((a as f64 / 90.0).round() as i64).rem_euclid(4) as usize] += 1;
+    }
+    let total: usize = votes.iter().sum();
+    let (best, n) = votes
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, n)| **n)
+        .map(|(i, n)| (i as i32, *n))
+        .unwrap_or((0, 0));
+    if total < 8 || n * 10 < total * 6 {
+        return Ok(None);
+    }
+    // text running at angle a (counter-clockwise, page space) on a page shown turned r clockwise
+    // reads at a − r; turning it a further a − r clockwise makes it upright
+    Ok(Some((best * 90 - rot).rem_euclid(360)))
+}
+
 // --------------------------------------------------------------------------- export
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

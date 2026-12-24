@@ -1489,3 +1489,41 @@ fn ocr_library_lists_recognized_documents_only() {
     let pages: Vec<_> = text.iter().map(|t| (t.page, t.text.as_str())).collect();
     assert_eq!(pages, [(1, "첫 쪽"), (3, "셋째 쪽 견적")]);
 }
+
+#[test]
+fn unbound_pages_turn_so_their_text_reads_upright() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    for (rot, want) in [(90, 270), (180, 180), (270, 90)] {
+        let pdf = pdf_engine::sample_pdf(&[A4, A4], "Upright direction test", None, rot).unwrap();
+        let doc = desk
+            .import_bytes(&pdf, "upright.pdf", &ImportOptions::default())
+            .unwrap();
+        let r = desk.upright_pages(&[doc]).unwrap();
+        assert_eq!(r.rotated, 1, "/Rotate {rot}: only the turned page");
+        assert!(r.unknown.is_empty());
+        let pages = desk.db.lock().pages(doc).unwrap();
+        assert_eq!(
+            (pages[0].rotation, pages[1].rotation),
+            (want, 0),
+            "/Rotate {rot}"
+        );
+        // already upright: nothing more to do, and one undo puts it back
+        assert_eq!(desk.upright_pages(&[doc]).unwrap().rotated, 0);
+        desk.db.lock().undo().unwrap();
+        assert_eq!(desk.db.lock().pages(doc).unwrap()[0].rotation, 0);
+    }
+    // a picture has no text layer: left for OCR to decide
+    let png = {
+        let mut b = std::io::Cursor::new(vec![]);
+        image::RgbaImage::new(40, 60)
+            .write_to(&mut b, image::ImageFormat::Png)
+            .unwrap();
+        b.into_inner()
+    };
+    let img = desk
+        .import_bytes(&png, "scan.png", &ImportOptions::default())
+        .unwrap();
+    let r = desk.upright_pages(&[img]).unwrap();
+    assert_eq!((r.rotated, r.unknown.len()), (0, 1));
+}
