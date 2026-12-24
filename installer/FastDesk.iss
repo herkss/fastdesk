@@ -72,7 +72,8 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""F
 Filename: "{app}\FastDeskPrinter.exe"; Parameters: "install /ui"; Tasks: printer; Flags: waituntilterminated
 ; Receiver in the signed-in user's session (not elevated), so print jobs reach that user's canvas right away.
 Filename: "{app}\FastDeskPrinter.exe"; Parameters: "run"; Tasks: printer; Flags: nowait runasoriginaluser
-Filename: "{app}\FastDesk.exe"; Description: "FastDesk 실행"; Flags: nowait postinstall skipifsilent
+; As the signed-in user, not elevated: drag and drop from Explorer is refused into elevated windows.
+Filename: "{app}\FastDesk.exe"; Description: "FastDesk 실행"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""FastDesk"""; Flags: runhidden; RunOnceId: "RemoveFirewall"; Check: IsAdminInstallMode

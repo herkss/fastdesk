@@ -25,6 +25,15 @@ public partial class App : Application
             ex.Handled = true;
         };
 
+        // Started elevated (e.g. "FastDesk 실행" at the end of an older installer): Windows blocks
+        // dragging files in from Explorer / the desktop into an elevated window, so start again as
+        // the signed-in user through Explorer and leave.
+        if (e.Args.Length == 0 && Elevation.IsSplitTokenElevated() && Elevation.RelaunchAsUser())
+        {
+            Shutdown(0);
+            return;
+        }
+
         // %AppData%\FastDesk holds the recipe DB, blob store, tile cache and the printer Inbox spool.
         DataRoot = Environment.GetEnvironmentVariable("FASTDESK_ROOT")
                    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FastDesk");
