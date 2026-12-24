@@ -10,7 +10,7 @@
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <Platforms>x64;AnyCPU</Platforms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.2.6</Version>
+    <Version>0.2.7</Version>
     <Product>FastDesk</Product>
     <!-- FileDescription: the name Windows shows for the exe (Task Manager, Open with, prompts) -->
     <AssemblyTitle>FastDesk Printer</AssemblyTitle>
