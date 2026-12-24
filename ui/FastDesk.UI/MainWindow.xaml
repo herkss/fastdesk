@@ -31,7 +31,7 @@
                     <StackPanel x:Name="RibbonTabs" DockPanel.Dock="Left" Orientation="Horizontal" Margin="2,0,0,0" />
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <CheckBox x:Name="ZoomLockBox" Content="화면 고정" VerticalAlignment="Center" Margin="0,0,6,0" Click="ZoomLock_Click"
+                        <CheckBox x:Name="ZoomLockBox" Style="{StaticResource LockSwitch}" Content="화면 고정" VerticalAlignment="Center" Margin="0,0,6,0" Click="ZoomLock_Click"
                                   ToolTip="체크하면 지금 배율로 캔버스 확대 / 축소를 고정합니다" />
                         <TextBlock x:Name="ZoomText" VerticalAlignment="Center" MinWidth="38" Margin="0,0,4,0" Foreground="{DynamicResource TextSecondary}" />
                         <Border Style="{StaticResource VSep}" Margin="4,10" />
@@ -151,7 +151,7 @@
                         <Button Content="선택 파일을 데스크로 가져오기" IsDefault="False" Click="ImportLinked_Click" />
                         <Button Content="탐색기에서 열기" Margin="8,0,0,0" Click="OpenInExplorer_Click" />
                     </StackPanel>
-                    <ListView x:Name="LinkList" SelectionMode="Extended" MouseDoubleClick="ImportLinked_Click" BorderThickness="0" Margin="8,0">
+                    <ListView x:Name="LinkList" SelectionMode="Extended" MouseDoubleClick="LinkList_DoubleClick" BorderThickness="0" Margin="8,0">
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="이름" Width="460" DisplayMemberBinding="{Binding Name}" />

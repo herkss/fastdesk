@@ -39,6 +39,9 @@ public partial class ViewerWindow : Window
     private Point _dragStart;
     private bool _syncing;
 
+    /// <summary>Added to the title, e.g. for a PC file only being looked at (not on a desk).</summary>
+    public string TitleNote { get; init; } = "";
+
     public ViewerWindow(long docId, int startPage, TileImages tiles)
     {
         InitializeComponent();
@@ -121,7 +124,7 @@ public partial class ViewerWindow : Window
             return;
         }
         if (_pages.Count == 0) { Close(); return; }
-        Title = $"{_doc.Name} — FastDesk";
+        Title = $"{_doc.Name}{TitleNote} — FastDesk";
         _syncing = true;
         var selected = PageList.SelectedItems.Cast<PageItem>().Select(i => i.Page.Id).ToHashSet();
         _items.Clear();

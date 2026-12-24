@@ -121,6 +121,7 @@ public sealed class HelpWindow : Window
         [
             "왼쪽 폴더 트리에서 작업 공간, 사용자 폴더, 가상 프린터 수신함, 링크 폴더, 태그, 휴지통을 고릅니다.",
             "내 PC: 폴더 트리의 [내 PC]를 펼치면 바탕 화면·내 문서·다운로드·사진과 모든 드라이브가 탐색기처럼 트리로 나옵니다. 폴더를 고르면 그 안의 파일이 목록으로 보이고, 파일을 두 번 클릭하거나 [선택 파일을 데스크로 가져오기]로 작업 공간에 가져옵니다(목록의 폴더를 두 번 클릭하면 그 폴더로 들어갑니다). 폴더 우클릭 → 탐색기에서 열기 / 이 폴더의 문서 모두 가져오기 / 링크 폴더로 추가.",
+            "파일 열기: 목록에서 PDF·그림 파일을 두 번 클릭하면 데스크로 가져오지 않고 FastDesk 뷰어로 바로 열어 봅니다(뷰어를 닫으면 사라집니다). 엑셀·텍스트 등 다른 파일은 연결된 프로그램으로 열립니다. [선택 파일을 데스크로 가져오기]를 누르면 쪽지가 왼쪽 작업 공간으로 날아가 가져온 곳을 알려 줍니다.",
             "가운데 데스크에 문서가 카드로 놓입니다. 탐색기에서 PDF·이미지를 끌어다 놓거나 [파일 → 가져오기]로 추가합니다.",
             "카드를 더블클릭(또는 Enter)하면 뷰어가 열립니다. 원본 파일은 절대 바뀌지 않고, 모든 편집은 기록으로만 저장됩니다.",
         ]),
@@ -244,6 +245,7 @@ public sealed class HelpWindow : Window
         [
             "Pick the workspace, your folders, the virtual printer inbox, linked folders, tags or the trash in the folder tree on the left.",
             "This PC: open This PC in the folder tree to browse Desktop, Documents, Downloads, Pictures and every drive as an Explorer-style tree. Choose a folder to list its files; double-click a file (or Import selected files to desk) to bring it into the workspace, double-click a folder in the list to go into it. Right-click a folder → Open in Explorer / Import all documents in this folder / Add as link folder.",
+            "Opening files: double-click a PDF or picture in the list to look at it in the FastDesk viewer without importing it (it goes away when the viewer closes); Excel, text and other files open in their own program. Import selected files to desk sends little notes flying to Workspace in the folder pane so you can see where they went.",
             "Documents sit on the desk as cards. Drag PDFs or images in from Explorer, or use File → Import.",
             "Double-click a card (or press Enter) to open the viewer. Original files are never modified — every edit is stored as a recipe.",
         ]),
@@ -367,6 +369,7 @@ public sealed class HelpWindow : Window
         [
             "左のフォルダーツリーでワークスペース、ユーザーフォルダー、仮想プリンター受信トレイ、リンクフォルダー、タグ、ごみ箱を選びます。",
             "PC: フォルダーツリーの [PC] を開くと、デスクトップ・ドキュメント・ダウンロード・ピクチャとすべてのドライブがエクスプローラーのようにツリーで表示されます。フォルダーを選ぶと中のファイルが一覧になり、ファイルをダブルクリック (または [選択ファイルをデスクへ取り込む]) でワークスペースに取り込みます。一覧のフォルダーをダブルクリックするとその中へ移動します。フォルダーを右クリック → エクスプローラーで開く / このフォルダーの文書をすべて取り込む / リンク フォルダーとして追加。",
+            "ファイルを開く: 一覧の PDF・画像をダブルクリックすると、取り込まずに FastDesk ビューアーで表示します (ビューアーを閉じると消えます)。Excel・テキストなどはそのファイルのプログラムで開きます。[選択ファイルをデスクに取り込む] を押すと、メモが左のワークスペースへ飛んで取り込み先を知らせます。",
             "文書はデスク上にカードとして置かれます。エクスプローラーから PDF や画像をドラッグするか、[ファイル → インポート] で追加します。",
             "カードをダブルクリック (または Enter) するとビューアーが開きます。原本ファイルは変更されず、編集はすべてレシピとして記録されます。",
         ]),
@@ -490,6 +493,7 @@ public sealed class HelpWindow : Window
         [
             "En el árbol de carpetas de la izquierda elija el espacio de trabajo, sus carpetas, la bandeja de la impresora virtual, las carpetas vinculadas, las etiquetas o la papelera.",
             "Este equipo: abra Este equipo en el árbol de carpetas para recorrer Escritorio, Documentos, Descargas, Imágenes y todas las unidades como en el Explorador. Elija una carpeta para ver sus archivos; haga doble clic en un archivo (o Importar archivos seleccionados) para traerlo al espacio de trabajo, y doble clic en una carpeta de la lista para entrar en ella. Clic derecho en una carpeta → Abrir en el Explorador / Importar todos los documentos de esta carpeta / Añadir como carpeta vinculada.",
+            "Abrir archivos: haga doble clic en un PDF o imagen de la lista para verlo en el visor de FastDesk sin importarlo (desaparece al cerrar el visor); Excel, texto y otros archivos se abren con su programa. Importar archivos seleccionados envía notas volando al Espacio de trabajo del panel de carpetas para mostrar dónde quedaron.",
             "Los documentos aparecen como tarjetas en el escritorio. Arrastre PDF o imágenes desde el Explorador, o use Archivo → Importar.",
             "Haga doble clic en una tarjeta (o pulse Intro) para abrir el visor. Los archivos originales nunca se modifican: cada cambio se guarda como una receta.",
         ]),
@@ -613,6 +617,7 @@ public sealed class HelpWindow : Window
         [
             "在左侧文件夹树中选择工作区、用户文件夹、虚拟打印机收件箱、链接文件夹、标签或回收站。",
             "此电脑：在文件夹树中展开 [此电脑]，即可像资源管理器一样以树形浏览桌面、文档、下载、图片和所有驱动器。选择文件夹后列出其中的文件；双击文件（或 [将所选文件导入桌面]）即可导入工作区，双击列表中的文件夹可进入该文件夹。右键文件夹 → 在资源管理器中打开 / 导入此文件夹中的所有文档 / 添加为链接文件夹。",
+            "打开文件：在列表中双击 PDF 或图片，无需导入即可用 FastDesk 查看器查看（关闭查看器后消失）；Excel、文本等其他文件用关联程序打开。点击 [将所选文件导入桌面] 时，便签会飞向左侧的工作区，提示文件导入的位置。",
             "文档以卡片形式放在桌面上。可从资源管理器拖入 PDF 或图像，或使用 [文件 → 导入]。",
             "双击卡片（或按 Enter）打开查看器。原始文件永远不会被修改，所有编辑都以记录方式保存。",
         ]),

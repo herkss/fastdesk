@@ -1,6 +1,10 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using FastDesk.Core;
 using FastDesk.UI.Services;
 
@@ -196,6 +200,144 @@ public partial class MainWindow
         ImportResult? r = null;
         if (await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = files, folder = _sys.Workspace }), L.T("가져오는 중…")))
             Status(L.F("작업 공간으로 {0}개 문서를 가져왔습니다.", r!.Ids.Count));
+    }
+}
+
+public partial class MainWindow
+{
+    /// <summary>
+    /// Double click in the file list: a folder opens (내 PC), a PDF or picture opens in the FastDesk
+    /// viewer without being put on a desk, anything else (Excel, text, …) opens in its own program.
+    /// </summary>
+    private void LinkList_DoubleClick(object s, MouseButtonEventArgs e)
+    {
+        if ((e.OriginalSource as DependencyObject) is { } src && ItemsControl.ContainerFromElement(LinkList, src) is not ListViewItem) return;
+        if (LinkList.SelectedItem is not LinkEntry it) return;
+        e.Handled = true;
+        if (it.IsDir) { RevealPcFolder(it.Path); return; }
+        if (it.Supported) ViewPcFile(it.Path);
+        else OpenWithShell(it.Path);
+    }
+
+    private async void ViewPcFile(string path)
+    {
+        long id = 0;
+        if (!await TryAsync(async () => id = await _core.CallAsync<long>("view.open", new { path }), L.T("여는 중…"))) return;
+        var w = new ViewerWindow(id, 0, _tiles) { Owner = this, TitleNote = "  " + L.T("(보기 전용 열기 — 데스크에 없음)") };
+        // the document lives only while the viewer is open
+        w.Closed += (_, _) => { try { _core.Do("view.close", new { ids = new[] { id } }); } catch (CoreException) { } };
+        w.Show();
+        Status(L.T("보기만 하는 중입니다. 주석을 남기려면 [선택 파일을 데스크로 가져오기]로 가져오세요."));
+    }
+
+    private void OpenWithShell(string path)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Exception ex) { Status(L.T("이 파일을 열 프로그램이 없습니다: ") + ex.Message, error: true); }
+    }
+
+    /// <summary>
+    /// Imported files fly from the list to 작업 공간 in the folder pane as little notes, so it is
+    /// clear where they went.
+    /// </summary>
+    private void FlyToWorkspace(IReadOnlyList<(string Name, FrameworkElement? Row)> from)
+    {
+        if (Content is not UIElement root || AdornerLayer.GetAdornerLayer(root) is not { } layer) return;
+        Point Center(FrameworkElement el) => el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), root);
+        TreeViewItem? ws = null;
+        foreach (var o in FolderTree.Items)
+            if (o is TreeViewItem { Tag: ValueTuple<string, long> { Item1: "folder" } t } ti && t.Item2 == _sys.Workspace) ws = ti;
+        Point to = ws is { IsVisible: true } && ws.Header is FrameworkElement head
+            ? head.TranslatePoint(new Point(40, head.ActualHeight / 2), root)
+            : new Point(40, 60);
+        var fallback = LinkList.IsVisible ? Center(LinkList) : new Point(ActualWidth / 2, ActualHeight / 2);
+        int n = 0;
+        foreach (var (name, row) in from.Take(6))
+        {
+            var start = row is { IsVisible: true } ? row.TranslatePoint(new Point(60, row.ActualHeight / 2), root) : fallback;
+            var note = MakeNote(name);
+            var ad = new FlyAdorner(root, note);
+            layer.Add(ad);
+            var move = new TranslateTransform(start.X - 70, start.Y - 16);
+            var scale = new ScaleTransform(1, 1, 70, 16);
+            var turn = new RotateTransform(0, 70, 16);
+            note.RenderTransform = new TransformGroup { Children = { scale, turn, move } };
+            var begin = TimeSpan.FromMilliseconds(90 * n++);
+            var dur = new Duration(TimeSpan.FromMilliseconds(650));
+            var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+            DoubleAnimation A(double v, Duration? d = null) => new(v, d ?? dur) { BeginTime = begin, EasingFunction = ease };
+            // a little hop up first, then down to the folder
+            var y = new DoubleAnimationUsingKeyFrames { BeginTime = begin, Duration = dur };
+            y.KeyFrames.Add(new EasingDoubleKeyFrame(Math.Min(start.Y, to.Y) - 50 - 16, KeyTime.FromPercent(0.35), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
+            y.KeyFrames.Add(new EasingDoubleKeyFrame(to.Y - 16, KeyTime.FromPercent(1), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
+            var x = A(to.X - 70);
+            x.Completed += (_, _) => layer.Remove(ad);
+            move.BeginAnimation(TranslateTransform.XProperty, x);
+            move.BeginAnimation(TranslateTransform.YProperty, y);
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, A(0.35));
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, A(0.35));
+            turn.BeginAnimation(RotateTransform.AngleProperty, A(-14));
+            note.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.25, dur) { BeginTime = begin, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn } });
+        }
+        if (ws is not null) PulseNode(ws, TimeSpan.FromMilliseconds(650 + 90 * (n - 1)));
+    }
+
+    private static Border MakeNote(string name)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new TextBlock { Text = "\uE8A5", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x55, 0x00)) });
+        row.Children.Add(new TextBlock { Text = name, MaxWidth = 104, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0x3A, 0x30, 0x00)) });
+        return new Border
+        {
+            Width = 140, Height = 32, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(3),
+            Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xE5, 0x8A)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0xC0, 0x50)), BorderThickness = new Thickness(1),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 3, Opacity = 0.35 },
+            IsHitTestVisible = false,
+            Child = row,
+        };
+    }
+
+    /// <summary>The workspace node swells briefly when the notes land.</summary>
+    private static void PulseNode(TreeViewItem node, TimeSpan at)
+    {
+        if (node.Header is not FrameworkElement h) return;
+        var s = new ScaleTransform(1, 1);
+        h.RenderTransformOrigin = new Point(0.1, 0.5);
+        h.RenderTransform = s;
+        var a = new DoubleAnimationUsingKeyFrames { BeginTime = at, Duration = TimeSpan.FromMilliseconds(380) };
+        a.KeyFrames.Add(new EasingDoubleKeyFrame(1.18, KeyTime.FromPercent(0.4)));
+        a.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromPercent(1)));
+        s.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+        s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+    }
+
+    /// <summary>Hosts one flying note above the whole window.</summary>
+    private sealed class FlyAdorner : Adorner
+    {
+        private readonly UIElement _child;
+
+        public FlyAdorner(UIElement root, UIElement child) : base(root)
+        {
+            _child = child;
+            IsHitTestVisible = false;
+            AddVisualChild(child);
+        }
+
+        protected override int VisualChildrenCount => 1;
+        protected override Visual GetVisualChild(int index) => _child;
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            _child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return constraint;
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            _child.Arrange(new Rect(_child.DesiredSize));
+            return finalSize;
+        }
     }
 }
 

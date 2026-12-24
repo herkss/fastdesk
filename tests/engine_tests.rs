@@ -1401,3 +1401,53 @@ fn any_folder_on_this_pc_lists_folders_first() {
     );
     assert!(fastdesk_core::desk::list_dir(&dir.path().join("없음")).is_err());
 }
+
+#[test]
+fn a_pc_file_opens_for_viewing_without_landing_on_a_desk() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let file = dir.path().join("보기.pdf");
+    std::fs::write(
+        &file,
+        pdf_engine::sample_pdf(&[A4, A4], "View", None, 0).unwrap(),
+    )
+    .unwrap();
+    let sys = desk.db.lock().system_folders().unwrap();
+    let undo_before = desk.db.lock().history().unwrap().0;
+    let a = desk.open_for_viewing(&file).unwrap();
+    let b = desk.open_for_viewing(&file).unwrap();
+    assert_eq!(desk.db.lock().pages(a).unwrap().len(), 2);
+    assert!(desk
+        .db
+        .lock()
+        .list_documents(sys.workspace)
+        .unwrap()
+        .is_empty());
+    assert!(desk.db.lock().list_documents(sys.inbox).unwrap().is_empty());
+    assert_eq!(
+        desk.db.lock().history().unwrap().0,
+        undo_before,
+        "outside undo"
+    );
+    assert_eq!(desk.close_viewing(Some(&[a])).unwrap(), 1);
+    assert!(desk.db.lock().document(a).is_err());
+    assert!(
+        desk.db.lock().document(b).is_ok(),
+        "only the closed one goes"
+    );
+    // a real document is never removed by close_viewing
+    let kept = desk
+        .import_bytes(
+            &std::fs::read(&file).unwrap(),
+            "kept.pdf",
+            &ImportOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(desk.close_viewing(Some(&[kept])).unwrap(), 0);
+    assert_eq!(
+        desk.close_viewing(None).unwrap(),
+        1,
+        "leftovers after a crash"
+    );
+    assert!(desk.db.lock().document(kept).is_ok());
+}

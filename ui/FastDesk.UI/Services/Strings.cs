@@ -160,6 +160,11 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["여는 중…"] = ["Opening…", "開いています…", "Abriendo…", "正在打开…"],
+        ["(보기 전용 열기 — 데스크에 없음)"] = ["(view only — not on a desk)", "(表示のみ — デスクにはありません)", "(solo lectura — no está en un escritorio)", "（仅查看 — 不在桌面上）"],
+        ["보기만 하는 중입니다. 주석을 남기려면 [선택 파일을 데스크로 가져오기]로 가져오세요."] = ["Viewing only. To keep annotations, bring the file in with Import selected files to desk.", "表示のみです。注釈を残すには [選択ファイルをデスクへ取り込む] で取り込んでください。", "Solo visualización. Para conservar anotaciones, importe el archivo con Importar archivos seleccionados.", "仅查看。要保留批注，请用 [将所选文件导入桌面] 导入。"],
+        ["이 파일을 열 프로그램이 없습니다: "] = ["No program can open this file: ", "このファイルを開くプログラムがありません: ", "Ningún programa puede abrir este archivo: ", "没有可打开此文件的程序："],
+        ["가져올 PDF · 그림 파일을 고르세요."] = ["Select PDF or picture files to import.", "取り込む PDF・画像ファイルを選んでください。", "Seleccione archivos PDF o de imagen para importar.", "请选择要导入的 PDF 或图片文件。"],
         ["화면 고정"] = ["Lock view", "表示を固定", "Bloquear vista", "锁定视图"],
         ["체크하면 지금 배율로 캔버스 확대 / 축소를 고정합니다"] = ["When ticked, the canvas keeps its current zoom (zoom in / out is disabled)", "チェックすると今の倍率でキャンバスの拡大 / 縮小を固定します", "Si se marca, el lienzo mantiene el zoom actual (no se puede acercar / alejar)", "勾选后画布保持当前缩放比例（无法放大 / 缩小）"],
         ["화면 고정 중입니다 — 확대 / 축소하려면 [화면 고정] 체크를 해제하세요."] = ["The view is locked — untick Lock view to zoom in or out.", "表示を固定中です — 拡大 / 縮小するには [表示を固定] のチェックを外してください。", "La vista está bloqueada: desmarque Bloquear vista para acercar o alejar.", "视图已锁定 — 要放大 / 缩小，请取消勾选 [锁定视图]。"],

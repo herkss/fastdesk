@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         Desk.SpaceTapped += back => { if (PreviewOn) PreviewGo(_previewIndex + (back ? -1 : 1)); };
         Desk.RenameRequested += (d, r) => { if (_view == ViewKind.Folder || _view == ViewKind.Tag) BeginInlineRename(d, r); };
         InitZoomLock();
+        try { _core.Do("view.close", new { }); } catch (CoreException) { } // PC files left open for viewing by a crash
         Desk.FilesDropped += (files, at, binder) => ImportFiles(files, new[] { (double)at.X, at.Y }, binder);
         Desk.DragOutRequested += DragCardsOut;
         Desk.SelectionChanged += () =>
@@ -151,6 +152,7 @@ public partial class MainWindow : Window
                 case "document_imported":
                     if (_view == ViewKind.Folder && e.FolderId == _folderId) reload = true;
                     if (e.Source == "print") break; // FastDesk로 인쇄: handled by PrintToDesk_Click
+                    if (e.Source == "view") break; // a PC file opened only for viewing
                     if (e.Source == "printer")
                     {
                         var where = _folders.FirstOrDefault(f => f.Id == e.FolderId) is { } tf
@@ -1119,17 +1121,19 @@ public partial class MainWindow : Window
 
     private async void ImportLinked_Click(object s, RoutedEventArgs e)
     {
-        // a folder in the list (내 PC): go into it, like Explorer
-        if (LinkList.SelectedItems.Count == 1 && LinkList.SelectedItem is LinkEntry { IsDir: true } dir)
+        var picked = LinkList.SelectedItems.Cast<LinkEntry>().Where(x => !x.IsDir && x.Supported).ToList();
+        if (picked.Count == 0)
         {
-            RevealPcFolder(dir.Path);
+            Status(L.T("가져올 PDF · 그림 파일을 고르세요."));
             return;
         }
-        var files = LinkList.SelectedItems.Cast<LinkEntry>().Where(x => x.Supported).Select(x => x.Path).ToArray();
-        if (files.Length == 0) return;
+        var from = picked.Select(x => (x.Name, LinkList.ItemContainerGenerator.ContainerFromItem(x) as FrameworkElement)).ToList();
         ImportResult? r = null;
-        if (await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = files, folder = _sys.Workspace }), L.T("가져오는 중…")))
+        if (await TryAsync(async () => r = await _core.CallAsync<ImportResult>("import.files", new { paths = picked.Select(x => x.Path).ToArray(), folder = _sys.Workspace }), L.T("가져오는 중…")))
+        {
+            FlyToWorkspace(from);
             Status(L.F("작업 공간으로 {0}개 문서를 가져왔습니다.", r!.Ids.Count));
+        }
     }
 
     private void Settings_Click(object s, RoutedEventArgs e)

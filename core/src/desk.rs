@@ -272,6 +272,28 @@ impl Desk {
         }
     }
 
+    /// Open a file from this PC in the viewer without putting it on any desk: it is imported
+    /// outside undo into the hidden Links root and removed again by [`Desk::close_viewing`].
+    pub fn open_for_viewing(&self, path: &Path) -> Result<Id> {
+        let links = self.db.lock().system_folders()?.links;
+        self.import_file(
+            path,
+            &ImportOptions {
+                folder: Some(links),
+                source: Some("view".into()),
+                untracked: true,
+                ..Default::default()
+            },
+        )
+    }
+
+    /// Drop documents opened with [`Desk::open_for_viewing`] (None = all of them).
+    pub fn close_viewing(&self, ids: Option<&[Id]>) -> Result<usize> {
+        let n = self.db.lock().discard_viewing(ids)?;
+        let _ = self.collect_garbage();
+        Ok(n)
+    }
+
     pub fn import_file(&self, path: &Path, opts: &ImportOptions) -> Result<Id> {
         let ext = path
             .extension()

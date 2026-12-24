@@ -1056,6 +1056,29 @@ impl RecipeDb {
         })
     }
 
+    /// Remove documents opened only for viewing (they sit in the hidden Links root, outside undo).
+    /// `ids` = None removes all of them (left over after a crash).
+    pub fn discard_viewing(&mut self, ids: Option<&[Id]>) -> Result<usize> {
+        let links = self.system_folders()?.links;
+        self.untracked(|db| {
+            db.step("Close view", |tx| {
+                let all: Vec<Id> = {
+                    let mut st = tx.prepare("SELECT id FROM documents WHERE folder_id=?")?;
+                    let v = st
+                        .query_map([links], |r| r.get(0))?
+                        .collect::<rusqlite::Result<_>>()?;
+                    v
+                };
+                let mut n = 0;
+                for id in all.iter().filter(|id| ids.is_none_or(|w| w.contains(id))) {
+                    delete_document_deep(tx, *id)?;
+                    n += 1;
+                }
+                Ok(n)
+            })
+        })
+    }
+
     /// Permanently delete items that are in the trash.
     pub fn delete_permanently(&mut self, ids: &[Id]) -> Result<usize> {
         let trash = self.system_folders()?.trash;

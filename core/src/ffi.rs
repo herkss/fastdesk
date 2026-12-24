@@ -476,6 +476,23 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: IdArg = args(a)?;
             ok(d.list_link_folder(x.id)?)
         }
+        "view.open" => {
+            #[derive(Deserialize)]
+            struct A {
+                path: String,
+            }
+            let x: A = args(a)?;
+            ok(d.open_for_viewing(std::path::Path::new(&x.path))?)
+        }
+        "view.close" => {
+            #[derive(Deserialize)]
+            struct A {
+                #[serde(default)]
+                ids: Option<Vec<Id>>,
+            }
+            let x: A = args(a)?;
+            ok(d.close_viewing(x.ids.as_deref())?)
+        }
         "fs.list" => {
             #[derive(Deserialize)]
             struct A {
