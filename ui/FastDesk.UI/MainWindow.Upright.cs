@@ -22,6 +22,16 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Ribbon 홈 → 묶음 → 자동 바로 세우기: switch the automatic check on / off.</summary>
+    private void ToggleAutoUpright_Click(object s, RoutedEventArgs e)
+    {
+        bool on = !AutoUpright;
+        try { _core.Do("settings.set", new { key = AutoUprightKey, value = on ? "1" : "0" }); } catch (CoreException) { }
+        ShowTab(_tab);
+        Status(on ? L.T("자동 바로 세우기를 켰습니다 — 묶음을 풀거나 분할하면 페이지를 바로 세웁니다.")
+                  : L.T("자동 바로 세우기를 껐습니다 — 필요할 때 카드 우클릭 → 내용 바로 세우기를 쓰세요."));
+    }
+
     /// <summary>Card menu → 내용 바로 세우기: the same check on demand.</summary>
     private void Upright_Click(object s, RoutedEventArgs e) => TurnUpright(SelectedIds(), always: true);
 
@@ -54,7 +64,7 @@ public partial class MainWindow
                 {
                     unsure = r.Unknown.Count - scan.Found.Count;
                     ocrInfo = L.F("OCR 언어: {0}", string.Join(", ", scan.Languages))
-                        + (scan.Languages.Any(l => l.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) || _core.Status().Ocr ? "" : " — " + L.T("일본어 OCR이 없어 일본어 스캔은 판단할 수 없습니다 (설정 → 시간 및 언어 → 언어 → 일본어 추가 → 광학 문자 인식)"))
+                        + (scan.Languages.Any(l => l.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) || _core.Status().Ocr ? "" : " — " + L.T("일본어 OCR 엔진이 없어 다른 언어 엔진으로 판단했습니다"))
                         + (scan.Error is { } err ? " — " + err : "");
                 }
                 var pages = docIds.SelectMany(id => { try { return _core.Pages(id); } catch (CoreException) { return new List<Page>(); } }).ToDictionary(p => p.Id);

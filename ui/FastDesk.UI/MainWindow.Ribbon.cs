@@ -55,7 +55,7 @@ public partial class MainWindow
         ("home", "홈", new[]
         {
             ("문서", new[] { "import", "blank", "open", "preview", "copy" }),
-            ("묶음", new[] { "bind", "unbind", "merge", "split_pages", "split" }),
+            ("묶음", new[] { "bind", "unbind", "merge", "split_pages", "split", "auto_upright" }),
             ("회전", new[] { "rotate_l", "rotate_r" }),
             ("정렬", new[] { "grid", "stack" }),
             ("도구", new[] { "tag", "ocr", "print_desk", "export_pdf" }),
@@ -170,6 +170,7 @@ public partial class MainWindow
         C("bind", "묶기", "", Bind_Click, "선택 문서를 바인더로 묶기 — 카드를 다른 카드 위에 끌어놓아도 됩니다", key: "Ctrl+G");
         C("unbind", "풀기", "", Unbind_Click, key: "Ctrl+Shift+G");
         C("merge", "합치기", "", Merge_Click, "하나의 문서로 병합", key: "Ctrl+M");
+        C("auto_upright", "자동 바로 세우기", "\uE7AD", ToggleAutoUpright_Click, "풀기·분할 때 자동 바로 세우기 켜기 / 끄기 (설정 → 일반 → 바로 세우기와 같음)");
         C("split_pages", "한 장씩", "\uE8A5", SplitPages_Click, "한 장씩 분할 — 묶음·여러 페이지 문서를 묻지 않고 한 장씩 (Ctrl+Shift+S)");
         C("split", "분할", "", SplitEvery_Click, "N쪽씩 분할", key: "Ctrl+Shift+N");
         C("rotate_l", "왼쪽 회전", "", RotateL_Click, "왼쪽으로 회전", key: "Ctrl+L");
@@ -387,7 +388,9 @@ public partial class MainWindow
         {
             Style = (Style)FindResource(Appearance.RibbonStyle switch { "button" => "RibbonButtonBoxed", "tile" => "RibbonButtonTile", _ => "RibbonButton" }),
             Tag = c.Glyph,
-            Content = c.Id == "ribbon" && _ribbonCollapsed ? L.T("리본 펼치기") : c.Label,
+            Content = c.Id == "ribbon" && _ribbonCollapsed ? L.T("리본 펼치기")
+                : c.Id == "auto_upright" ? (AutoUpright ? L.T("자동 바로 세우기: 켬") : L.T("자동 바로 세우기: 끔"))
+                : c.Label,
             ToolTip = c.Tip ?? c.Label,
         };
         if (c.Id == "rotate_l")

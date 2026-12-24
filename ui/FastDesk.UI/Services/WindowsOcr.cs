@@ -148,27 +148,23 @@ public static class WindowsOcr
     });
 
     /// <summary>
-    /// How much of a result looks like real text in the engine's own language: kana/kanji for
-    /// Japanese, Hangul for Korean, CJK ideographs for Chinese, words of 2+ letters otherwise.
+    /// How much of a result looks like real text: every kana, kanji and Hangul character, plus the
+    /// letters of words with 2+ letters. Any engine counts them all — a Korean recognizer reads a
+    /// Japanese page's kanji and kana well when it is the right way up (only the Korean engine may
+    /// be installed). Each engine still decides on its own, so look-alike noise that is the same in
+    /// every direction cannot win.
     /// </summary>
     private static int Readable(OcrResult r, string lang)
     {
-        static bool Kana(char c) => c is >= '\u3040' and <= '\u30FF';
-        static bool Han(char c) => c is >= '\u4E00' and <= '\u9FFF';
-        static bool Hangul(char c) => c is >= '\uAC00' and <= '\uD7A3';
-        var code = lang.Split('-')[0];
+        static bool Cjk(char c) => c is >= '\u3040' and <= '\u30FF' or >= '\u4E00' and <= '\u9FFF' or >= '\uAC00' and <= '\uD7A3';
         int n = 0;
         foreach (var line in r.Lines)
             foreach (var w in line.Words)
             {
                 var t = w.Text;
-                n += code switch
-                {
-                    "ja" => t.Count(c => Kana(c) || Han(c)),
-                    "ko" => t.Count(Hangul),
-                    "zh" => t.Count(Han),
-                    _ => t.Count(char.IsLetter) is var letters && letters >= 2 && letters * 2 >= t.Length ? letters : 0,
-                };
+                int cjk = t.Count(Cjk);
+                int letters = t.Count(c => char.IsLetter(c) && !Cjk(c));
+                n += cjk + (letters >= 2 && letters * 2 >= t.Length ? letters : 0);
             }
         return n;
     }

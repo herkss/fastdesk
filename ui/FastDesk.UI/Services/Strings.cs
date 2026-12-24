@@ -160,6 +160,13 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["자동 바로 세우기"] = ["Auto upright", "自動で正しい向き", "Enderezar auto.", "自动摆正"],
+        ["풀기·분할 때 자동 바로 세우기 켜기 / 끄기 (설정 → 일반 → 바로 세우기와 같음)"] = ["Turn pages upright automatically when unbinding / splitting — on / off (same as Settings → General → Upright)", "束の解除・分割時に自動で正しい向きにする オン / オフ (設定 → 一般 → 正しい向き と同じ)", "Enderezar al desagrupar / dividir: activar / desactivar (igual que Configuración → General → Enderezar)", "解除 / 拆分时自动摆正 开 / 关（与 设置 → 常规 → 自动摆正 相同）"],
+        ["자동 바로 세우기: 켬"] = ["Auto upright: on", "自動で正しい向き: オン", "Enderezar auto.: sí", "自动摆正：开"],
+        ["자동 바로 세우기: 끔"] = ["Auto upright: off", "自動で正しい向き: オフ", "Enderezar auto.: no", "自动摆正：关"],
+        ["자동 바로 세우기를 켰습니다 — 묶음을 풀거나 분할하면 페이지를 바로 세웁니다."] = ["Auto upright is on — unbinding or splitting turns pages upright.", "自動で正しい向きをオンにしました — 束の解除・分割でページを正しい向きにします。", "Enderezado automático activado: al desagrupar o dividir se enderezan las páginas.", "已开启自动摆正 — 解除或拆分时会摆正页面。"],
+        ["자동 바로 세우기를 껐습니다 — 필요할 때 카드 우클릭 → 내용 바로 세우기를 쓰세요."] = ["Auto upright is off — use right-click a card → Turn content upright when needed.", "自動で正しい向きをオフにしました — 必要なときはカードを右クリック → 内容を正しい向きに を使ってください。", "Enderezado automático desactivado: use clic derecho → Enderezar contenido cuando haga falta.", "已关闭自动摆正 — 需要时请右键卡片 → 摆正内容。"],
+        ["일본어 OCR 엔진이 없어 다른 언어 엔진으로 판단했습니다"] = ["No Japanese OCR engine, other language engines were used", "日本語 OCR エンジンがないため他の言語のエンジンで判断しました", "Sin motor OCR japonés: se usaron motores de otros idiomas", "没有日语 OCR 引擎，已用其他语言引擎判断"],
         ["바로 세우는 중…"] = ["Turning pages upright…", "正しい向きに回転中…", "Enderezando páginas…", "正在摆正页面…"],
         ["끝날 때까지 잠시 기다려 주세요."] = ["Please wait until it finishes.", "終わるまでお待ちください。", "Espere a que termine.", "请稍候，直到完成。"],
         ["페이지 방향을 확인하고 있습니다…"] = ["Checking which way up the pages are…", "ページの向きを確認しています…", "Comprobando la orientación de las páginas…", "正在检查页面方向…"],
