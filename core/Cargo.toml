@@ -1,6 +1,6 @@
 [package]
 name = "fastdesk-core"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 description = "FastDesk core engine: immutable blob store, SQLite recipe DB, tile cache, PDF engine (C ABI)"
 license = "MIT"
