@@ -62,6 +62,8 @@ public partial class ViewerWindow : Window
         }
         BuildPropsBar();
         InitStampBar();
+        InitPalette();
+        Closed += (_, _) => _paletteTimer.Stop();
         Canvas.RegionCopyRequested += CopyRegion;
         Canvas.CropRequested += r => Run(() => _core.Do("pages.crop", new { id = CurrentPage.Id, crop = r }), reload: true);
         Canvas.ZoomChanged += z => ZoomLabel.Text = $"{z * 100:0}%";

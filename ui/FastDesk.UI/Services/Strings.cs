@@ -160,6 +160,9 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["메뉴 고정"] = ["Pin menu", "メニューを固定", "Fijar menú", "固定菜单"],
+        ["체크하면 도구 메뉴가 숨지 않고 계속 보입니다"] = ["When ticked, the tool menu stays visible instead of hiding", "チェックするとツール メニューが隠れずに表示され続けます", "Si se marca, el menú de herramientas no se oculta", "勾选后工具菜单一直显示，不会隐藏"],
+        ["도구 메뉴 보이기"] = ["Show tool menu", "ツール メニューを表示", "Mostrar menú de herramientas", "显示工具菜单"],
         ["점"] = ["Dots", "ドット", "Puntos", "点"],
         ["줄 (가로·세로선)"] = ["Lines (grid)", "線 (縦横)", "Líneas (cuadrícula)", "线条（网格）"],
         ["모눈종이 (굵은 선 + 가는 선)"] = ["Graph paper (bold + fine lines)", "方眼紙 (太線 + 細線)", "Papel milimetrado (líneas gruesas + finas)", "方格纸（粗线 + 细线）"],

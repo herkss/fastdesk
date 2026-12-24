@@ -127,9 +127,23 @@
                     <TextBlock x:Name="Hint" Foreground="White" FontSize="12" Text="" />
                 </Border>
 
-                <!-- floating annotation palette -->
-                <Border Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+                <!-- floating annotation palette: slides down to a small tab after a moment, comes back when
+                     the mouse reaches the bottom edge (ViewerWindow.Palette.cs); 메뉴 고정 keeps it up -->
+                <Border x:Name="PaletteTab" HorizontalAlignment="Center" VerticalAlignment="Bottom" Visibility="Collapsed" Cursor="Hand"
+                        CornerRadius="8,8,0,0" Padding="16,3,16,4" Background="{DynamicResource ToolbarBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1,1,1,0"
+                        MouseEnter="PaletteTab_MouseEnter" MouseLeftButtonDown="PaletteTab_MouseEnter" ToolTip="도구 메뉴 보이기">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
+                        <TextBlock Text="도구" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="Palette" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
+                        MouseEnter="Palette_MouseEnter" MouseLeave="Palette_MouseLeave">
+                    <Border.RenderTransform><TranslateTransform x:Name="PaletteMove" /></Border.RenderTransform>
                     <StackPanel>
+                        <DockPanel>
+                        <CheckBox x:Name="PalettePin" DockPanel.Dock="Right" Style="{StaticResource LockButton}" Content="메뉴 고정" VerticalAlignment="Center"
+                                  Margin="8,0,2,0" Click="PalettePin_Click" ToolTip="체크하면 도구 메뉴가 숨지 않고 계속 보입니다" />
                         <StackPanel x:Name="ToolBar" Orientation="Horizontal" HorizontalAlignment="Center">
                             <ToggleButton Style="{StaticResource ToolToggle}" Tag="Select" IsChecked="True" Click="Tool_Click" ToolTip="선택 / 이동 (Esc)">
                                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8B0;" /><TextBlock Style="{StaticResource ToolLabel}" Text="선택" /></StackPanel>
@@ -174,6 +188,7 @@
                                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource IconText}" Text="&#xE8B3;" /><TextBlock Style="{StaticResource ToolLabel}" Text="영역 복사" /></StackPanel>
                             </ToggleButton>
                         </StackPanel>
+                        </DockPanel>
                         <!-- tool properties: colour swatches, opacity, width, size … (built per tool) -->
                         <StackPanel x:Name="PropsBar" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0" MinHeight="30" />
                     </StackPanel>
