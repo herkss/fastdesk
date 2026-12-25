@@ -397,11 +397,16 @@ pub fn upright_turn(bytes: &[u8], src_index: u32) -> Result<Option<i32>> {
 
 /// Every page of `pdf` scaled onto paper of `short` × `long` points (A4 → A3 and back), keeping
 /// each page's orientation (a landscape page goes onto landscape paper), centred, proportions kept.
+/// Each page's content is copied as one form object onto a new sheet and only that object is scaled
+/// and turned (an earlier version transformed the page in place, which closed the app on Windows).
 pub fn fit_to_paper(pdf: &[u8], short: f64, long: f64) -> Result<Vec<u8>> {
     let _g = PDF_LOCK.lock();
     let pdfium = pdfium()?;
-    let doc = pdfium.load_pdf_from_byte_slice(pdf, None)?;
-    for mut page in doc.pages().iter() {
+    let src = pdfium.load_pdf_from_byte_slice(pdf, None)?;
+    // the source pages live as long as the new document (its form objects borrow them)
+    let pages: Vec<PdfPage> = src.pages().iter().collect();
+    let mut out = pdfium.create_new_pdf()?;
+    for page in &pages {
         let rot = page.rotation().map(rotation_deg).unwrap_or(0);
         let bb = page
             .boundaries()
@@ -409,11 +414,8 @@ pub fn fit_to_paper(pdf: &[u8], short: f64, long: f64) -> Result<Vec<u8>> {
             .or_else(|_| page.boundaries().media())?
             .bounds;
         let (l, b) = (bb.left().value as f64, bb.bottom().value as f64);
-        let (bw, bh) = (bb.width().value as f64, bb.height().value as f64);
-        if bw <= 0.0 || bh <= 0.0 {
-            continue;
-        }
-        // shown size (after /Rotate) picks portrait or landscape paper; the box itself is unrotated
+        let (r, t) = (bb.right().value as f64, bb.top().value as f64);
+        let (bw, bh) = (r - l, t - b);
         let turned = rot % 180 != 0;
         let (dw, dh) = if turned { (bh, bw) } else { (bw, bh) };
         let (pw, ph) = if dw > dh {
@@ -421,15 +423,21 @@ pub fn fit_to_paper(pdf: &[u8], short: f64, long: f64) -> Result<Vec<u8>> {
         } else {
             (short, long)
         };
-        let (tw, th) = if turned { (ph, pw) } else { (pw, ph) };
-        let s = (tw / bw).min(th / bh);
-        let (e, f) = ((tw - bw * s) / 2.0 - l * s, (th - bh * s) / 2.0 - b * s);
-        let paper = PdfRect::new_from_values(0.0, 0.0, th as f32, tw as f32);
-        page.transform_with_clip(s as f32, 0.0, 0.0, s as f32, e as f32, f as f32, paper)?;
-        page.boundaries_mut().set_media(paper)?;
-        page.boundaries_mut().set_crop(paper)?;
+        let s = (pw / dw).min(ph / dh);
+        let (ox, oy) = ((pw - dw * s) / 2.0, (ph - dh * s) / 2.0);
+        // the copied page already shows its /Rotate turn (PDFium bakes it into the form object):
+        // only scale it and centre it on the sheet
+        let (a, bm, c, d, e, f) = (s, 0.0, 0.0, s, -s * l + ox, -s * b + oy);
+        let mut obj = page.objects().copy_into_x_object_form_object(&mut out)?;
+        obj.transform(a as f32, bm as f32, c as f32, d as f32, e as f32, f as f32)?;
+        let idx = out.pages().len();
+        let mut sheet = out
+            .pages_mut()
+            .create_page_at_index(PdfPagePaperSize::Custom(pts(pw), pts(ph)), idx)?;
+        sheet.objects_mut().add_object(obj)?;
+        sheet.regenerate_content()?;
     }
-    Ok(doc.save_to_bytes()?)
+    Ok(out.save_to_bytes()?)
 }
 
 // --------------------------------------------------------------------------- export

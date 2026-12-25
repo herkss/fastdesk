@@ -1466,6 +1466,12 @@ fn ocr_library_lists_recognized_documents_only() {
     let gone = desk
         .import_bytes(&pdf, "버림.pdf", &ImportOptions::default())
         .unwrap();
+    // let the background text extraction finish first (it writes the PDFs' own text layer)
+    let t = Instant::now();
+    while desk.status().text_pending > 0 && t.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::thread::sleep(Duration::from_millis(100));
     let db = desk.db.lock();
     let sp = db.pages(scan).unwrap();
     db.set_page_text(sp[2].id, "windows-ocr", Some("ko"), "셋째 쪽 견적")
@@ -1553,6 +1559,57 @@ fn a_document_prints_onto_other_paper_scaled_and_upright() {
         .unwrap();
     desk.db.lock().rotate_pages(&[pages[2].id], 90).unwrap();
     let (s, l) = (841.89, 1190.55); // A3
+                                    // every turn the user can give, and a PDF page that carries its own /Rotate, look the same on A3
+    let turned = desk
+        .import_bytes(
+            &pdf_engine::sample_pdf(&[A4, A4, A4, (842.0, 595.0)], "Turned", None, 90).unwrap(),
+            "turned.pdf",
+            &ImportOptions::default(),
+        )
+        .unwrap();
+    let tp = desk.db.lock().pages(turned).unwrap();
+    desk.db.lock().rotate_pages(&[tp[1].id], 180).unwrap();
+    desk.db.lock().rotate_pages(&[tp[2].id], 270).unwrap();
+    desk.db.lock().rotate_pages(&[tp[3].id], 90).unwrap();
+    let t3 = desk
+        .print_to_desk_on(turned, None, Some((s, l, "A3")))
+        .unwrap();
+    let tp = desk.db.lock().pages(turned).unwrap();
+    let t3p = desk.db.lock().pages(t3).unwrap();
+    for (o, n) in tp.iter().zip(&t3p) {
+        let (po, pn) = (dir.path().join("to.png"), dir.path().join("tn.png"));
+        desk.render_page_png_annotated(o.id, 36.0, &po).unwrap();
+        desk.render_page_png_annotated(n.id, 36.0 / 1.41395, &pn)
+            .unwrap();
+        let a = image::open(&po).unwrap().to_luma8();
+        let b = image::open(&pn).unwrap().to_luma8();
+        assert!(
+            (a.width() as i64 - b.width() as i64).abs() <= 2
+                && (a.height() as i64 - b.height() as i64).abs() <= 2,
+            "turned page {} keeps its shape: {:?} vs {:?}",
+            o.ord,
+            a.dimensions(),
+            b.dimensions()
+        );
+        let b = image::imageops::resize(
+            &b,
+            a.width(),
+            a.height(),
+            image::imageops::FilterType::Triangle,
+        );
+        let diff: f64 = a
+            .pixels()
+            .zip(b.pixels())
+            .map(|(x, y)| (x[0] as f64 - y[0] as f64).abs())
+            .sum::<f64>()
+            / (a.width() * a.height()) as f64;
+        assert!(
+            diff < 12.0,
+            "turned page {} (rotation {}) looks different on A3: {diff}",
+            o.ord,
+            o.rotation
+        );
+    }
     let a3 = desk
         .print_to_desk_on(doc, None, Some((s, l, "A3")))
         .unwrap();
@@ -1596,6 +1653,32 @@ fn a_document_prints_onto_other_paper_scaled_and_upright() {
         red(205, 205) && !red(220, 220),
         "mask edge 150 pt × 1.414 ≈ 212"
     );
+    // every page looks the same as before, only larger (orientation and content right)
+    for (o, n) in pages.iter().zip(&out) {
+        let (po, pn) = (dir.path().join("o.png"), dir.path().join("n.png"));
+        desk.render_page_png_annotated(o.id, 36.0, &po).unwrap();
+        let (w, h) = desk
+            .render_page_png_annotated(n.id, 36.0 / 1.41395, &pn)
+            .unwrap();
+        let a = image::open(&po).unwrap().to_luma8();
+        let b = image::imageops::resize(
+            &image::open(&pn).unwrap().to_luma8(),
+            a.width(),
+            a.height(),
+            image::imageops::FilterType::Triangle,
+        );
+        let diff: f64 = a
+            .pixels()
+            .zip(b.pixels())
+            .map(|(x, y)| (x[0] as f64 - y[0] as f64).abs())
+            .sum::<f64>()
+            / (a.width() * a.height()) as f64;
+        assert!(
+            diff < 12.0,
+            "page {} looks different after A3 ({w}×{h}): mean diff {diff}",
+            o.ord
+        );
+    }
     // and back to A4
     let a4 = desk
         .print_to_desk_on(a3, None, Some((595.28, 841.89, "A4")))
