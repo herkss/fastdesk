@@ -23,10 +23,16 @@ public partial class MainWindow
     }
 
     /// <summary>Ribbon 홈 → 묶음 → 자동 바로 세우기: switch the automatic check on / off.</summary>
-    private void ToggleAutoUpright_Click(object s, RoutedEventArgs e)
+    private void ToggleAutoUpright_Click(object s, RoutedEventArgs e) => SetAutoUpright(!AutoUpright);
+
+    /// <summary>The 바로 세우기 switch in the top bar (beside 화면 고정): only while it is on, unbinding /
+    /// splitting turns pages upright; off = they are unbound / split as they are.</summary>
+    private void UprightBox_Click(object s, RoutedEventArgs e) => SetAutoUpright(UprightBox.IsChecked == true);
+
+    private void SetAutoUpright(bool on)
     {
-        bool on = !AutoUpright;
         try { _core.Do("settings.set", new { key = AutoUprightKey, value = on ? "1" : "0" }); } catch (CoreException) { }
+        UprightBox.IsChecked = on;
         ShowTab(_tab);
         Status(on ? L.T("자동 바로 세우기를 켰습니다 — 묶음을 풀거나 분할하면 페이지를 바로 세웁니다.")
                   : L.T("자동 바로 세우기를 껐습니다 — 필요할 때 카드 우클릭 → 내용 바로 세우기를 쓰세요."));

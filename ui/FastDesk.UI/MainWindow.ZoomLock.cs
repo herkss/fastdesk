@@ -28,19 +28,23 @@ public partial class MainWindow
             Desk.ZoomLocked = true;
         }
         ZoomLockBox.IsChecked = Desk.ZoomLocked;
+        UprightBox.IsChecked = AutoUpright;
         ShowZoom();
     }
 
     /// <summary>The look options from Settings: the 화면 고정 control and the menu icons.</summary>
     private void ApplyLook()
     {
-        ZoomLockBox.Style = Appearance.LockStyle switch
+        var look = Appearance.LockStyle switch
         {
             "button" => (Style)FindResource("LockButton"),
             "chip" => (Style)FindResource("LockChip"),
             "check" => (Style)FindResource(typeof(System.Windows.Controls.CheckBox)),
             _ => (Style)FindResource("LockSwitch"),
         };
+        ZoomLockBox.Style = look;
+        // 바로 세우기 switch beside it: same look (the round chip has no text, so it gets the switch)
+        UprightBox.Style = Appearance.LockStyle == "chip" ? (Style)FindResource("LockSwitch") : look;
         if (IsLoaded) ShowTab(_tab);
     }
 

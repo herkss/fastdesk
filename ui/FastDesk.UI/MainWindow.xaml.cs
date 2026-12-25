@@ -1192,6 +1192,8 @@ public partial class MainWindow : Window
     {
         new SettingsWindow(_core, _folders) { Owner = this }.ShowDialog();
         BuildTree();
+        UprightBox.IsChecked = AutoUpright; // the same setting is also in Settings → 일반
+        ShowTab(_tab);
     }
 
     private void Exit_Click(object s, RoutedEventArgs e) => Close();

@@ -12194,13 +12194,13 @@ https://github.com/intel/neural-speed
    "THIRD-PARTY-PROGRAMS" file.
 
 ==============================================================================
-RapidOrientation document orientation model (PaddlePaddle PP-LCNet, ONNX) — Apache-2.0 (Assets/orientation)
+PaddlePaddle PP-LCNet_x1_0_doc_ori document orientation model (ONNX) — Apache-2.0 (Assets/orientation)
 ==============================================================================
-rapid_orientation.onnx — document orientation classifier (0 / 90 / 180 / 270°)
-PP-LCNet model by PaddlePaddle, converted to ONNX and published by RapidAI (RapidOrientation 0.0.4,
-https://github.com/RapidAI/RapidStructure). Copyright (c) PaddlePaddle Authors / RapidAI.
-Licensed under the Apache License, Version 2.0 — the full text is in THIRD-PARTY-NOTICES.txt
-(section "PDF.js", identical Apache-2.0 text) and at http://www.apache.org/licenses/LICENSE-2.0
+doc_ori.onnx — document orientation classifier (0 / 90 / 180 / 270°)
+PP-LCNet_x1_0_doc_ori by PaddlePaddle (PaddleOCR / PaddleX, https://huggingface.co/PaddlePaddle/PP-LCNet_x1_0_doc_ori),
+converted from the Paddle inference model to ONNX with paddle2onnx, otherwise unchanged.
+Copyright (c) PaddlePaddle Authors. Licensed under the Apache License, Version 2.0 — the full text follows
+and is at http://www.apache.org/licenses/LICENSE-2.0
 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/

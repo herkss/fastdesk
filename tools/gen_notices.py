@@ -62,7 +62,7 @@ tp = os.path.join(d, "ThirdPartyNotices.txt")
 if os.path.exists(tp):
     out.append("\n--- ONNX Runtime third-party notices ---\n")
     out.append(read(tp))
-section("RapidOrientation document orientation model (PaddlePaddle PP-LCNet, ONNX) — Apache-2.0 (Assets/orientation)")
+section("PaddlePaddle PP-LCNet_x1_0_doc_ori document orientation model (ONNX) — Apache-2.0 (Assets/orientation)")
 out.append(read(os.path.join(os.path.dirname(__file__), "..", "ui", "FastDesk.UI", "Assets", "orientation", "NOTICE.txt")))
 out.append(read(os.path.join(os.path.dirname(__file__), "..", "ui", "FastDesk.UI", "Assets", "anchor", "engine", "LICENSE-pdfjs.txt")))
 

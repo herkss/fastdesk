@@ -9,23 +9,24 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 namespace FastDesk.UI.Services;
 
 /// <summary>
-/// 바로 세우기 for pages without a text layer: a small document-orientation classifier
-/// (PaddlePaddle PP-LCNet, ONNX from RapidOrientation, Apache-2.0) that looks at the whole page and
-/// says whether it is turned 0 / 90 / 180 / 270° — no reading, so it works on Japanese without the
-/// Japanese OCR pack and on pages with little text.
+/// 바로 세우기 for pages without a text layer: PaddlePaddle's document-orientation classifier
+/// (PP-LCNet_x1_0_doc_ori, 2025, Apache-2.0; converted to ONNX with paddle2onnx) that looks at the
+/// whole page and says whether it is turned 0 / 90 / 180 / 270° clockwise — no reading, so it works on
+/// Japanese without the Japanese OCR pack and on pages with little text.
 ///
 /// Each page is shown to it in all four turns and at three places along its length and the votes
-/// are added up (tested 2026-12-25 on 123 pages × 4 turns: documents 95 % right, CAD drawings ~80 %;
-/// at a confidence of 3× over the runner-up 37 of 39 documents were decided and none wrongly).
-/// Below that the model's pick needs OCR to agree; otherwise the page waits in 바로 세우기 확인.
+/// are added up. Tested 2026-12-25: the user's failing Japanese forms 10 / 10 (an older model got one
+/// of them wrong at 3.4×); on 123 other pages × 2 turns documents 74 / 78 right and, at 2× confidence
+/// over the runner-up, none turned wrongly. Below that the model's pick needs OCR to agree;
+/// otherwise the page waits in 바로 세우기 확인.
 /// </summary>
 public static class OrientationModel
 {
     private const int Size = 224, Short = 256;
-    /// <summary>Turned on the model alone at this confidence (0 wrong on 123 test pages); below it the
-    /// model's pick counts only when OCR, read on its own, comes to the same answer.</summary>
-    public const double Sure = 3.0;
-    public const double Hint = 1.3;
+    /// <summary>Turned on the model alone at this confidence (no document turned wrongly in the tests);
+    /// below it the model's pick counts only when OCR, read on its own, comes to the same answer.</summary>
+    public const double Sure = 2.0;
+    public const double Hint = 1.2;
     private static readonly float[] Mean = { 0.485f, 0.456f, 0.406f }, Std = { 0.229f, 0.224f, 0.225f };
     private static InferenceSession? _session;
     private static bool _failed;
@@ -35,7 +36,7 @@ public static class OrientationModel
         if (_session is not null || _failed) return _session;
         try
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "orientation", "rapid_orientation.onnx");
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "orientation", "doc_ori.onnx");
             _session = new InferenceSession(path);
         }
         catch (Exception) { _failed = true; }

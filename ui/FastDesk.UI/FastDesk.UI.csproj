@@ -53,7 +53,7 @@
     </Content>
   </ItemGroup>
 
-  <!-- 바로 세우기: page orientation classifier (PaddlePaddle PP-LCNet via RapidOrientation, Apache-2.0) -->
+  <!-- 바로 세우기: page orientation classifier (PaddlePaddle PP-LCNet_x1_0_doc_ori, ONNX, Apache-2.0) -->
   <ItemGroup>
     <Content Include="Assets\orientation\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

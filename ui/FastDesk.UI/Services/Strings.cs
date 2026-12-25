@@ -160,6 +160,7 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["켜면 문서를 풀거나 분할할 때 내용이 바로 보이도록 페이지를 자동으로 돌립니다. 끄면 그대로 풀기·분할만 합니다."] = ["On: unbinding or splitting turns pages so their content reads upright. Off: they are just unbound / split as they are.", "オン: 束の解除・分割時に内容が正しく見えるようページを自動で回転します。オフ: そのまま解除・分割します。", "Activado: al desagrupar o dividir, las páginas se enderezan. Desactivado: solo se desagrupa o divide.", "开启：解除或拆分时自动旋转页面使内容正向。关闭：仅按原样解除或拆分。"],
         ["페이지 모양으로 방향을 확인하는 중… ({0} / {1})"] = ["Checking page direction from its look… ({0} / {1})", "ページの見た目から向きを確認中… ({0} / {1})", "Comprobando la orientación por el aspecto de la página… ({0} / {1})", "正在根据页面外观判断方向…（{0} / {1}）"],
         ["바로 세우기 확인"] = ["Upright check", "正しい向きの確認", "Comprobar orientación", "摆正确认"],
         ["{0}장은 방향을 판단하지 못했습니다 (주황 테두리) — 눌러서 바로 세워 주세요"] = ["{0} pages could not be judged (orange frame) — click them to turn them upright", "{0} 枚は向きを判断できませんでした (オレンジ枠) — クリックして正しい向きにしてください", "No se pudo determinar la orientación de {0} páginas (marco naranja): haga clic para enderezarlas", "有 {0} 张无法判断方向（橙色边框）— 请点击摆正"],
