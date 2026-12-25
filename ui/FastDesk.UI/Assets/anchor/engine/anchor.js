@@ -32,7 +32,9 @@
     tc.items.forEach(function (it) {
       if (!it.str || !it.str.trim()) return;
       var t = pdfjs.Util.transform(vp.transform, it.transform);
-      if (Math.abs(t[1]) > 1e-3 || Math.abs(t[2]) > 1e-3 || t[0] <= 0) return; // 縦書き・回転は 使わない
+      // 縦書き・回転は 使わない。ほんの 少し 傾いた 文字 (0.5° 未満) は 横書き: S図 構造図 Part1 -4 の 通り芯
+      // 「Y0」「Y1」 だけ 0.1° 傾いて いて、範囲が Y2 から に なり 下が 切れた (2026-12-25 利用者の 指摘)
+      if (t[0] <= 0 || Math.abs(t[1]) > 0.01 * t[0] || Math.abs(t[2]) > 0.01 * Math.abs(t[3])) return;
       var size = Math.abs(t[3]);
       var w = it.width * (vp.scale || 1);
       out.push({ t: nf(it.str), x0: t[4], x1: t[4] + w, y0: t[5] - 0.9 * size, y1: t[5] + 0.2 * size, base: t[5], size: size });
