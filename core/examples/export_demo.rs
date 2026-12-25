@@ -137,6 +137,7 @@ fn main() {
             date: Some("2026-12-20".into()),
             color: "#e53935ff".into(),
             image_blob: None,
+            angle: 0.0,
         },
     );
     add(
@@ -151,6 +152,7 @@ fn main() {
             date: None,
             color: "#1565c0ff".into(),
             image_blob: None,
+            angle: 0.0,
         },
     );
     db.set_page_numbering(
