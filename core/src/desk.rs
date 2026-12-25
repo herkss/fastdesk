@@ -143,6 +143,10 @@ pub struct ImportOptions {
     /// Not an undoable step (documents received from collaborators).
     #[serde(skip)]
     pub untracked: bool,
+    /// Turn pages upright by their text direction while the document is created (print jobs, while
+    /// the 바로 세우기 switch is on) — it appears on the desk already upright.
+    #[serde(default)]
+    pub upright: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -409,6 +413,14 @@ impl Desk {
                 height: *h,
             })
             .collect();
+        // read before the desk is locked: the clockwise turn that makes each page read upright
+        let turns: Vec<Option<i32>> = if opts.upright && probe.kind == SourceKind::Pdf {
+            (0..pages.len() as u32)
+                .map(|i| pdf_engine::upright_turn(bytes, i).ok().flatten())
+                .collect()
+        } else {
+            vec![]
+        };
         let (doc, folder, page_rows) = {
             let mut db = self.db.lock();
             db.register_blob(
@@ -430,6 +442,16 @@ impl Desk {
             };
             if !opts.tags.is_empty() {
                 db.tag_quiet(&[doc], &opts.tags)?;
+            }
+            if turns.iter().any(|t| t.is_some_and(|t| t != 0)) {
+                let rows = db.pages(doc)?;
+                let set: Vec<(Id, i32)> = rows
+                    .iter()
+                    .zip(&turns)
+                    .filter_map(|(p, t)| t.filter(|t| *t != 0).map(|t| (p.id, t)))
+                    .collect();
+                // part of adding the document (its undo removes the document altogether)
+                db.untracked(|db| db.set_rotations("Turn upright", &set))?;
             }
             (doc, folder, db.pages(doc)?)
         };
@@ -473,6 +495,7 @@ impl Desk {
             pos: None,
             source: Some("scan".into()),
             untracked: false,
+            upright: false,
         };
         let first = self.import_file(&files[0], &opts)?;
         if files.len() > 1 {

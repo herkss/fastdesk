@@ -230,6 +230,8 @@ fn import_spool(d: &Desk, p: &Path) -> Result<()> {
         pos: None,
         source: Some("printer".into()),
         untracked: false,
+        // the 바로 세우기 switch (on unless turned off): printouts arrive upright
+        upright: d.db.lock().setting("desk.auto_upright")?.as_deref() != Some("0"),
     };
     // Every print job stays its own document — never merged into an earlier one (a stale
     // `printer.auto_bind` from older versions is ignored).
@@ -273,6 +275,7 @@ fn import_watched(d: &Desk, p: &Path, cfg: &WatchCfg, size: u64, mtime: i64) -> 
         pos: None,
         source: Some("watch".into()),
         untracked: false,
+        upright: false,
     };
     let doc = d.import_file(p, &opts)?;
     d.db.lock().mark_imported(&key, size, mtime, doc)?;

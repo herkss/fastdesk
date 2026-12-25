@@ -159,6 +159,7 @@ public partial class MainWindow : Window
                             ? tf.Kind switch { "workspace" => L.T("작업 공간"), "inbox" => L.T("수신함"), _ => tf.Name } : "";
                         Status(L.F("인쇄 도착: {0} → {1} ({2:0} ms)", e.Name, where, e.ElapsedMs));
                         FlashTaskbar();
+                        if (e.DocId is long printed) UprightPrintout(printed);
                         // show it on the canvas even when another folder or view is open (e.g. printed
                         // from the anchor count window)
                         if (_remote is null && e.FolderId is long pf && !(_view == ViewKind.Folder && _folderId == pf))

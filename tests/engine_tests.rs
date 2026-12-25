@@ -1603,3 +1603,34 @@ fn a_document_prints_onto_other_paper_scaled_and_upright() {
     let back = desk.db.lock().pages(a4).unwrap();
     assert_eq!(size(&back[0]), (595.0, 842.0));
 }
+
+#[test]
+fn a_printout_arrives_upright_when_asked() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let pdf = pdf_engine::sample_pdf(&[A4, A4], "Upright direction test", None, 90).unwrap();
+    let up = desk
+        .import_bytes(
+            &pdf,
+            "job.pdf",
+            &ImportOptions {
+                upright: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let pages = desk.db.lock().pages(up).unwrap();
+    assert_eq!(
+        (pages[0].rotation, pages[1].rotation),
+        (270, 0),
+        "turned while created"
+    );
+    // one undo removes the printout altogether
+    desk.db.lock().undo().unwrap();
+    assert!(desk.db.lock().document(up).is_err());
+    // without the switch the page stays as printed
+    let plain = desk
+        .import_bytes(&pdf, "job.pdf", &ImportOptions::default())
+        .unwrap();
+    assert_eq!(desk.db.lock().pages(plain).unwrap()[0].rotation, 0);
+}

@@ -404,32 +404,53 @@ public sealed class PageCanvas : SKElement
 
     /// <summary>
     /// The selected box with the dragged handle moved to the mouse: it grows or shrinks only in the
-    /// direction it is pulled (the opposite side stays). With Ctrl held it changes symmetrically —
-    /// the opposite side moves the same amount the other way, the centre stays (2026-12-25 利用者の要望).
-    /// Every box keeps at least a few points.
+    /// direction it is pulled (the opposite side stays). With Ctrl held the proportions are kept
+    /// (2026-12-25 利用者の要望): a corner scales from the opposite corner, a side scales the other
+    /// direction by the same factor around the box's middle. Every box keeps at least a few points.
     /// </summary>
     private Annotation? Resized(Annotation a)
     {
         if (!Resizable(a)) return null;
-        double x0 = a.X!.Value, y0 = a.Y!.Value, x1 = x0 + a.W!.Value, y1 = y0 + a.H!.Value;
+        double ox0 = a.X!.Value, oy0 = a.Y!.Value, ow = a.W!.Value, oh = a.H!.Value;
+        double x0 = ox0, y0 = oy0, x1 = ox0 + ow, y1 = oy0 + oh;
         double dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
-        bool sym = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        bool keep = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         bool left = _handle is 0 or 3 or 7, right = _handle is 1 or 2 or 5;
         bool top = _handle is 0 or 1 or 4, bottom = _handle is 2 or 3 or 6;
-        if (left) { x0 += dx; if (sym) x1 -= dx; }
-        if (right) { x1 += dx; if (sym) x0 -= dx; }
-        if (top) { y0 += dy; if (sym) y1 -= dy; }
-        if (bottom) { y1 += dy; if (sym) y0 -= dy; }
+        if (left) x0 += dx;
+        if (right) x1 += dx;
+        if (top) y0 += dy;
+        if (bottom) y1 += dy;
         const double min = 4;
-        if (x1 - x0 < min)
+        if (keep)
         {
-            double cx = sym ? (a.X!.Value * 2 + a.W!.Value) / 2 : left ? x1 - min / 2 : x0 + min / 2;
-            x0 = cx - min / 2; x1 = cx + min / 2;
+            // scale factor from the dragged side(s); the larger change wins on a corner
+            double sx = (x1 - x0) / ow, sy = (y1 - y0) / oh;
+            double k = _handle < 4 ? (Math.Abs(sx - 1) >= Math.Abs(sy - 1) ? sx : sy) : (left || right ? sx : sy);
+            k = Math.Max(k, min / Math.Min(ow, oh));
+            double w = ow * k, h = oh * k;
+            if (_handle < 4)
+            {
+                // the opposite corner stays
+                if (left) x0 = ox0 + ow - w; else x0 = ox0;
+                if (top) y0 = oy0 + oh - h; else y0 = oy0;
+            }
+            else if (left || right)
+            {
+                x0 = left ? ox0 + ow - w : ox0;
+                y0 = oy0 + (oh - h) / 2; // grows evenly up and down
+            }
+            else
+            {
+                y0 = top ? oy0 + oh - h : oy0;
+                x0 = ox0 + (ow - w) / 2; // grows evenly left and right
+            }
+            x1 = x0 + w; y1 = y0 + h;
         }
-        if (y1 - y0 < min)
+        else
         {
-            double cy = sym ? (a.Y!.Value * 2 + a.H!.Value) / 2 : top ? y1 - min / 2 : y0 + min / 2;
-            y0 = cy - min / 2; y1 = cy + min / 2;
+            if (x1 - x0 < min) { if (left) x0 = x1 - min; else x1 = x0 + min; }
+            if (y1 - y0 < min) { if (top) y0 = y1 - min; else y1 = y0 + min; }
         }
         var m = a.ToPayload();
         m.Id = a.Id;

@@ -38,6 +38,30 @@ public partial class MainWindow
                   : L.T("자동 바로 세우기를 껐습니다 — 필요할 때 카드 우클릭 → 내용 바로 세우기를 쓰세요."));
     }
 
+    /// <summary>
+    /// A printout that arrived without a text layer (a picture-only print job): the core could not tell
+    /// its direction from text while importing, so the orientation model turns it quietly — no windows;
+    /// pages it is not sure about are left as printed. Only while the 바로 세우기 switch is on.
+    /// </summary>
+    private async void UprightPrintout(long docId)
+    {
+        if (!AutoUpright || !OrientationModel.Available) return;
+        try
+        {
+            var r = await _core.CallAsync<UprightResult>("pages.upright", new { ids = new[] { docId } });
+            if (r.Unknown.Count == 0) return;
+            var pages = _core.Pages(docId).Where(p => r.Unknown.Contains(p.Id)).ToList();
+            var set = (await OrientationModel.DetectAsync(_core, pages))
+                .Where(f => f.Confidence >= OrientationModel.Sure && pages.First(p => p.Id == f.Page).Rotation % 360 != f.Turn)
+                .Select(f => new object[] { f.Page, f.Turn }).ToList();
+            if (set.Count == 0) return;
+            await _core.DoAsync("pages.set_rotations", new { items = set });
+            ReloadDocs();
+            Status(L.F("인쇄물을 바로 세웠습니다 ({0}장)", set.Count));
+        }
+        catch (Exception) { /* left as printed */ }
+    }
+
     /// <summary>Card menu → 내용 바로 세우기: the same check on demand.</summary>
     private void Upright_Click(object s, RoutedEventArgs e) => TurnUpright(SelectedIds(), always: true);
 

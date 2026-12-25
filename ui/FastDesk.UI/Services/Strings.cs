@@ -160,6 +160,7 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["인쇄물을 바로 세웠습니다 ({0}장)"] = ["Printout turned upright ({0} pages)", "印刷物を正しい向きにしました ({0} 枚)", "Impresión enderezada ({0} páginas)", "已摆正打印内容（{0} 页）"],
         ["켜면 문서를 풀거나 분할할 때 내용이 바로 보이도록 페이지를 자동으로 돌립니다. 끄면 그대로 풀기·분할만 합니다."] = ["On: unbinding or splitting turns pages so their content reads upright. Off: they are just unbound / split as they are.", "オン: 束の解除・分割時に内容が正しく見えるようページを自動で回転します。オフ: そのまま解除・分割します。", "Activado: al desagrupar o dividir, las páginas se enderezan. Desactivado: solo se desagrupa o divide.", "开启：解除或拆分时自动旋转页面使内容正向。关闭：仅按原样解除或拆分。"],
         ["페이지 모양으로 방향을 확인하는 중… ({0} / {1})"] = ["Checking page direction from its look… ({0} / {1})", "ページの見た目から向きを確認中… ({0} / {1})", "Comprobando la orientación por el aspecto de la página… ({0} / {1})", "正在根据页面外观判断方向…（{0} / {1}）"],
         ["바로 세우기 확인"] = ["Upright check", "正しい向きの確認", "Comprobar orientación", "摆正确认"],
@@ -179,7 +180,7 @@ public static partial class L
         ["A4 ↔ A3 처럼 다른 용지에 맞춰 복사본을 캔버스에 인쇄 (용지는 설정 → 일반에서)"] = ["Print a copy fitted to the other paper (like A4 ↔ A3) on the canvas (papers in Settings → General)", "A4 ↔ A3 のように別の用紙に合わせたコピーをキャンバスに印刷 (用紙は 設定 → 一般)", "Imprimir en el lienzo una copia ajustada al otro papel (como A4 ↔ A3; papeles en Configuración → General)", "将适配另一纸张（如 A4 ↔ A3）的副本打印到画布上（纸张在 设置 → 常规 中设置）"],
         ["(카드 우클릭 메뉴의 용지 바꾸기)"] = ["(Change paper in the card menu)", "(カードの右クリック メニューの用紙変更)", "(Cambiar papel en el menú de la tarjeta)", "（卡片右键菜单中的更换纸张）"],
         ["그림 속성"] = ["Picture properties", "画像のプロパティ", "Propiedades de la imagen", "图片属性"],
-        ["붙여넣었습니다 — 끌어서 옮기고, 모서리·변의 네모 손잡이를 끌면 그 방향으로 크기가 바뀝니다 (Ctrl+끌기: 대칭)"] = ["Pasted — drag to move; drag the square handles on its corners and sides to resize in that direction (Ctrl+drag: symmetric)", "貼り付けました — ドラッグで移動、角と辺の四角いハンドルを引っ張るとその方向に大きさが変わります (Ctrl+ドラッグ: 対称)", "Pegado: arrástrelo para moverlo; arrastre los tiradores de esquinas y lados para cambiar el tamaño hacia ese lado (Ctrl+arrastrar: simétrico)", "已粘贴 — 拖动可移动；拖动角和边上的方形手柄即向该方向调整大小（Ctrl+拖动：对称）"],
+        ["붙여넣었습니다 — 끌어서 옮기고, 모서리·변의 네모 손잡이를 끌면 그 방향으로 크기가 바뀝니다 (Ctrl+끌기: 비율 유지)"] = ["Pasted — drag to move; drag the square handles on its corners and sides to resize in that direction (Ctrl+drag: keep proportions)", "貼り付けました — ドラッグで移動、角と辺の四角いハンドルを引っ張るとその方向に大きさが変わります (Ctrl+ドラッグ: 比率を保つ)", "Pegado: arrástrelo para moverlo; arrastre los tiradores para cambiar el tamaño hacia ese lado (Ctrl+arrastrar: mantener proporciones)", "已粘贴 — 拖动可移动；拖动角和边上的方形手柄即向该方向调整大小（Ctrl+拖动：保持比例）"],
         ["자동 바로 세우기"] = ["Auto upright", "自動で正しい向き", "Enderezar auto.", "自动摆正"],
         ["풀기·분할 때 자동 바로 세우기 켜기 / 끄기 (설정 → 일반 → 바로 세우기와 같음)"] = ["Turn pages upright automatically when unbinding / splitting — on / off (same as Settings → General → Upright)", "束の解除・分割時に自動で正しい向きにする オン / オフ (設定 → 一般 → 正しい向き と同じ)", "Enderezar al desagrupar / dividir: activar / desactivar (igual que Configuración → General → Enderezar)", "解除 / 拆分时自动摆正 开 / 关（与 设置 → 常规 → 自动摆正 相同）"],
         ["자동 바로 세우기: 켬"] = ["Auto upright: on", "自動で正しい向き: オン", "Enderezar auto.: sí", "自动摆正：开"],
