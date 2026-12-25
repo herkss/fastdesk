@@ -279,6 +279,7 @@ fn annotations_do_not_touch_source_and_export_matches() {
                 text_color: None,
                 size: None,
                 border: None,
+                angle: 0.0,
             },
         )
         .unwrap();
@@ -311,6 +312,7 @@ fn annotations_do_not_touch_source_and_export_matches() {
                 color: "#000000ff".into(),
                 background: None,
                 border: None,
+                angle: 0.0,
             },
         )
         .unwrap();
@@ -560,6 +562,7 @@ fn fdesk_package_roundtrip_and_zip_compat() {
                 text_color: None,
                 size: None,
                 border: None,
+                angle: 0.0,
             },
         )
         .unwrap();
@@ -1770,4 +1773,84 @@ fn a_turned_stamp_prints_turned() {
     );
     let (w3, h3, ..) = red_box(45.0);
     assert!(w3 < w && h3 > h * 2, "45° in between: {w3}×{h3}");
+}
+
+#[test]
+fn turned_text_and_chosen_fonts_print() {
+    require_pdfium!();
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let pdf = pdf_engine::sample_pdf(&[A4], "Text", None, 0).unwrap();
+    let doc = desk
+        .import_bytes(&pdf, "text.pdf", &ImportOptions::default())
+        .unwrap();
+    let page = desk.db.lock().pages(doc).unwrap()[0].id;
+    // a red box behind turned text: it stands up
+    let id = desk
+        .db
+        .lock()
+        .add_annotation(
+            page,
+            &AnnotationKind::Text {
+                x: 200.0,
+                y: 100.0,
+                w: 160.0,
+                h: 40.0,
+                text: "Turned".into(),
+                font: None,
+                size: 12.0,
+                color: "#000000ff".into(),
+                background: Some("#ff0000ff".into()),
+                border: None,
+                angle: 90.0,
+            },
+        )
+        .unwrap();
+    let png = dir.path().join("t.png");
+    desk.render_page_png_annotated(page, 72.0, &png).unwrap();
+    let img = image::open(&png).unwrap().to_rgba8();
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for (x, y, p) in img.enumerate_pixels() {
+        if p[0] > 200 && p[1] < 80 && p[2] < 80 {
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+        }
+    }
+    assert!(
+        y1 - y0 > 3 * (x1 - x0),
+        "turned 90°: {}×{}",
+        x1 - x0,
+        y1 - y0
+    );
+    desk.db.lock().delete_annotations(&[id]).unwrap();
+    // a chosen font is embedded (found by family name in the font folder)
+    if std::path::Path::new("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf").exists() {
+        std::env::set_var("FASTDESK_FONT_DIR", "/usr/share/fonts/truetype/dejavu");
+        desk.db
+            .lock()
+            .add_annotation(
+                page,
+                &AnnotationKind::Text {
+                    x: 100.0,
+                    y: 100.0,
+                    w: 200.0,
+                    h: 30.0,
+                    text: "Serif text".into(),
+                    font: Some("DejaVu Serif".into()),
+                    size: 14.0,
+                    color: "#000000ff".into(),
+                    background: None,
+                    border: None,
+                    angle: 0.0,
+                },
+            )
+            .unwrap();
+        let out = dir.path().join("font.pdf");
+        desk.export_pdf(&[doc], &out, AnnotationMode::Flatten)
+            .unwrap();
+        let bytes = std::fs::read(&out).unwrap();
+        assert!(
+            bytes.windows(11).any(|w| w == b"DejaVuSerif"),
+            "the chosen font is embedded"
+        );
+    }
 }

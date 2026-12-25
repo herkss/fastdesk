@@ -38,6 +38,7 @@ fn main() {
             text_color: None,
             size: None,
             border: None,
+            angle: 0.0,
         },
     );
     add(
@@ -54,6 +55,7 @@ fn main() {
             text_color: None,
             size: None,
             border: None,
+            angle: 0.0,
         },
     );
     add(
@@ -82,6 +84,7 @@ fn main() {
             color: "#1a237eff".into(),
             background: Some("#e3f2fdff".into()),
             border: None,
+            angle: 0.0,
         },
     );
     add(

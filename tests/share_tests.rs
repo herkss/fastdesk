@@ -54,6 +54,7 @@ fn add_doc(d: &Desk, name: &str) -> Id {
                 color: "#000000".into(),
                 background: None,
                 border: None,
+                angle: 0.0,
             },
         )
         .unwrap();

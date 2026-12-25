@@ -574,6 +574,8 @@ enum Prim {
         text: String,
         size: f64,
         color: String,
+        /// Font family chosen for the text (installed on this PC); None = the standard fonts.
+        font: Option<String>,
     },
     Image {
         rect: Rect,
@@ -871,7 +873,15 @@ pub fn wrap_text(text: &str, size: f64, max_w: f64) -> Vec<String> {
     lines
 }
 
-fn text_block(prims: &mut Vec<Prim>, r: &Rect, text: &str, size: f64, color: &str, pad: f64) {
+fn text_block(
+    prims: &mut Vec<Prim>,
+    r: &Rect,
+    text: &str,
+    size: f64,
+    color: &str,
+    pad: f64,
+    font: Option<&str>,
+) {
     let lh = size * 1.25;
     for (i, line) in wrap_text(text, size, (r.w - 2.0 * pad).max(size))
         .into_iter()
@@ -888,6 +898,7 @@ fn text_block(prims: &mut Vec<Prim>, r: &Rect, text: &str, size: f64, color: &st
                 text: line,
                 size,
                 color: color.into(),
+                font: font.map(str::to_string),
             });
         }
     }
@@ -925,6 +936,7 @@ fn annotation_prims(
             text_color,
             size,
             border,
+            ..
         } => {
             let r = if *collapsed {
                 Rect {
@@ -950,7 +962,7 @@ fn annotation_prims(
             shape_prims(&mut p, outline, &border, 0.5, Some(color), None, false);
             if !*collapsed {
                 let tc = text_color.clone().unwrap_or_else(|| "#212121ff".into());
-                text_block(&mut p, &r, text, size.unwrap_or(9.0), &tc, 4.0);
+                text_block(&mut p, &r, text, size.unwrap_or(9.0), &tc, 4.0, None);
             }
         }
         AnnotationKind::Highlight {
@@ -983,6 +995,7 @@ fn annotation_prims(
             color,
             background,
             border,
+            font,
             ..
         } => {
             let r = Rect {
@@ -1003,7 +1016,7 @@ fn annotation_prims(
                     false,
                 );
             }
-            text_block(&mut p, &r, text, *size, color, 2.0);
+            text_block(&mut p, &r, text, *size, color, 2.0, font.as_deref());
         }
         AnnotationKind::Rect {
             x,
@@ -1111,11 +1124,20 @@ fn annotation_prims(
                 h: *h,
             };
             if *style == StampStyle::Image {
-                if let Some(img) = image_blob
+                if let Some(mut img) = image_blob
                     .as_deref()
                     .and_then(stamp_image)
                     .and_then(|b| image::load_from_memory(&b).ok())
                 {
+                    // 투명도 of a picture stamp / pasted picture = the alpha of its colour
+                    let (_, _, _, alpha) = parse_color(color);
+                    if alpha < 255 {
+                        let mut rgba = img.to_rgba8();
+                        for px in rgba.pixels_mut() {
+                            px[3] = ((px[3] as u16 * alpha as u16) / 255) as u8;
+                        }
+                        img = DynamicImage::ImageRgba8(rgba);
+                    }
                     p.push(Prim::Image {
                         rect: r,
                         image: img,
@@ -1160,6 +1182,7 @@ fn annotation_prims(
                         text: l.to_string(),
                         size,
                         color: color.clone(),
+                        font: None,
                     });
                 }
             }
@@ -1287,17 +1310,80 @@ fn load_unicode_font(
     Some((token, map))
 }
 
-/// Helvetica for ASCII plus embedded Unicode TrueType fonts for everything else.
+/// Installed font files by family name (lower case), found once: Windows' font folders (machine and
+/// user), or `FASTDESK_FONT_DIR`. Collections (.ttc) are left out — they cannot be embedded as-is.
+fn font_files() -> &'static std::collections::HashMap<String, PathBuf> {
+    static FILES: std::sync::OnceLock<std::collections::HashMap<String, PathBuf>> =
+        std::sync::OnceLock::new();
+    FILES.get_or_init(|| {
+        let mut dirs: Vec<PathBuf> = vec![];
+        if let Ok(d) = std::env::var("FASTDESK_FONT_DIR") {
+            dirs.push(d.into());
+        }
+        if let Ok(w) = std::env::var("WINDIR") {
+            dirs.push(Path::new(&w).join("Fonts"));
+        }
+        if let Ok(l) = std::env::var("LOCALAPPDATA") {
+            dirs.push(
+                Path::new(&l)
+                    .join("Microsoft")
+                    .join("Windows")
+                    .join("Fonts"),
+            );
+        }
+        let mut map = std::collections::HashMap::new();
+        for d in dirs {
+            let Ok(rd) = std::fs::read_dir(&d) else {
+                continue;
+            };
+            for e in rd.flatten() {
+                let p = e.path();
+                let ext = p
+                    .extension()
+                    .and_then(|x| x.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                if ext != "ttf" && ext != "otf" {
+                    continue;
+                }
+                let Ok(bytes) = std::fs::read(&p) else {
+                    continue;
+                };
+                let Ok(face) = ttf_parser::Face::parse(&bytes, 0) else {
+                    continue;
+                };
+                for n in face.names() {
+                    // 1 = family, 16 = typographic family, 4 = full name
+                    if matches!(n.name_id, 1 | 4 | 16) {
+                        if let Some(s) = n.to_string() {
+                            map.entry(s.to_lowercase()).or_insert_with(|| p.clone());
+                        }
+                    }
+                }
+            }
+        }
+        map
+    })
+}
+
+/// Helvetica for ASCII plus embedded Unicode TrueType fonts for everything else, and the fonts
+/// chosen for text annotations (by family name).
 struct FontSet {
     helvetica: PdfFontToken,
     /// (font, CID→GID map) in fallback order.
     unicode: Vec<(PdfFontToken, Vec<u8>)>,
+    /// Chosen fonts: (family lower case, font, CID→GID map).
+    named: Vec<(String, PdfFontToken, Vec<u8>)>,
 }
 
 impl FontSet {
     fn load(doc: &mut PdfDocument<'static>, need_unicode: bool) -> Self {
+        Self::load_with(doc, need_unicode, &[])
+    }
+
+    fn load_with(doc: &mut PdfDocument<'static>, need_unicode: bool, families: &[String]) -> Self {
         let helvetica = doc.fonts_mut().helvetica();
-        let unicode = if need_unicode {
+        let unicode = if need_unicode || !families.is_empty() {
             load_font_candidates()
                 .iter()
                 .filter_map(|b| load_unicode_font(doc, b))
@@ -1305,7 +1391,52 @@ impl FontSet {
         } else {
             vec![]
         };
-        Self { helvetica, unicode }
+        let mut named = vec![];
+        for f in families {
+            let key = f.to_lowercase();
+            if named.iter().any(|(k, _, _): &(String, _, _)| *k == key) {
+                continue;
+            }
+            if let Some(bytes) = font_files().get(&key).and_then(|p| std::fs::read(p).ok()) {
+                if let Some((t, m)) = load_unicode_font(doc, &bytes) {
+                    named.push((key, t, m));
+                }
+            }
+        }
+        Self {
+            helvetica,
+            unicode,
+            named,
+        }
+    }
+
+    /// Runs for text set in a chosen font: its own glyphs where it has them, the standard
+    /// fonts for the rest.
+    fn runs_in(&self, text: &str, family: Option<&str>) -> Vec<(PdfFontToken, String)> {
+        let Some((_, tok, map)) = family.and_then(|f| {
+            let k = f.to_lowercase();
+            self.named.iter().find(|(n, _, _)| *n == k)
+        }) else {
+            return self.runs(text);
+        };
+        let has = |c: char| {
+            let cp = c as usize;
+            cp < 0x10000 && (map[cp * 2] != 0 || map[cp * 2 + 1] != 0)
+        };
+        let mut out: Vec<(Option<PdfFontToken>, String)> = vec![];
+        for c in text.chars() {
+            let t = if c == ' ' || has(c) { Some(*tok) } else { None };
+            match out.last_mut() {
+                Some((lt, s)) if *lt == t => s.push(c),
+                _ => out.push((t, c.to_string())),
+            }
+        }
+        out.into_iter()
+            .flat_map(|(t, s)| match t {
+                Some(t) => vec![(t, s)],
+                None => self.runs(&s),
+            })
+            .collect()
     }
 
     fn font_index(&self, c: char) -> usize {
@@ -1424,10 +1555,11 @@ impl<'d> Emitter<'d> {
                 text,
                 size,
                 color,
+                font,
             } => {
                 let mut objs = vec![];
                 let mut adv = 0.0;
-                for (font, run) in self.fonts.runs(text) {
+                for (font, run) in self.fonts.runs_in(text, font.as_deref()) {
                     let trailing = run.len() - run.trim_end_matches(' ').len();
                     if run.trim().is_empty() {
                         adv += trailing as f64 * size * 0.278;
@@ -1506,7 +1638,16 @@ pub fn export_pdf(pages: &[ExportPage], mode: AnnotationMode) -> Result<Vec<u8>>
                 .iter()
                 .any(|a| prims_need_unicode(&annotation_prims(&a.kind, &|_| None)))
     });
-    let fonts = FontSet::load(&mut out, need_unicode);
+    // fonts chosen for text annotations
+    let families: Vec<String> = pages
+        .iter()
+        .flat_map(|ep| ep.annotations.iter())
+        .filter_map(|a| match &a.kind {
+            AnnotationKind::Text { font: Some(f), .. } if !f.is_empty() => Some(f.clone()),
+            _ => None,
+        })
+        .collect();
+    let fonts = FontSet::load_with(&mut out, need_unicode, &families);
     // Keep loaded sources alive for the whole export (PDFium copies objects lazily).
     let mut sources: Vec<(usize, PdfDocument<'static>)> = vec![];
 
@@ -1562,12 +1703,10 @@ pub fn export_pdf(pages: &[ExportPage], mode: AnnotationMode) -> Result<Vec<u8>>
             let prims = annotation_prims(&an.kind, ep.stamp_image);
             // a turned stamp: drawn through a turned mapping, always burned in (a PDF stamp
             // annotation has no turn of its own)
-            let turned = match &an.kind {
-                AnnotationKind::Stamp {
-                    x, y, w, h, angle, ..
-                } if *angle != 0.0 => Some(src_map.rotated_about(x + w / 2.0, y + h / 2.0, *angle)),
-                _ => None,
-            };
+            let turned = an
+                .kind
+                .turn()
+                .map(|(cx, cy, deg)| src_map.rotated_about(cx, cy, deg));
             let flatten = mode == AnnotationMode::Flatten
                 || turned.is_some()
                 || matches!(an.kind, AnnotationKind::Mask { .. });
@@ -1616,6 +1755,7 @@ pub fn export_pdf(pages: &[ExportPage], mode: AnnotationMode) -> Result<Vec<u8>>
                     text: label.clone(),
                     size: n.font_size,
                     color: n.color.clone(),
+                    font: None,
                 },
                 &final_map,
             )? {
@@ -1847,6 +1987,7 @@ pub fn sample_pdf(
                 text: txt,
                 size: 24.0,
                 color: "#000000ff".into(),
+                font: None,
             },
             &m,
         )? {
@@ -1891,6 +2032,7 @@ mod tests {
                     text: format!("Sideways text line number {line} for direction"),
                     size: 18.0,
                     color: "#000000ff".into(),
+                    font: None,
                 },
                 &m,
             )

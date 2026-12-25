@@ -243,6 +243,9 @@ pub enum AnnotationKind {
         size: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         border: Option<String>,
+        /// Turned this many degrees clockwise about its centre (as shown on the page).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        angle: f64,
     },
     /// Semi-transparent marker; freehand polyline or straight segment.
     Highlight {
@@ -268,6 +271,9 @@ pub enum AnnotationKind {
         background: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         border: Option<String>,
+        /// Turned this many degrees clockwise about its centre (as shown on the page).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        angle: f64,
     },
     Rect {
         x: f64,
@@ -370,6 +376,22 @@ fn line_width() -> f64 {
 }
 
 impl AnnotationKind {
+    /// A box that is turned on the page: (centre x, centre y, degrees clockwise).
+    pub fn turn(&self) -> Option<(f64, f64, f64)> {
+        match self {
+            AnnotationKind::Stamp {
+                x, y, w, h, angle, ..
+            }
+            | AnnotationKind::Text {
+                x, y, w, h, angle, ..
+            }
+            | AnnotationKind::Sticky {
+                x, y, w, h, angle, ..
+            } if *angle != 0.0 => Some((x + w / 2.0, y + h / 2.0, *angle)),
+            _ => None,
+        }
+    }
+
     pub fn kind_name(&self) -> &'static str {
         match self {
             AnnotationKind::Sticky { .. } => "sticky",
