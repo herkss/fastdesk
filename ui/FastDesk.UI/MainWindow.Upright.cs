@@ -56,26 +56,38 @@ public partial class MainWindow
             if (r.Unknown.Count > 0)
             {
                 Status(L.F("페이지 방향 확인 중… ({0}장)", r.Unknown.Count));
-                var check = r.Unknown.Take(60).ToList();
-                var progress = new Progress<int>(n => busy.Message = L.F("스캔 페이지를 읽어 방향을 확인하는 중… ({0} / {1})", n, check.Count));
-                var scan = await WindowsOcr.DetectTurnsAsync(_core, check, progress);
-                var found = scan?.Found;
-                unsureIds = r.Unknown.Where(u => found is null || found.All(f => f.Page != u)).ToList();
-                if (scan is null)
-                {
-                    Status(L.T("이 PC에 Windows OCR 언어가 없어 스캔 페이지의 방향은 판단하지 못했습니다 (설정 → 시간 및 언어 → 언어에서 일본어/한국어 추가)."), error: true);
-                    unsure = r.Unknown.Count;
-                }
-                else
-                {
-                    unsure = r.Unknown.Count - scan.Found.Count;
-                    ocrInfo = L.F("OCR 언어: {0}", string.Join(", ", scan.Languages))
-                        + (scan.Languages.Any(l => l.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) || _core.Status().Ocr ? "" : " — " + L.T("일본어 OCR 엔진이 없어 다른 언어 엔진으로 판단했습니다"))
-                        + (scan.Error is { } err ? " — " + err : "");
-                }
                 var pages = docIds.SelectMany(id => { try { return _core.Pages(id); } catch (CoreException) { return new List<Page>(); } }).ToDictionary(p => p.Id);
-                var set = (found ?? new()).Where(f => pages.TryGetValue(f.Page, out var p) && ((p.Rotation % 360) + 360) % 360 != f.Turn)
-                    .Select(f => new object[] { f.Page, f.Turn }).ToList();
+                var decided = new Dictionary<long, int>();
+                var modelPick = new Dictionary<long, int>(); // less sure: needs OCR to agree
+                // 1) the document-orientation model: looks at the whole page, no reading needed
+                var unknownPages = r.Unknown.Where(pages.ContainsKey).Select(u => pages[u]).ToList();
+                if (OrientationModel.Available && unknownPages.Count > 0)
+                {
+                    var mp = new Progress<int>(n => busy.Message = L.F("페이지 모양으로 방향을 확인하는 중… ({0} / {1})", n, unknownPages.Count));
+                    foreach (var (pid, turn, conf) in await OrientationModel.DetectAsync(_core, unknownPages, mp))
+                        if (conf >= OrientationModel.Sure) decided[pid] = turn;
+                        else if (conf >= OrientationModel.Hint) modelPick[pid] = turn;
+                }
+                // 2) what the model was not sure about: Windows OCR read four ways
+                var check = r.Unknown.Where(u => !decided.ContainsKey(u)).Take(60).ToList();
+                WindowsOcr.TurnScan? scan = null;
+                if (check.Count > 0)
+                {
+                    var progress = new Progress<int>(n => busy.Message = L.F("스캔 페이지를 읽어 방향을 확인하는 중… ({0} / {1})", n, check.Count));
+                    scan = await WindowsOcr.DetectTurnsAsync(_core, check, progress);
+                    // OCR's answer counts unless the model leaned the other way (two signals disagreeing
+                    // = not sure: the page waits in the check window rather than being turned wrongly)
+                    foreach (var f in scan?.Found ?? new())
+                        if (!modelPick.TryGetValue(f.Page, out var mt) || mt == f.Turn) decided[f.Page] = f.Turn;
+                    if (scan is not null)
+                        ocrInfo = L.F("OCR 언어: {0}", string.Join(", ", scan.Languages))
+                            + (scan.Languages.Any(l => l.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) || _core.Status().Ocr ? "" : " — " + L.T("일본어 OCR 엔진이 없어 다른 언어 엔진으로 판단했습니다"))
+                            + (scan.Error is { } err ? " — " + err : "");
+                }
+                unsureIds = r.Unknown.Where(u => !decided.ContainsKey(u)).ToList();
+                unsure = unsureIds.Count;
+                var set = decided.Where(f => pages.TryGetValue(f.Key, out var p) && ((p.Rotation % 360) + 360) % 360 != f.Value)
+                    .Select(f => new object[] { f.Key, f.Value }).ToList();
                 if (set.Count > 0)
                 {
                     await _core.DoAsync("pages.set_rotations", new { items = set });

@@ -33,6 +33,8 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.0" />
     <!-- 앙카 / 스리브 산출: aiwa's pdf.js engine runs in WebView2 (Evergreen runtime) -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <!-- 바로 세우기: document orientation model (Assets/orientation) -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -46,6 +48,14 @@
   <!-- 앙카 / 스리브 산출 screen + aiwa engine (tools/sync-aiwa-anchor.sh), served from the app folder -->
   <ItemGroup>
     <Content Include="Assets\anchor\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!-- 바로 세우기: page orientation classifier (PaddlePaddle PP-LCNet via RapidOrientation, Apache-2.0) -->
+  <ItemGroup>
+    <Content Include="Assets\orientation\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>

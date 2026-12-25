@@ -160,6 +160,7 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["페이지 모양으로 방향을 확인하는 중… ({0} / {1})"] = ["Checking page direction from its look… ({0} / {1})", "ページの見た目から向きを確認中… ({0} / {1})", "Comprobando la orientación por el aspecto de la página… ({0} / {1})", "正在根据页面外观判断方向…（{0} / {1}）"],
         ["바로 세우기 확인"] = ["Upright check", "正しい向きの確認", "Comprobar orientación", "摆正确认"],
         ["{0}장은 방향을 판단하지 못했습니다 (주황 테두리) — 눌러서 바로 세워 주세요"] = ["{0} pages could not be judged (orange frame) — click them to turn them upright", "{0} 枚は向きを判断できませんでした (オレンジ枠) — クリックして正しい向きにしてください", "No se pudo determinar la orientación de {0} páginas (marco naranja): haga clic para enderezarlas", "有 {0} 张无法判断方向（橙色边框）— 请点击摆正"],
         ["자동으로 돌린 페이지를 확인하세요"] = ["Check the pages that were turned automatically", "自動で回転したページを確認してください", "Compruebe las páginas giradas automáticamente", "请确认自动旋转的页面"],

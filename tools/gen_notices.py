@@ -54,6 +54,18 @@ out.append(read(lic) if lic else "Copyright (C) Microsoft Corporation. All right
 section("PDF.js (Mozilla) — Apache-2.0 (Assets/anchor/engine, the aiwa 앙카 / 스리브 counting engine)")
 out.append(read(os.path.join(os.path.dirname(__file__), "..", "ui", "FastDesk.UI", "Assets", "anchor", "engine", "LICENSE-pdfjs.txt")))
 
+# ---------------------------------------------------------------- ONNX Runtime + orientation model (바로 세우기)
+d = sorted(glob.glob(os.path.join(a.nuget, "microsoft.ml.onnxruntime", "*")))[-1]
+section(f"Microsoft.ML.OnnxRuntime {os.path.basename(d)} (NuGet) — MIT")
+out.append(read(os.path.join(d, "LICENSE")))
+tp = os.path.join(d, "ThirdPartyNotices.txt")
+if os.path.exists(tp):
+    out.append("\n--- ONNX Runtime third-party notices ---\n")
+    out.append(read(tp))
+section("RapidOrientation document orientation model (PaddlePaddle PP-LCNet, ONNX) — Apache-2.0 (Assets/orientation)")
+out.append(read(os.path.join(os.path.dirname(__file__), "..", "ui", "FastDesk.UI", "Assets", "orientation", "NOTICE.txt")))
+out.append(read(os.path.join(os.path.dirname(__file__), "..", "ui", "FastDesk.UI", "Assets", "anchor", "engine", "LICENSE-pdfjs.txt")))
+
 # ---------------------------------------------------------------- .NET
 section(".NET runtime and WPF (self-contained) — MIT")
 out.append(read(os.path.join(a.dotnet, "LICENSE.txt")))
