@@ -160,6 +160,16 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["바로 세우기 확인"] = ["Upright check", "正しい向きの確認", "Comprobar orientación", "摆正确认"],
+        ["{0}장은 방향을 판단하지 못했습니다 (주황 테두리) — 눌러서 바로 세워 주세요"] = ["{0} pages could not be judged (orange frame) — click them to turn them upright", "{0} 枚は向きを判断できませんでした (オレンジ枠) — クリックして正しい向きにしてください", "No se pudo determinar la orientación de {0} páginas (marco naranja): haga clic para enderezarlas", "有 {0} 张无法判断方向（橙色边框）— 请点击摆正"],
+        ["자동으로 돌린 페이지를 확인하세요"] = ["Check the pages that were turned automatically", "自動で回転したページを確認してください", "Compruebe las páginas giradas automáticamente", "请确认自动旋转的页面"],
+        ["클릭: 오른쪽으로 90° · 우클릭: 왼쪽으로 90° · 파란 표시 = 자동으로 돌린 페이지 · 주황 테두리 = 판단하지 못한 페이지"] = ["Click: turn 90° right · Right-click: 90° left · blue = turned automatically · orange frame = could not be judged", "クリック: 右へ 90° · 右クリック: 左へ 90° · 青 = 自動で回転 · オレンジ枠 = 判断できなかったページ", "Clic: 90° a la derecha · Clic derecho: 90° a la izquierda · azul = girada automáticamente · marco naranja = sin determinar", "单击：向右 90° · 右键：向左 90° · 蓝色 = 自动旋转 · 橙色边框 = 无法判断"],
+        ["판단하지 못한 페이지만 보기"] = ["Show only pages that could not be judged", "判断できなかったページだけ表示", "Mostrar solo las páginas sin determinar", "只显示无法判断的页面"],
+        ["완료"] = ["Done", "完了", "Listo", "完成"],
+        ["자동으로 돌림"] = ["turned", "自動で回転", "girada", "已自动旋转"],
+        ["판단 못함"] = ["not judged", "判断できず", "sin determinar", "无法判断"],
+        ["그대로"] = ["unchanged", "そのまま", "sin cambios", "未变"],
+        ["바로 세우기를 마쳤습니다 (Ctrl+Z로 한 장씩 되돌리기)"] = ["Pages turned upright (Ctrl+Z undoes one at a time)", "正しい向きにしました (Ctrl+Z で 1 枚ずつ元に戻す)", "Páginas enderezadas (Ctrl+Z deshace una a una)", "已摆正页面（Ctrl+Z 逐张撤销）"],
         ["용지를 바꿀 문서를 선택하세요."] = ["Select documents to change the paper of.", "用紙を変える文書を選択してください。", "Seleccione los documentos para cambiar el papel.", "请选择要更换纸张的文档。"],
         ["용지를 바꾸는 중… ({0}개)"] = ["Changing paper… ({0})", "用紙を変更中… ({0} 件)", "Cambiando el papel… ({0})", "正在更换纸张…（{0} 个）"],
         ["{0} 용지로 바꾼 PDF {1}개를 캔버스에 놓았습니다 — Ctrl+Z로 취소"] = ["Placed {1} PDF(s) on {0} paper on the canvas — Ctrl+Z to undo", "{0} 用紙にした PDF {1} 件をキャンバスに置きました — Ctrl+Z で取り消し", "Se colocaron {1} PDF en papel {0} en el lienzo — Ctrl+Z para deshacer", "已将 {1} 个改为 {0} 纸张的 PDF 放到画布上 — Ctrl+Z 撤销"],

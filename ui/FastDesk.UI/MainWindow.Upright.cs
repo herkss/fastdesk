@@ -42,6 +42,11 @@ public partial class MainWindow
         string ocrInfo = "";
         int turned = 0;
         // the desk stays locked while pages are checked, so nothing changes under the job
+        // rotations before, to show afterwards which pages were turned
+        var before = new Dictionary<long, int>();
+        foreach (var id in docIds)
+            try { foreach (var p in _core.Pages(id)) before[p.Id] = ((p.Rotation % 360) + 360) % 360; } catch (CoreException) { }
+        var unsureIds = new List<long>();
         var busy = new UprightProgressWindow(this) { Message = L.T("페이지 방향을 확인하고 있습니다…") };
         busy.Start();
         try
@@ -55,6 +60,7 @@ public partial class MainWindow
                 var progress = new Progress<int>(n => busy.Message = L.F("스캔 페이지를 읽어 방향을 확인하는 중… ({0} / {1})", n, check.Count));
                 var scan = await WindowsOcr.DetectTurnsAsync(_core, check, progress);
                 var found = scan?.Found;
+                unsureIds = r.Unknown.Where(u => found is null || found.All(f => f.Page != u)).ToList();
                 if (scan is null)
                 {
                     Status(L.T("이 PC에 Windows OCR 언어가 없어 스캔 페이지의 방향은 판단하지 못했습니다 (설정 → 시간 및 언어 → 언어에서 일본어/한국어 추가)."), error: true);
@@ -79,6 +85,17 @@ public partial class MainWindow
         }
         catch (Exception ex) { busy.Finish(); Status(ex.Message, error: true); return; }
         busy.Finish();
+        // 바로 세우기 확인: every page as it now stands; unjudged ones framed — one click puts any right
+        var turnedIds = new List<long>();
+        foreach (var id in docIds)
+            try { foreach (var p in _core.Pages(id)) if (before.TryGetValue(p.Id, out var r0) && r0 != ((p.Rotation % 360) + 360) % 360) turnedIds.Add(p.Id); } catch (CoreException) { }
+        if (turnedIds.Count > 0 || unsureIds.Count > 0)
+        {
+            if (turned > 0) ReloadDocs();
+            var review = new UprightReviewWindow(this, _core, docIds, turnedIds, unsureIds);
+            review.ShowDialog();
+            if (review.Changed) { ReloadDocs(); Status(L.T("바로 세우기를 마쳤습니다 (Ctrl+Z로 한 장씩 되돌리기)")); return; }
+        }
         if (turned == 0)
         {
             if (unsure == 0) Status(L.T("모든 페이지가 이미 바로 보입니다."));
