@@ -402,35 +402,34 @@ public sealed class PageCanvas : SKElement
         };
     }
 
-    /// <summary>The selected box with the dragged handle moved to the mouse. Pictures and stamps keep
-    /// their proportions on a corner (Shift: free); every box keeps at least a few points.</summary>
+    /// <summary>
+    /// The selected box with the dragged handle moved to the mouse: it grows or shrinks only in the
+    /// direction it is pulled (the opposite side stays). With Ctrl held it changes symmetrically —
+    /// the opposite side moves the same amount the other way, the centre stays (2026-12-25 利用者の要望).
+    /// Every box keeps at least a few points.
+    /// </summary>
     private Annotation? Resized(Annotation a)
     {
         if (!Resizable(a)) return null;
         double x0 = a.X!.Value, y0 = a.Y!.Value, x1 = x0 + a.W!.Value, y1 = y0 + a.H!.Value;
         double dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
-        switch (_handle)
-        {
-            case 0: x0 += dx; y0 += dy; break;
-            case 1: x1 += dx; y0 += dy; break;
-            case 2: x1 += dx; y1 += dy; break;
-            case 3: x0 += dx; y1 += dy; break;
-            case 4: y0 += dy; break;
-            case 5: x1 += dx; break;
-            case 6: y1 += dy; break;
-            case 7: x0 += dx; break;
-        }
+        bool sym = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        bool left = _handle is 0 or 3 or 7, right = _handle is 1 or 2 or 5;
+        bool top = _handle is 0 or 1 or 4, bottom = _handle is 2 or 3 or 6;
+        if (left) { x0 += dx; if (sym) x1 -= dx; }
+        if (right) { x1 += dx; if (sym) x0 -= dx; }
+        if (top) { y0 += dy; if (sym) y1 -= dy; }
+        if (bottom) { y1 += dy; if (sym) y0 -= dy; }
         const double min = 4;
-        if (x1 - x0 < min) { if (_handle is 0 or 3 or 7) x0 = x1 - min; else x1 = x0 + min; }
-        if (y1 - y0 < min) { if (_handle is 0 or 1 or 4) y0 = y1 - min; else y1 = y0 + min; }
-        bool keepShape = a.Kind == "stamp" && _handle < 4 && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-        if (keepShape)
+        if (x1 - x0 < min)
         {
-            double ratio = a.W!.Value / a.H!.Value, w = x1 - x0, h = y1 - y0;
-            if (w / h > ratio) w = h * ratio; else h = w / ratio;
-            // anchor the opposite corner
-            if (_handle is 0 or 3) x0 = x1 - w; else x1 = x0 + w;
-            if (_handle is 0 or 1) y0 = y1 - h; else y1 = y0 + h;
+            double cx = sym ? (a.X!.Value * 2 + a.W!.Value) / 2 : left ? x1 - min / 2 : x0 + min / 2;
+            x0 = cx - min / 2; x1 = cx + min / 2;
+        }
+        if (y1 - y0 < min)
+        {
+            double cy = sym ? (a.Y!.Value * 2 + a.H!.Value) / 2 : top ? y1 - min / 2 : y0 + min / 2;
+            y0 = cy - min / 2; y1 = cy + min / 2;
         }
         var m = a.ToPayload();
         m.Id = a.Id;
@@ -800,6 +799,15 @@ public sealed class PageCanvas : SKElement
     public Annotation? Selected => SelectedAnnotation is { } id ? _anns.FirstOrDefault(a => a.Id == id) : null;
 
     /// <summary>Property sheet of an annotation with live preview; committed as one undo step on close.</summary>
+    /// <summary>A picture pasted onto the page (영역 복사 / a copied image) — stored like an image stamp,
+    /// but not one of the registered stamps, so it is called a picture.</summary>
+    private bool IsPastedPicture(Annotation a)
+    {
+        if (a.Kind != "stamp" || a.Style != "image" || a.ImageBlob is not { } blob || _core is null) return false;
+        try { return !StampLibrary.Load(_core).Any(s => s.Blob == blob); }
+        catch (Exception) { return true; }
+    }
+
     public void EditProperties(Annotation a)
     {
         if (_core is null) return;
@@ -812,7 +820,7 @@ public sealed class PageCanvas : SKElement
             dirty = true;
             _override = st.ApplyTo(a);
             InvalidateVisual();
-        }, title: L.F("{0} 속성", ToolOptions.ToolName(tool)));
+        }, title: IsPastedPicture(a) ? L.T("그림 속성") : L.F("{0} 속성", ToolOptions.ToolName(tool)));
         ToolOptions.Show(this, sheet, System.Windows.Controls.Primitives.PlacementMode.MousePoint, () =>
         {
             var u = _override;

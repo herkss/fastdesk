@@ -160,7 +160,8 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
-        ["붙여넣었습니다 — 끌어서 옮기고, 모서리·변의 네모 손잡이를 끌어 크기를 바꿉니다 (Shift: 비율 무시)"] = ["Pasted — drag to move, drag the square handles on its corners and sides to resize (Shift: free proportions)", "貼り付けました — ドラッグで移動、角と辺の四角いハンドルをドラッグして大きさを変更 (Shift: 比率を無視)", "Pegado: arrástrelo para moverlo y arrastre los tiradores cuadrados de esquinas y lados para cambiar el tamaño (Mayús: proporción libre)", "已粘贴 — 拖动可移动，拖动角和边上的方形手柄可调整大小（Shift：不保持比例）"],
+        ["그림 속성"] = ["Picture properties", "画像のプロパティ", "Propiedades de la imagen", "图片属性"],
+        ["붙여넣었습니다 — 끌어서 옮기고, 모서리·변의 네모 손잡이를 끌면 그 방향으로 크기가 바뀝니다 (Ctrl+끌기: 대칭)"] = ["Pasted — drag to move; drag the square handles on its corners and sides to resize in that direction (Ctrl+drag: symmetric)", "貼り付けました — ドラッグで移動、角と辺の四角いハンドルを引っ張るとその方向に大きさが変わります (Ctrl+ドラッグ: 対称)", "Pegado: arrástrelo para moverlo; arrastre los tiradores de esquinas y lados para cambiar el tamaño hacia ese lado (Ctrl+arrastrar: simétrico)", "已粘贴 — 拖动可移动；拖动角和边上的方形手柄即向该方向调整大小（Ctrl+拖动：对称）"],
         ["자동 바로 세우기"] = ["Auto upright", "自動で正しい向き", "Enderezar auto.", "自动摆正"],
         ["풀기·분할 때 자동 바로 세우기 켜기 / 끄기 (설정 → 일반 → 바로 세우기와 같음)"] = ["Turn pages upright automatically when unbinding / splitting — on / off (same as Settings → General → Upright)", "束の解除・分割時に自動で正しい向きにする オン / オフ (設定 → 一般 → 正しい向き と同じ)", "Enderezar al desagrupar / dividir: activar / desactivar (igual que Configuración → General → Enderezar)", "解除 / 拆分时自动摆正 开 / 关（与 设置 → 常规 → 自动摆正 相同）"],
         ["자동 바로 세우기: 켬"] = ["Auto upright: on", "自動で正しい向き: オン", "Enderezar auto.: sí", "自动摆正：开"],
