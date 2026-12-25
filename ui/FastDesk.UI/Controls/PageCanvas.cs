@@ -120,7 +120,9 @@ public sealed class PageCanvas : SKElement
     public event Action<int>? FlipRequested;
     public event Action? OpenRequested;
 
-    private enum Drag { None, Pan, Create, MoveAnn }
+    private enum Drag { None, Pan, Create, MoveAnn, ResizeAnn }
+    /// <summary>The handle being dragged: 0–3 corners (TL, TR, BR, BL), 4–7 edges (T, R, B, L).</summary>
+    private int _handle;
     private Drag _drag;
     private Point _downScreen;
     private SKPoint _downSrc, _curSrc;
@@ -271,9 +273,11 @@ public sealed class PageCanvas : SKElement
         var shown = _drag == Drag.MoveAnn && SelectedAnnotation is { } sid
             ? _anns.Select(a => a.Id == sid ? Moved(a, _curSrc.X - _downSrc.X, _curSrc.Y - _downSrc.Y) : a).ToList()
             : _anns;
+        if (_drag == Drag.ResizeAnn && Selected is { } ra && Resized(ra) is { } rr) shown = shown.Select(a => a.Id == ra.Id ? rr : a).ToList();
         if (_override is { } ov) shown = shown.Select(a => a.Id == ov.Id ? ov : a).ToList();
         if (_inline?.Editing is { } ed) shown = shown.Where(a => a.Id != ed.Id).ToList();
         Paint.Annotations(c, shown, StampImage, SelectedAnnotation);
+        DrawHandles(c, shown);
         if (_drag == Drag.Create) DrawPreview(c);
         else if (_region is { } rg)
         {
@@ -357,6 +361,96 @@ public sealed class PageCanvas : SKElement
         catch (CoreException) { }
         _pictureSizes[blob] = r;
         return r;
+    }
+
+    // ------------------------------------------------------------------ resize handles
+
+    /// <summary>Boxes that can be resized by dragging: pasted pictures, stamps, shapes, notes, masks, text.</summary>
+    private static bool Resizable(Annotation a) =>
+        a.X is not null && a.Y is not null && a.W is > 0 && a.H is > 0 && a.Kind is not ("line" or "highlight");
+
+    private SKPoint[] HandlePoints(Annotation a)
+    {
+        float x = (float)a.X!.Value, y = (float)a.Y!.Value, w = (float)a.W!.Value, h = (float)a.H!.Value;
+        return new[]
+        {
+            new SKPoint(x, y), new SKPoint(x + w, y), new SKPoint(x + w, y + h), new SKPoint(x, y + h),
+            new SKPoint(x + w / 2, y), new SKPoint(x + w, y + h / 2), new SKPoint(x + w / 2, y + h), new SKPoint(x, y + h / 2),
+        };
+    }
+
+    private int? HandleAt(SKPoint src)
+    {
+        if (Selected is not { } a || !Resizable(a)) return null;
+        float r = 7f / _zoom; // grab radius in page units
+        var pts = HandlePoints(a);
+        for (int i = 0; i < pts.Length; i++)
+            if (Math.Abs(pts[i].X - src.X) <= r && Math.Abs(pts[i].Y - src.Y) <= r) return i;
+        return null;
+    }
+
+    private Cursor HandleCursor(int h)
+    {
+        // which way the handle runs on screen depends on the page's rotation
+        bool turned = _page is not null && (((int)_page.Rotation % 180) + 180) % 180 != 0;
+        return h switch
+        {
+            0 or 2 => turned ? Cursors.SizeNESW : Cursors.SizeNWSE,
+            1 or 3 => turned ? Cursors.SizeNWSE : Cursors.SizeNESW,
+            4 or 6 => turned ? Cursors.SizeWE : Cursors.SizeNS,
+            _ => turned ? Cursors.SizeNS : Cursors.SizeWE,
+        };
+    }
+
+    /// <summary>The selected box with the dragged handle moved to the mouse. Pictures and stamps keep
+    /// their proportions on a corner (Shift: free); every box keeps at least a few points.</summary>
+    private Annotation? Resized(Annotation a)
+    {
+        if (!Resizable(a)) return null;
+        double x0 = a.X!.Value, y0 = a.Y!.Value, x1 = x0 + a.W!.Value, y1 = y0 + a.H!.Value;
+        double dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
+        switch (_handle)
+        {
+            case 0: x0 += dx; y0 += dy; break;
+            case 1: x1 += dx; y0 += dy; break;
+            case 2: x1 += dx; y1 += dy; break;
+            case 3: x0 += dx; y1 += dy; break;
+            case 4: y0 += dy; break;
+            case 5: x1 += dx; break;
+            case 6: y1 += dy; break;
+            case 7: x0 += dx; break;
+        }
+        const double min = 4;
+        if (x1 - x0 < min) { if (_handle is 0 or 3 or 7) x0 = x1 - min; else x1 = x0 + min; }
+        if (y1 - y0 < min) { if (_handle is 0 or 1 or 4) y0 = y1 - min; else y1 = y0 + min; }
+        bool keepShape = a.Kind == "stamp" && _handle < 4 && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if (keepShape)
+        {
+            double ratio = a.W!.Value / a.H!.Value, w = x1 - x0, h = y1 - y0;
+            if (w / h > ratio) w = h * ratio; else h = w / ratio;
+            // anchor the opposite corner
+            if (_handle is 0 or 3) x0 = x1 - w; else x1 = x0 + w;
+            if (_handle is 0 or 1) y0 = y1 - h; else y1 = y0 + h;
+        }
+        var m = a.ToPayload();
+        m.Id = a.Id;
+        m.X = x0; m.Y = y0; m.W = x1 - x0; m.H = y1 - y0;
+        return m;
+    }
+
+    private void DrawHandles(SKCanvas c, IReadOnlyList<Annotation> shown)
+    {
+        if (Tool != Tool.Select || _drag is Drag.MoveAnn || SelectedAnnotation is not { } id) return;
+        if (shown.FirstOrDefault(a => a.Id == id) is not { } a || !Resizable(a)) return;
+        float s = 4.5f / _zoom;
+        using var fill = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var edge = new SKPaint { Color = new SKColor(0x19, 0x76, 0xd2), IsStroke = true, StrokeWidth = 1.5f / _zoom, IsAntialias = true };
+        foreach (var p in HandlePoints(a))
+        {
+            var r = SKRect.Create(p.X - s, p.Y - s, s * 2, s * 2);
+            c.DrawRect(r, fill);
+            c.DrawRect(r, edge);
+        }
     }
 
     private static Annotation Moved(Annotation a, float dx, float dy)
@@ -502,6 +596,14 @@ public sealed class PageCanvas : SKElement
         {
             case Tool.Select:
             {
+                if (HandleAt(_downSrc) is { } h)
+                {
+                    _handle = h;
+                    _curSrc = _downSrc;
+                    _drag = Drag.ResizeAnn;
+                    CaptureMouse();
+                    return;
+                }
                 var hit = HitAnnotation(_downSrc);
                 SelectedAnnotation = hit?.Id;
                 if (hit is not null && e.ClickCount == 2) { EditText(hit); return; }
@@ -564,6 +666,8 @@ public sealed class PageCanvas : SKElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         _hover = e.GetPosition(this);
+        if (_drag == Drag.None && Tool == Tool.Select && _page is not null)
+            Cursor = HandleAt(ToSource(e.GetPosition(this))) is { } hc ? HandleCursor(hc) : null;
         if (_drag == Drag.None || _page is null) return;
         var p = e.GetPosition(this);
         if (_drag == Drag.Pan)
@@ -586,7 +690,16 @@ public sealed class PageCanvas : SKElement
         _drag = Drag.None;
         ReleaseMouseCapture();
         if (_core is null || _page is null) return;
-        if (drag == Drag.MoveAnn && SelectedAnnotation is { } id)
+        if (drag == Drag.ResizeAnn && Selected is { } ra)
+        {
+            if (Resized(ra) is { } r && (Math.Abs(_curSrc.X - _downSrc.X) + Math.Abs(_curSrc.Y - _downSrc.Y) > 0.5))
+            {
+                _core.UpdateAnnotation(ra.Id, r);
+                AnnotationsChanged?.Invoke();
+            }
+            InvalidateVisual();
+        }
+        else if (drag == Drag.MoveAnn && SelectedAnnotation is { } id)
         {
             float dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
             if (Math.Abs(dx) + Math.Abs(dy) > 0.5)

@@ -45,7 +45,7 @@ public partial class ViewerWindow
             b.Click += (_, _) => click();
             return b;
         }
-        StampActions.Children.Add(Action("", "붙여넣기", "복사한 그림을 도장으로 등록 (Ctrl+V)", PasteStamp));
+        StampActions.Children.Add(Action("", "붙여넣기", "복사한 그림을 도장으로 등록", PasteStamp));
         StampActions.Children.Add(Action("", "추가…", "그림 파일을 도장으로 등록", PickStampImage));
         StampBarHost.DragOver += (_, e) =>
         {
@@ -111,7 +111,7 @@ public partial class ViewerWindow
     private void BarMenu()
     {
         var m = new ContextMenu();
-        m.Items.Add(MenuEntry("붙여넣기", "\uE77F", PasteStamp, "Ctrl+V"));
+        m.Items.Add(MenuEntry("붙여넣기", "\uE77F", PasteStamp));
         m.Items.Add(MenuEntry("추가…", "\uE710", PickStampImage));
         if (HiddenBuiltIns().Count > 0)
             m.Items.Add(MenuEntry("삭제한 기본 도장 다시 보이기", "\uE7A7", () => { SetHiddenBuiltIns(new()); BuildStampBar(); }));

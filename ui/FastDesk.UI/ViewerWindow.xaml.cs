@@ -215,15 +215,13 @@ public partial class ViewerWindow : Window
     {
         if (e.OriginalSource is TextBox) return;
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        // Ctrl+V with a picture on the clipboard (a copied region, or any copied image): with a stamp
-        // tool it becomes a new stamp, otherwise it is pasted onto the page. An annotation copied in
-        // the viewer still pastes as before.
-        if (ctrl && e.Key == Key.V && (Canvas.Tool is Tool.Stamp or Tool.ImageStamp || !PageCanvas.HasClipboard)
-            && StampLibrary.ClipboardImage() is { } picture)
+        // Ctrl+V with a picture on the clipboard (a copied region, or any copied image) pastes it onto
+        // the page, whatever tool is chosen — it becomes a stamp only through the stamp bar
+        // (붙여넣기 / 추가…). An annotation copied in the viewer still pastes as before.
+        if (ctrl && e.Key == Key.V && !PageCanvas.HasClipboard && StampLibrary.ClipboardImage() is { } picture)
         {
             e.Handled = true;
-            if (Canvas.Tool is Tool.Stamp or Tool.ImageStamp) NewStamp(picture, null);
-            else PastePicture(picture);
+            PastePicture(picture);
             return;
         }
         switch (e.Key)

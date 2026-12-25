@@ -73,7 +73,7 @@ public partial class ViewerWindow
             var r = _core.CallRaw("blobs.put_image", new { path = tmp })!;
             Canvas.PasteImage(r["blob"]!.GetValue<string>(), w, h);
             SetTool(Tool.Select);
-            Hint.Text = L.T("붙여넣었습니다 — 끌어서 옮길 수 있고, 우클릭 → 속성에서 크기를 바꿀 수 있습니다");
+            Hint.Text = L.T("붙여넣었습니다 — 끌어서 옮기고, 모서리·변의 네모 손잡이를 끌어 크기를 바꿉니다 (Shift: 비율 무시)");
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "FastDesk"); }
         finally { try { File.Delete(tmp); } catch (IOException) { } }
