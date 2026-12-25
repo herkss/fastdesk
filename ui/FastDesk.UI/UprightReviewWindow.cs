@@ -12,7 +12,7 @@ namespace FastDesk.UI;
 
 /// <summary>
 /// 바로 세우기 확인: after an upright run every page is shown as a thumbnail, as it now stands —
-/// pages that were turned are marked, pages whose direction could not be told are framed in orange.
+/// in page order — pages that were turned are marked, pages whose direction could not be told are framed in orange.
 /// A click turns a page 90° to the right (right-click: to the left), so anything the automatic check
 /// could not judge is put right in one place. Each turn is an ordinary step (Ctrl+Z on the desk).
 /// </summary>
@@ -69,15 +69,15 @@ public sealed class UprightReviewWindow : Window
         var pages = new List<Page>();
         foreach (var id in docIds)
             try { pages.AddRange(core.Pages(id)); } catch (CoreException) { }
-        // unsure pages first, then turned ones, then the rest — what needs a look is on top
-        foreach (var p in pages.OrderBy(p => _unsure.Contains(p.Id) ? 0 : _turned.Contains(p.Id) ? 1 : 2))
-            _grid.Children.Add(Tile(p));
+        // always in the document's own page order (2026-12-25 利用者: 順番は 変えない)
+        for (int i = 0; i < pages.Count; i++)
+            _grid.Children.Add(Tile(pages[i], i + 1));
         Loaded += async (_, _) => await LoadThumbs(pages);
     }
 
     private readonly Dictionary<long, (Image Img, Page Page)> _tiles = new();
 
-    private FrameworkElement Tile(Page p)
+    private FrameworkElement Tile(Page p, int number)
     {
         var img = new Image { Width = 150, Height = 150, Stretch = Stretch.Uniform, LayoutTransform = new RotateTransform(p.Rotation) };
         var frame = new Border
@@ -94,7 +94,7 @@ public sealed class UprightReviewWindow : Window
         var label = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         void Caption()
         {
-            label.Text = (_turned.Contains(p.Id) ? "↻ " + L.T("자동으로 돌림") : _unsure.Contains(p.Id) ? "? " + L.T("판단 못함") : L.T("그대로"))
+            label.Text = $"{number}  " + (_turned.Contains(p.Id) ? "↻ " + L.T("자동으로 돌림") : _unsure.Contains(p.Id) ? "? " + L.T("판단 못함") : L.T("그대로"))
                          + $" · {((p.Rotation % 360) + 360) % 360}°";
             label.Foreground = _turned.Contains(p.Id) ? new SolidColorBrush(Color.FromRgb(0x19, 0x76, 0xd2))
                 : _unsure.Contains(p.Id) ? new SolidColorBrush(Color.FromRgb(0xD0, 0x70, 0x00)) : Brushes.Gray;
