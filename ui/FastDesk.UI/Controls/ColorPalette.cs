@@ -164,6 +164,17 @@ public sealed class ColorSwatch : Button
         };
         bottom.Children.Add(hexBox);
         root.Children.Add(bottom);
+        // 색 편집 ▸ (like Paint): any colour from a spectrum, brightness bar and R / G / B
+        var editorHost = new ContentControl { Visibility = Visibility.Collapsed };
+        var more = new Button { Content = L.T("색 편집 ▸"), Margin = new Thickness(1, 6, 1, 0), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2) };
+        more.Click += (_, _) =>
+        {
+            if (editorHost.Content is null) editorHost.Content = new ColorEditor(current, hex => picked(hex));
+            editorHost.Visibility = editorHost.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            more.Content = L.T(editorHost.Visibility == Visibility.Visible ? "색 편집 ▾" : "색 편집 ▸");
+        };
+        root.Children.Add(more);
+        root.Children.Add(editorHost);
         return new Border { Style = (Style)Application.Current.FindResource("PopupChrome"), Child = root };
     }
 }

@@ -160,6 +160,17 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["더 많은 색… (색 편집 포함)"] = ["More colours… (with colour editor)", "その他の色… (色の編集付き)", "Más colores… (con editor de color)", "更多颜色…（含颜色编辑）"],
+        ["스포이드 — 페이지를 누르면 그 자리의 색을 씁니다"] = ["Eyedropper — click the page to use the colour there", "スポイト — ページをクリックするとその位置の色を使います", "Cuentagotas: haga clic en la página para usar ese color", "吸管 — 单击页面使用该处的颜色"],
+        ["스포이드: {0}"] = ["Eyedropper: {0}", "スポイト: {0}", "Cuentagotas: {0}", "吸管：{0}"],
+        ["페이지에서 가져올 색을 누르세요 (Esc: 취소)"] = ["Click the colour to take from the page (Esc: cancel)", "ページから取る色をクリックしてください (Esc: 取消)", "Haga clic en el color de la página (Esc: cancelar)", "请单击页面上要取的颜色（Esc：取消）"],
+        ["색 편집 ▸"] = ["Edit colours ▸", "色の編集 ▸", "Editar colores ▸", "编辑颜色 ▸"],
+        ["색 편집 ▾"] = ["Edit colours ▾", "色の編集 ▾", "Editar colores ▾", "编辑颜色 ▾"],
+        ["이 색 사용"] = ["Use this colour", "この色を使う", "Usar este color", "使用此颜色"],
+        ["도장 왼쪽으로 돌리기 (15°, Shift: 90°)"] = ["Turn stamp left (15°, Shift: 90°)", "スタンプを左に回転 (15°、Shift: 90°)", "Girar sello a la izquierda (15°, Mayús: 90°)", "向左旋转印章（15°，Shift：90°）"],
+        ["도장 오른쪽으로 돌리기 (15°, Shift: 90°)"] = ["Turn stamp right (15°, Shift: 90°)", "スタンプを右に回転 (15°、Shift: 90°)", "Girar sello a la derecha (15°, Mayús: 90°)", "向右旋转印章（15°，Shift：90°）"],
+        ["도장 회전 각도 (누르면 0°)"] = ["Stamp angle (click: 0°)", "スタンプの回転角度 (クリックで 0°)", "Ángulo del sello (clic: 0°)", "印章旋转角度（单击：0°）"],
+        ["다음에 찍는 도장: {0}° 회전"] = ["Next stamp: turned {0}°", "次に押すスタンプ: {0}° 回転", "Próximo sello: girado {0}°", "下一个印章：旋转 {0}°"],
         ["인쇄물을 바로 세웠습니다 ({0}장)"] = ["Printout turned upright ({0} pages)", "印刷物を正しい向きにしました ({0} 枚)", "Impresión enderezada ({0} páginas)", "已摆正打印内容（{0} 页）"],
         ["켜면 문서를 풀거나 분할할 때 내용이 바로 보이도록 페이지를 자동으로 돌립니다. 끄면 그대로 풀기·분할만 합니다."] = ["On: unbinding or splitting turns pages so their content reads upright. Off: they are just unbound / split as they are.", "オン: 束の解除・分割時に内容が正しく見えるようページを自動で回転します。オフ: そのまま解除・分割します。", "Activado: al desagrupar o dividir, las páginas se enderezan. Desactivado: solo se desagrupa o divide.", "开启：解除或拆分时自动旋转页面使内容正向。关闭：仅按原样解除或拆分。"],
         ["페이지 모양으로 방향을 확인하는 중… ({0} / {1})"] = ["Checking page direction from its look… ({0} / {1})", "ページの見た目から向きを確認中… ({0} / {1})", "Comprobando la orientación por el aspecto de la página… ({0} / {1})", "正在根据页面外观判断方向…（{0} / {1}）"],

@@ -173,6 +173,7 @@ public static class ToolOptions
                 Row("투명도", Percent(st.Opacity, v => st.Opacity = v));
                 Row("", Check("날짜 넣기", st.StampDate, v => st.StampDate = v));
                 Row("크기", Slider(st.Scale * 100, 50, 300, v => st.Scale = v / 100, "0'%'", 10));
+                Row("회전", Slider(st.Angle, -180, 180, v => st.Angle = v, "0'°'", 5));
                 break;
             case Tool.ImageStamp:
                 if (pickImage is not null)
@@ -182,6 +183,7 @@ public static class ToolOptions
                     Row("이미지", pick);
                 }
                 Row("폭", Slider(st.BoxW, 20, 800, v => st.BoxW = v, "0", 5));
+                Row("회전", Slider(st.Angle, -180, 180, v => st.Angle = v, "0'°'", 5));
                 break;
             case Tool.Mask:
                 Row("색", Color(st.Color, false, v => st.Color = v!));

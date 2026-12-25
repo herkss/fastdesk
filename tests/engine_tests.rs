@@ -294,6 +294,7 @@ fn annotations_do_not_touch_source_and_export_matches() {
                 date: Some("2026-12-20".into()),
                 color: "#e53935ff".into(),
                 image_blob: None,
+                angle: 0.0,
             },
         )
         .unwrap();
@@ -1716,4 +1717,57 @@ fn a_printout_arrives_upright_when_asked() {
         .import_bytes(&pdf, "job.pdf", &ImportOptions::default())
         .unwrap();
     assert_eq!(desk.db.lock().pages(plain).unwrap()[0].rotation, 0);
+}
+
+#[test]
+fn a_turned_stamp_prints_turned() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    let pdf = pdf_engine::sample_pdf(&[A4], "Stamp", None, 0).unwrap();
+    let doc = desk
+        .import_bytes(&pdf, "stamp.pdf", &ImportOptions::default())
+        .unwrap();
+    let page = desk.db.lock().pages(doc).unwrap()[0].id;
+    let red_box = |angle: f64| {
+        let id = desk
+            .db
+            .lock()
+            .add_annotation(
+                page,
+                &AnnotationKind::Stamp {
+                    x: 200.0,
+                    y: 100.0,
+                    w: 160.0,
+                    h: 40.0,
+                    style: StampStyle::Approved,
+                    text: String::new(),
+                    date: None,
+                    color: "#ff0000ff".into(),
+                    image_blob: None,
+                    angle,
+                },
+            )
+            .unwrap();
+        let png = dir.path().join("s.png");
+        desk.render_page_png_annotated(page, 72.0, &png).unwrap();
+        desk.db.lock().delete_annotations(&[id]).unwrap();
+        let img = image::open(&png).unwrap().to_rgba8();
+        let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+        for (x, y, p) in img.enumerate_pixels() {
+            if p[0] > 200 && p[1] < 80 && p[2] < 80 {
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+            }
+        }
+        (x1 - x0, y1 - y0, (x0 + x1) / 2, (y0 + y1) / 2)
+    };
+    let (w, h, cx, cy) = red_box(0.0);
+    assert!(w > 3 * h, "upright stamp is wide: {w}×{h}");
+    let (w2, h2, cx2, cy2) = red_box(90.0);
+    assert!(h2 > 3 * w2, "turned 90° it stands up: {w2}×{h2}");
+    assert!(
+        cx.abs_diff(cx2) <= 3 && cy.abs_diff(cy2) <= 3,
+        "turned about its centre"
+    );
+    let (w3, h3, ..) = red_box(45.0);
+    assert!(w3 < w && h3 > h * 2, "45° in between: {w3}×{h3}");
 }

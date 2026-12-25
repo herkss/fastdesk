@@ -484,7 +484,35 @@ public sealed class PageCanvas : SKElement
         return m;
     }
 
-    private SKRect DragRect() => new SKRect(_downSrc.X, _downSrc.Y, _curSrc.X, _curSrc.Y).Standardized;
+    /// <summary>
+    /// The dragged box. Shift keeps it square (a circle with the ellipse tool), Ctrl draws it out from
+    /// the point first pressed — both together: a square / circle around that point (2026-12-25 利用者の要望).
+    /// </summary>
+    private SKRect DragRect()
+    {
+        float dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
+        bool box = Tool is Tool.Rect or Tool.Ellipse or Tool.Mask or Tool.Text or Tool.Region or Tool.Crop;
+        if (box && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            float m = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            dx = dx < 0 ? -m : m;
+            dy = dy < 0 ? -m : m;
+        }
+        if (box && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            return new SKRect(_downSrc.X - Math.Abs(dx), _downSrc.Y - Math.Abs(dy), _downSrc.X + Math.Abs(dx), _downSrc.Y + Math.Abs(dy));
+        return new SKRect(_downSrc.X, _downSrc.Y, _downSrc.X + dx, _downSrc.Y + dy).Standardized;
+    }
+
+    /// <summary>The end of a line being drawn: Shift snaps it to 0° / 45° / 90° …, Ctrl to every 15°.</summary>
+    private SKPoint LineEnd()
+    {
+        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift), ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        if (!shift && !ctrl) return _curSrc;
+        double dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y, len = Math.Sqrt(dx * dx + dy * dy);
+        double step = (shift ? 45 : 15) * Math.PI / 180;
+        double a = Math.Round(Math.Atan2(dy, dx) / step) * step;
+        return new SKPoint((float)(_downSrc.X + len * Math.Cos(a)), (float)(_downSrc.Y + len * Math.Sin(a)));
+    }
 
     private void DrawPreview(SKCanvas c)
     {
@@ -518,15 +546,18 @@ public sealed class PageCanvas : SKElement
             case Tool.Line:
             case Tool.Arrow:
                 if (!preview && SKPoint.Distance(_downSrc, _curSrc) < 3) return null;
+                var end = LineEnd();
                 return new Annotation
                 {
-                    Kind = "line", X1 = _downSrc.X, Y1 = _downSrc.Y, X2 = _curSrc.X, Y2 = _curSrc.Y, Stroke = st.MainHex, Width = st.Width,
+                    Kind = "line", X1 = _downSrc.X, Y1 = _downSrc.Y, X2 = end.X, Y2 = end.Y, Stroke = st.MainHex, Width = st.Width,
                     Dash = st.DashValue, ArrowStart = st.ArrowStart, ArrowEnd = st.ArrowEnd,
                 };
             case Tool.Highlight:
             {
+                // Shift / the 직선 option: a straight stroke (Shift also snaps it to 45° steps)
+                var hl = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? LineEnd() : _curSrc;
                 var pts = st.Straight || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)
-                    ? new List<double[]> { new double[] { _downSrc.X, _downSrc.Y }, new double[] { _curSrc.X, _curSrc.Y } }
+                    ? new List<double[]> { new double[] { _downSrc.X, _downSrc.Y }, new double[] { hl.X, hl.Y } }
                     : _ink.ToList();
                 if (pts.Count < 2) return null;
                 return new Annotation { Kind = "highlight", Points = pts, Color = st.MainHex, Width = st.Width };
@@ -579,8 +610,34 @@ public sealed class PageCanvas : SKElement
         return null;
     }
 
+    /// <summary>스포이드: the next left click on the page reports the colour under the mouse instead of drawing.</summary>
+    public Action<string>? Eyedropper { get; set; }
+
+    private string? ColourAt(Point p)
+    {
+        try
+        {
+            int w = (int)Math.Ceiling(ActualWidth), h = (int)Math.Ceiling(ActualHeight);
+            if (w < 1 || h < 1) return null;
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            rtb.Render(this);
+            var px = new byte[4];
+            rtb.CopyPixels(new Int32Rect(Math.Clamp((int)p.X, 0, w - 1), Math.Clamp((int)p.Y, 0, h - 1), 1, 1), px, 4, 0);
+            return $"#{px[2]:x2}{px[1]:x2}{px[0]:x2}";
+        }
+        catch (Exception) { return null; }
+    }
+
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
+        if (Eyedropper is { } pick && e.ChangedButton == MouseButton.Left)
+        {
+            Eyedropper = null;
+            Cursor = null;
+            e.Handled = true;
+            if (ColourAt(e.GetPosition(this)) is { } hex) pick(hex);
+            return;
+        }
         Focus();
         if (_page is null || _core is null) return;
         _downScreen = e.GetPosition(this);
@@ -663,6 +720,7 @@ public sealed class PageCanvas : SKElement
                 {
                     Kind = "stamp", X = _downSrc.X - w / 2, Y = _downSrc.Y - h / 2, W = w, H = h, Style = st.StampStyle, Color = st.MainHex, Text = text,
                     Date = st.StampDate || st.StampStyle == "date" ? DateTime.Now.ToString("yyyy-MM-dd") : null,
+                    Angle = st.Angle != 0 ? ToolStyle.NormAngle(st.Angle) : null,
                 });
                 return;
             }
@@ -670,7 +728,8 @@ public sealed class PageCanvas : SKElement
             {
                 if (StampImageBlob is null) { MessageBox.Show(L.T("먼저 도장 이미지를 선택하세요.")); return; }
                 float w = (float)Current.BoxW, h = w / StampImageAspect;
-                Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = StampImageBlob, X = _downSrc.X - w / 2, Y = _downSrc.Y - h / 2, W = w, H = h, Text = "" });
+                Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = StampImageBlob, X = _downSrc.X - w / 2, Y = _downSrc.Y - h / 2, W = w, H = h, Text = "",
+                    Angle = Current.Angle != 0 ? ToolStyle.NormAngle(Current.Angle) : null });
                 return;
             }
             default:
@@ -1041,8 +1100,15 @@ public sealed class PageCanvas : SKElement
         if (refocus && IsVisible) Focus();
     }
 
+    /// <summary>Shift / Ctrl pressed or let go while drawing or resizing: show the new shape at once.</summary>
+    private void ModifierChanged(KeyEventArgs e)
+    {
+        if (_drag is Drag.Create or Drag.ResizeAnn && e.Key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl) InvalidateVisual();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        ModifierChanged(e);
         if (e.Key == Key.Space && !ReadOnly) _spaceDown = true;
         if (ReadOnly)
         {
@@ -1073,6 +1139,7 @@ public sealed class PageCanvas : SKElement
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
+        ModifierChanged(e);
         if (e.Key == Key.Space) _spaceDown = false;
         base.OnKeyUp(e);
     }

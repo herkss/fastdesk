@@ -233,6 +233,7 @@ public partial class ViewerWindow : Window
             case Key.Z when ctrl: Undo_Click(this, e); e.Handled = true; break;
             case Key.Y when ctrl: Redo_Click(this, e); e.Handled = true; break;
             case Key.P when ctrl: e.Handled = true; PrintPages(); break;
+            case Key.Escape when Canvas.Eyedropper is not null: Canvas.Eyedropper = null; Canvas.Cursor = null; Hint.Text = ""; e.Handled = true; break;
             case Key.Escape: SetTool(Tool.Select); break;
         }
     }
@@ -457,9 +458,19 @@ public partial class ViewerWindow : Window
                 b.Click += (_, _) => PickColour(hex);
                 PropsBar.Children.Add(b);
             }
-            var more = new ColorSwatch(t == Tool.Select ? null : st.Color) { ToolTip = L.T("더 많은 색…") };
+            var more = new ColorSwatch(t == Tool.Select ? null : st.Color) { ToolTip = L.T("더 많은 색… (색 편집 포함)") };
             more.ColorChanged += v => { if (v is not null) PickColour(v); };
             PropsBar.Children.Add(more);
+            // 스포이드 (like Paint): the next click on the page takes its colour
+            var dropper = new Button { Style = (Style)FindResource("ToolButton"), Padding = new Thickness(5), ToolTip = L.T("스포이드 — 페이지를 누르면 그 자리의 색을 씁니다"),
+                Content = new TextBlock { Text = "\uEF3C", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 14 } };
+            dropper.Click += (_, _) =>
+            {
+                Canvas.Eyedropper = hex => { PickColour(hex); Hint.Text = L.F("스포이드: {0}", hex); };
+                Canvas.Cursor = Cursors.Cross;
+                Hint.Text = L.T("페이지에서 가져올 색을 누르세요 (Esc: 취소)");
+            };
+            PropsBar.Children.Add(dropper);
         }
         if (t is Tool.Sticky or Tool.Highlight or Tool.Text or Tool.Rect or Tool.Ellipse or Tool.Line or Tool.Arrow or Tool.Stamp)
         {

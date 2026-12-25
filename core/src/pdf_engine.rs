@@ -518,6 +518,21 @@ impl Affine {
             self.b * x + self.d * y + self.f,
         )
     }
+    /// This mapping applied after turning display space `deg` degrees clockwise about (cx, cy)
+    /// (a turned stamp).
+    fn rotated_about(&self, cx: f64, cy: f64, deg: f64) -> Self {
+        let (s, c) = deg.to_radians().sin_cos();
+        // display y points down, so the usual rotation matrix turns clockwise as seen
+        let (tx, ty) = (cx - (c * cx - s * cy), cy - (s * cx + c * cy));
+        Affine {
+            a: self.a * c + self.c * s,
+            b: self.b * c + self.d * s,
+            c: -self.a * s + self.c * c,
+            d: -self.b * s + self.d * c,
+            e: self.a * tx + self.c * ty + self.e,
+            f: self.b * tx + self.d * ty + self.f,
+        }
+    }
     /// Matrix for an object whose local space is y-up, placed with local origin at display (x, y)
     /// and local axes scaled by (sx, sy).
     fn local_matrix(&self, x: f64, y: f64, sx: f64, sy: f64) -> [f32; 6] {
@@ -1087,6 +1102,7 @@ fn annotation_prims(
             date,
             color,
             image_blob,
+            ..
         } => {
             let r = Rect {
                 x: *x,
@@ -1544,11 +1560,21 @@ pub fn export_pdf(pages: &[ExportPage], mode: AnnotationMode) -> Result<Vec<u8>>
         // Annotations live in source display space.
         for an in ep.annotations {
             let prims = annotation_prims(&an.kind, ep.stamp_image);
-            let flatten =
-                mode == AnnotationMode::Flatten || matches!(an.kind, AnnotationKind::Mask { .. });
+            // a turned stamp: drawn through a turned mapping, always burned in (a PDF stamp
+            // annotation has no turn of its own)
+            let turned = match &an.kind {
+                AnnotationKind::Stamp {
+                    x, y, w, h, angle, ..
+                } if *angle != 0.0 => Some(src_map.rotated_about(x + w / 2.0, y + h / 2.0, *angle)),
+                _ => None,
+            };
+            let flatten = mode == AnnotationMode::Flatten
+                || turned.is_some()
+                || matches!(an.kind, AnnotationKind::Mask { .. });
+            let map = turned.as_ref().unwrap_or(&src_map);
             if flatten {
                 for pr in &prims {
-                    for obj in emitter.build(pr, &src_map)? {
+                    for obj in emitter.build(pr, map)? {
                         page.objects_mut().add_object(obj)?;
                     }
                 }

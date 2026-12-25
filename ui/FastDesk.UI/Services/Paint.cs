@@ -110,6 +110,17 @@ public static class Paint
 
     public static void Annotation(SKCanvas c, Annotation a, Func<string, SKImage?>? stampImage = null)
     {
+        // a turned stamp: drawn upright inside a turned canvas, about its centre
+        if (a.Kind == "stamp" && a.Angle is double ang && ang != 0)
+        {
+            c.Save();
+            c.RotateDegrees((float)ang, (float)((a.X ?? 0) + (a.W ?? 0) / 2), (float)((a.Y ?? 0) + (a.H ?? 0) / 2));
+            var upright = a.ToPayload();
+            upright.Angle = null;
+            Annotation(c, upright, stampImage);
+            c.Restore();
+            return;
+        }
         SKRect R() => SKRect.Create((float)(a.X ?? 0), (float)(a.Y ?? 0), (float)(a.W ?? 0), (float)(a.H ?? 0));
         switch (a.Kind)
         {

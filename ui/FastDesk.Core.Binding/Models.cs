@@ -134,6 +134,8 @@ public sealed class Annotation
     public double? Radius { get; set; }
     /// <summary>Line style: null/solid | dash | dot.</summary>
     public string? Dash { get; set; }
+    /// <summary>Stamps: turned this many degrees clockwise about the centre (null = upright).</summary>
+    public double? Angle { get; set; }
 
     /// <summary>Payload for annots.add/update (no id/page/z).</summary>
     public Annotation ToPayload()

@@ -29,6 +29,8 @@ public sealed class ToolStyle
     public string TextColor { get; set; } = "#212121";
     public double FontSize { get; set; } = 12;
     public double BoxW { get; set; } = 150;
+    /// <summary>Stamps: turn in degrees clockwise (new stamps are placed turned this much).</summary>
+    public double Angle { get; set; }
     public double BoxH { get; set; } = 100;
     public bool ArrowStart { get; set; }
     public bool ArrowEnd { get; set; }
@@ -102,6 +104,15 @@ public sealed class ToolStyle
 
     // ------------------------------------------------------------------ annotation ⇄ style
 
+    /// <summary>An angle folded into -180 … 180.</summary>
+    public static double NormAngle(double a)
+    {
+        a %= 360;
+        if (a > 180) a -= 360;
+        if (a <= -180) a += 360;
+        return Math.Round(a, 1);
+    }
+
     /// <summary>The tool whose option panel edits an annotation of this kind.</summary>
     public static Tool ToolFor(Annotation a) => a.Kind switch
     {
@@ -155,6 +166,7 @@ public sealed class ToolStyle
                 s.StampText = a.Text ?? "";
                 s.StampDate = a.Date is not null;
                 if (a.Style == "image" && a.W is { } iw) s.BoxW = iw;
+                s.Angle = a.Angle ?? 0;
                 break;
             case "mask":
                 s.Color = Split(a.Color, "#ffffff").Rgb;
@@ -204,6 +216,7 @@ public sealed class ToolStyle
                 break;
             case "stamp":
                 u.Color = MainHex;
+                u.Angle = NormAngle(Angle) is var ang && ang != 0 ? ang : null;
                 if (a.Style != "image")
                 {
                     u.Style = StampStyle;

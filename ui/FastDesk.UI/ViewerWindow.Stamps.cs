@@ -45,6 +45,19 @@ public partial class ViewerWindow
             b.Click += (_, _) => click();
             return b;
         }
+        // turn the selected stamp (or the next one to be placed): ↺ ↻ 15° steps, Shift = 90°
+        var left = Action("\uE7AD", "", "도장 왼쪽으로 돌리기 (15°, Shift: 90°)", () => TurnStamp(-1));
+        if (left.Content is StackPanel lp && lp.Children[0] is TextBlock lg) { lg.RenderTransformOrigin = new Point(0.5, 0.5); lg.RenderTransform = new ScaleTransform(-1, 1); }
+        StampActions.Children.Add(left);
+        _angleLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 34, TextAlignment = TextAlignment.Center, FontSize = 12, Cursor = Cursors.Hand, ToolTip = L.T("도장 회전 각도 (누르면 0°)") };
+        _angleLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+        _angleLabel.MouseLeftButtonUp += (_, _) => TurnStamp(0);
+        StampActions.Children.Add(_angleLabel);
+        StampActions.Children.Add(Action("\uE7AD", "", "도장 오른쪽으로 돌리기 (15°, Shift: 90°)", () => TurnStamp(1)));
+        StampActions.Children.Add(new Border { Width = 10 });
+        ShowStampAngle();
+        Canvas.PreviewMouseUp += (_, _) => Dispatcher.BeginInvoke(ShowStampAngle);
+        Canvas.AnnotationsChanged += () => Dispatcher.BeginInvoke(ShowStampAngle);
         StampActions.Children.Add(Action("", "붙여넣기", "복사한 그림을 도장으로 등록", PasteStamp));
         StampActions.Children.Add(Action("", "추가…", "그림 파일을 도장으로 등록", PickStampImage));
         StampBarHost.DragOver += (_, e) =>
@@ -61,6 +74,40 @@ public partial class ViewerWindow
         StampBarHost.MouseRightButtonUp += (_, e) => { e.Handled = true; BarMenu(); };
         ApplyStampBarVisible(Setting("viewer.stamp_bar") != "hidden");
         BuildStampBar();
+    }
+
+    private TextBlock? _angleLabel;
+
+    /// <summary>
+    /// Turns the selected stamp by 15° steps (Shift: 90°) — or, when no stamp is selected, sets the
+    /// turn the next stamp is placed with. dir 0 = back upright.
+    /// </summary>
+    private void TurnStamp(int dir)
+    {
+        double step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 90 : 15;
+        if (Canvas.Selected is { Kind: "stamp" } a)
+        {
+            var u = a.ToPayload();
+            u.Id = a.Id;
+            double ang = dir == 0 ? 0 : ToolStyle.NormAngle((a.Angle ?? 0) + dir * step);
+            u.Angle = ang == 0 ? null : ang;
+            Run(() => _core.UpdateAnnotation(a.Id, u), reload: true);
+        }
+        else
+        {
+            var t = Canvas.Tool is Tool.ImageStamp ? Tool.ImageStamp : Tool.Stamp;
+            var st = Canvas.Styles[t];
+            st.Angle = dir == 0 ? 0 : ToolStyle.NormAngle(st.Angle + dir * step);
+            Hint.Text = L.F("다음에 찍는 도장: {0}° 회전", st.Angle);
+        }
+        ShowStampAngle();
+    }
+
+    private void ShowStampAngle()
+    {
+        if (_angleLabel is null) return;
+        double ang = Canvas.Selected is { Kind: "stamp" } a ? a.Angle ?? 0 : Canvas.Styles[Canvas.Tool is Tool.ImageStamp ? Tool.ImageStamp : Tool.Stamp].Angle;
+        _angleLabel.Text = $"{ang:0.#}°";
     }
 
     private string? Setting(string key)

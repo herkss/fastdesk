@@ -332,6 +332,9 @@ pub enum AnnotationKind {
         /// Blob hash of a user image (style = Image).
         #[serde(default)]
         image_blob: Option<String>,
+        /// Turned this many degrees clockwise about its centre (as shown on the page).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        angle: f64,
     },
     /// White-out correction tape: opaque cover, source untouched.
     Mask {
@@ -569,4 +572,8 @@ pub struct SourceInfo {
     pub size: u64,
     pub sha256: String,
     pub pages: usize,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
