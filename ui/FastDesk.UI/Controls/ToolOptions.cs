@@ -89,6 +89,22 @@ public static class ToolOptions
             return cb;
         }
 
+        // 글꼴: installed fonts, each shown in its own face; the usual Korean / Japanese ones first
+        UIElement FontChoice(string value, Action<string> set)
+        {
+            var cb = new ComboBox { MinWidth = 180, MaxDropDownHeight = 360, HorizontalAlignment = HorizontalAlignment.Left, IsEditable = false };
+            cb.Items.Add(new ComboBoxItem { Tag = "", Content = L.T("기본 글꼴"), IsSelected = string.IsNullOrEmpty(value) });
+            string[] first = { "Malgun Gothic", "맑은 고딕", "Gulim", "굴림", "Dotum", "돋움", "Batang", "바탕", "Gungsuh", "궁서", "Yu Gothic", "Yu Mincho", "Meiryo", "MS Gothic", "MS Mincho", "Arial", "Times New Roman", "Segoe UI", "Consolas" };
+            var names = System.Windows.Media.Fonts.SystemFontFamilies
+                .Select(f => f.FamilyNames.TryGetValue(System.Windows.Markup.XmlLanguage.GetLanguage("ko-kr"), out var ko) ? ko : f.Source)
+                .Distinct().ToList();
+            var ordered = first.Where(names.Contains).Concat(names.Where(n => !first.Contains(n)).OrderBy(n => n));
+            foreach (var n in ordered)
+                cb.Items.Add(new ComboBoxItem { Tag = n, Content = n, FontFamily = new System.Windows.Media.FontFamily(n), IsSelected = n == value });
+            cb.SelectionChanged += (_, _) => { if (cb.SelectedItem is ComboBoxItem { Tag: string t }) { set(t); changed(); } };
+            return cb;
+        }
+
         UIElement Check(string label, bool value, Action<bool> set)
         {
             var c = new CheckBox { Content = L.T(label), IsChecked = value, VerticalAlignment = VerticalAlignment.Center };
@@ -122,6 +138,7 @@ public static class ToolOptions
                 Row("글자 크기", Number(st.FontSize, 4, 144, v => st.FontSize = v));
                 Row("테두리", Color(st.Border switch { null => "#9e9d24", "none" => null, var b => b }, true, v => st.Border = v ?? "none", "테두리 없음"));
                 Row("기본 크기", Slider(st.BoxW, 60, 400, v => { st.BoxW = v; st.BoxH = Math.Round(v * 2 / 3); }, "0", 10));
+                Row("회전", Slider(st.Angle, -180, 180, v => st.Angle = v, "0'°'", 5));
                 break;
             case Tool.Highlight:
                 Row("색", Color(st.Color, false, v => st.Color = v!));
@@ -133,9 +150,11 @@ public static class ToolOptions
                 Row("글자색", Color(st.Color, false, v => st.Color = v!));
                 Row("글자 투명도", Percent(st.Opacity, v => st.Opacity = v));
                 Row("글자 크기", Number(st.FontSize, 4, 144, v => st.FontSize = v));
+                Row("글꼴", FontChoice(st.Font, v => st.Font = v));
                 Row("배경색", Color(st.Fill, true, v => st.Fill = v, "배경 없음"));
                 Row("배경 투명도", Percent(st.FillOpacity, v => st.FillOpacity = v));
                 Row("테두리", Color(st.Border is "none" ? null : st.Border, true, v => st.Border = v, "테두리 없음"));
+                Row("회전", Slider(st.Angle, -180, 180, v => st.Angle = v, "0'°'", 5));
                 break;
             case Tool.Rect:
             case Tool.Ellipse:
@@ -183,6 +202,7 @@ public static class ToolOptions
                     Row("이미지", pick);
                 }
                 Row("폭", Slider(st.BoxW, 20, 800, v => st.BoxW = v, "0", 5));
+                Row("투명도", Percent(st.Opacity, v => st.Opacity = v));
                 Row("회전", Slider(st.Angle, -180, 180, v => st.Angle = v, "0'°'", 5));
                 break;
             case Tool.Mask:

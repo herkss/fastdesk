@@ -160,6 +160,14 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["부드러운 다크"] = ["Soft dark", "ソフト ダーク", "Oscuro suave", "柔和深色"],
+        ["스무스 다크"] = ["Smooth dark", "スムーズ ダーク", "Oscuro sereno", "平滑深色"],
+        ["연한 다크"] = ["Dim dark", "ライト ダーク", "Oscuro tenue", "浅深色"],
+        ["미드나잇"] = ["Midnight", "ミッドナイト", "Medianoche", "午夜"],
+        ["민트"] = ["Mint", "ミント", "Menta", "薄荷"],
+        ["라벤더"] = ["Lavender", "ラベンダー", "Lavanda", "薰衣草"],
+        ["글꼴"] = ["Font", "フォント", "Fuente", "字体"],
+        ["기본 글꼴"] = ["Default font", "標準フォント", "Fuente predeterminada", "默认字体"],
         ["더 많은 색… (색 편집 포함)"] = ["More colours… (with colour editor)", "その他の色… (色の編集付き)", "Más colores… (con editor de color)", "更多颜色…（含颜色编辑）"],
         ["스포이드 — 페이지를 누르면 그 자리의 색을 씁니다"] = ["Eyedropper — click the page to use the colour there", "スポイト — ページをクリックするとその位置の色を使います", "Cuentagotas: haga clic en la página para usar ese color", "吸管 — 单击页面使用该处的颜色"],
         ["스포이드: {0}"] = ["Eyedropper: {0}", "スポイト: {0}", "Cuentagotas: {0}", "吸管：{0}"],

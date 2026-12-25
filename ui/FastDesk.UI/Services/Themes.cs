@@ -59,6 +59,42 @@ public static class Themes
             C("#111111"), C("#6F6F6F"),
             C("#EFEFEF"), C("#E2E2E2"), C("#00B386"),
             18, 26, 12, 13.5, "SamsungOne, Samsung Sans, One UI Sans, " + WinFont),
+        // 부드러운 다크: warm charcoal, low contrast text, muted sand accent — easy on the eyes at night.
+        new("soft-dark", "부드러운 다크", true,
+            C("#D9A65B"), C("#2A2826"), C("#24221F"), C("#302D2A"), C("#36332F"), C("#45413C"),
+            C("#E6E1DA"), C("#A8A097"),
+            C("#22201E"), C("#1D1B19"), C("#8FBF6A"),
+            8, 14, 6, 13, WinFont),
+        // 스무스 다크: deep slate blue-grey with a calm teal accent, rounded and quiet.
+        new("smooth-dark", "스무스 다크", true,
+            C("#4FC3C7"), C("#1F2630"), C("#1A2029"), C("#252D38"), C("#2B3440"), C("#38424F"),
+            C("#E3E8EF"), C("#9AA6B5"),
+            C("#181E26"), C("#141921"), C("#5BD6A0"),
+            10, 16, 7, 13, WinFont),
+        // 연한 다크: a dim grey (not black) — dark but bright enough for daytime offices.
+        new("dim-dark", "연한 다크", true,
+            C("#6FA8FF"), C("#3A3D42"), C("#34373B"), C("#404348"), C("#46494F"), C("#55595F"),
+            C("#F1F2F4"), C("#B9BCC2"),
+            C("#323539"), C("#2C2F33"), C("#58D68D"),
+            6, 12, 5, 13, WinFont),
+        // 미드나잇: navy night blue with a soft violet accent.
+        new("midnight", "미드나잇", true,
+            C("#9D8CFF"), C("#161A2E"), C("#121527"), C("#1C2138"), C("#222842"), C("#2F3655"),
+            C("#E6E8F5"), C("#9CA2C3"),
+            C("#11142A"), C("#0D1022"), C("#58D1A6"),
+            8, 14, 6, 13, WinFont),
+        // 민트: light, fresh mint-green surfaces with a green accent.
+        new("mint", "민트", false,
+            C("#109A7A"), C("#EEF6F3"), C("#E4F0EB"), C("#F5FAF8"), C("#FFFFFF"), C("#CFE3DB"),
+            C("#17322A"), C("#5C7A70"),
+            C("#E6F1EC"), C("#DCEAE4"), C("#1FA37A"),
+            8, 14, 6, 13, WinFont),
+        // 라벤더: light lilac surfaces with a purple accent.
+        new("lavender", "라벤더", false,
+            C("#7B5BD6"), C("#F4F1FA"), C("#ECE7F6"), C("#F8F6FC"), C("#FFFFFF"), C("#DDD5EE"),
+            C("#251F36"), C("#6E6584"),
+            C("#EFEBF7"), C("#E6E0F2"), C("#3FB37F"),
+            10, 16, 7, 13, WinFont),
         // Warm paper tones — easy on the eyes for long reading sessions.
         new("paper", "종이 (세피아)", false,
             C("#B5651D"), C("#F5EFE3"), C("#EDE4D3"), C("#F8F3E9"), C("#FFFBF3"), C("#E0D5C1"),

@@ -29,6 +29,8 @@ public sealed class ToolStyle
     public string TextColor { get; set; } = "#212121";
     public double FontSize { get; set; } = 12;
     public double BoxW { get; set; } = 150;
+    /// <summary>Text: font family (installed on this PC); empty = the standard font.</summary>
+    public string Font { get; set; } = "";
     /// <summary>Stamps: turn in degrees clockwise (new stamps are placed turned this much).</summary>
     public double Angle { get; set; }
     public double BoxH { get; set; } = 100;
@@ -138,6 +140,7 @@ public sealed class ToolStyle
                 s.FontSize = a.Size ?? 9;
                 s.Shape = a.Shape ?? "square";
                 s.Border = a.Border is null ? null : Split(a.Border, "#9e9d24").Opacity == 0 ? "none" : Split(a.Border, "#9e9d24").Rgb;
+                s.Angle = a.Angle ?? 0;
                 break;
             case "highlight":
                 (s.Color, s.Opacity) = Split(a.Color, "#ffeb3b");
@@ -146,6 +149,8 @@ public sealed class ToolStyle
             case "text":
                 (s.Color, s.Opacity) = Split(a.Color, "#1d1d1f");
                 s.FontSize = a.Size ?? 12;
+                s.Font = a.Font ?? "";
+                s.Angle = a.Angle ?? 0;
                 if (a.Background is { } bg) (s.Fill, s.FillOpacity) = Split(bg, "#ffffff");
                 s.Border = a.Border is null || Split(a.Border, "#000000").Opacity == 0 ? null : Split(a.Border, "#000000").Rgb;
                 break;
@@ -188,6 +193,7 @@ public sealed class ToolStyle
                 u.Size = FontSize;
                 u.Shape = Shape == "square" ? null : Shape;
                 u.Border = BorderHex;
+                u.Angle = NormAngle(Angle) is var pa && pa != 0 ? pa : null;
                 break;
             case "highlight":
                 u.Color = MainHex;
@@ -196,6 +202,8 @@ public sealed class ToolStyle
             case "text":
                 u.Color = MainHex;
                 u.Size = FontSize;
+                u.Font = string.IsNullOrEmpty(Font) ? null : Font;
+                u.Angle = NormAngle(Angle) is var ta && ta != 0 ? ta : null;
                 u.Background = FillHex;
                 u.Border = Border is null or "none" ? null : Hex(Border, 1);
                 break;

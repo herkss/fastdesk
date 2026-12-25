@@ -55,15 +55,9 @@ public partial class ViewerWindow
             }
         }
         catch (Exception) { }
-        // The image annotation lives in the page's own orientation: turn the picture so it shows upright.
-        int rot = (((int)CurrentPage.Rotation % 360) + 360) % 360;
+        // pasted as it is; on a turned page the picture gets the opposite turn (PasteImage) so it shows
+        // upright and can still be resized / turned like any picture
         BitmapSource upright = picture;
-        if (rot != 0)
-        {
-            var t = new TransformedBitmap(picture, new RotateTransform(-rot));
-            t.Freeze();
-            upright = t;
-        }
         var tmp = Path.Combine(Path.GetTempPath(), $"fastdesk-paste-{Guid.NewGuid():N}.png");
         try
         {

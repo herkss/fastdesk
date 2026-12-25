@@ -106,10 +106,11 @@ public sealed class PageCanvas : SKElement
         float cx = (float)((at.X - _pan.X) / _zoom), cy = (float)((at.Y - _pan.Y) / _zoom);
         cx = (float)Math.Clamp(cx, wPt / 2, dw - wPt / 2);
         cy = (float)Math.Clamp(cy, hPt / 2, dh - hPt / 2);
-        var disp = SKRect.Create(cx - (float)wPt / 2, cy - (float)hPt / 2, (float)wPt, (float)hPt);
         dm.TryInvert(out var inv);
-        var r = inv.MapRect(disp).Standardized;
-        Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = blob, X = r.Left, Y = r.Top, W = r.Width, H = r.Height, Text = "" });
+        // the picture keeps its own width × height; on a turned page it is turned back so it reads upright
+        var c = inv.MapPoint(new SKPoint(cx, cy));
+        Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = blob, X = c.X - wPt / 2, Y = c.Y - hPt / 2, W = wPt, H = hPt, Text = "",
+            Angle = UprightAngle != 0 ? UprightAngle : null });
         Tool = Tool.Select;
         InvalidateVisual();
     }
@@ -271,7 +272,10 @@ public sealed class PageCanvas : SKElement
 
         // 3) overlay annotations
         var shown = _drag == Drag.MoveAnn && SelectedAnnotation is { } sid
-            ? _anns.Select(a => a.Id == sid ? Moved(a, _curSrc.X - _downSrc.X, _curSrc.Y - _downSrc.Y) : a).ToList()
+            ? Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
+                // Ctrl+drag copies: the original stays, the copy follows the mouse
+                ? _anns.Concat(_anns.Where(a => a.Id == sid).Select(a => { var m = Moved(a, _curSrc.X - _downSrc.X, _curSrc.Y - _downSrc.Y); m.Id = -1; return m; })).ToList()
+                : _anns.Select(a => a.Id == sid ? Moved(a, _curSrc.X - _downSrc.X, _curSrc.Y - _downSrc.Y) : a).ToList()
             : _anns;
         if (_drag == Drag.ResizeAnn && Selected is { } ra && Resized(ra) is { } rr) shown = shown.Select(a => a.Id == ra.Id ? rr : a).ToList();
         if (_override is { } ov) shown = shown.Select(a => a.Id == ov.Id ? ov : a).ToList();
@@ -372,11 +376,13 @@ public sealed class PageCanvas : SKElement
     private SKPoint[] HandlePoints(Annotation a)
     {
         float x = (float)a.X!.Value, y = (float)a.Y!.Value, w = (float)a.W!.Value, h = (float)a.H!.Value;
+        var c = new SKPoint(x + w / 2, y + h / 2);
+        double ang = AngleOf(a);
         return new[]
         {
             new SKPoint(x, y), new SKPoint(x + w, y), new SKPoint(x + w, y + h), new SKPoint(x, y + h),
             new SKPoint(x + w / 2, y), new SKPoint(x + w, y + h / 2), new SKPoint(x + w / 2, y + h), new SKPoint(x, y + h / 2),
-        };
+        }.Select(p => Turn(p, c, ang)).ToArray();
     }
 
     private int? HandleAt(SKPoint src)
@@ -413,7 +419,10 @@ public sealed class PageCanvas : SKElement
         if (!Resizable(a)) return null;
         double ox0 = a.X!.Value, oy0 = a.Y!.Value, ow = a.W!.Value, oh = a.H!.Value;
         double x0 = ox0, y0 = oy0, x1 = ox0 + ow, y1 = oy0 + oh;
-        double dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
+        // the drag measured in the item's own frame (a turned stamp / text)
+        double ang = AngleOf(a);
+        var d0 = Turn(new SKPoint(_curSrc.X - _downSrc.X, _curSrc.Y - _downSrc.Y), new SKPoint(0, 0), -ang);
+        double dx = d0.X, dy = d0.Y;
         bool keep = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         bool left = _handle is 0 or 3 or 7, right = _handle is 1 or 2 or 5;
         bool top = _handle is 0 or 1 or 4, bottom = _handle is 2 or 3 or 6;
@@ -454,6 +463,15 @@ public sealed class PageCanvas : SKElement
         }
         var m = a.ToPayload();
         m.Id = a.Id;
+        if (ang != 0)
+        {
+            // the box changed in its own frame: move its centre the turned way
+            var oc = new SKPoint((float)(ox0 + ow / 2), (float)(oy0 + oh / 2));
+            var nc = new SKPoint((float)((x0 + x1) / 2), (float)((y0 + y1) / 2));
+            var shift = Turn(new SKPoint(nc.X - oc.X, nc.Y - oc.Y), new SKPoint(0, 0), ang);
+            double w = x1 - x0, h = y1 - y0;
+            x0 = oc.X + shift.X - w / 2; y0 = oc.Y + shift.Y - h / 2; x1 = x0 + w; y1 = y0 + h;
+        }
         m.X = x0; m.Y = y0; m.W = x1 - x0; m.H = y1 - y0;
         return m;
     }
@@ -605,9 +623,47 @@ public sealed class PageCanvas : SKElement
         for (int i = _anns.Count - 1; i >= 0; i--)
         {
             var (x, y, w, h) = _anns[i].Bounds();
-            if (SKRect.Create((float)x - 3, (float)y - 3, (float)w + 6, (float)h + 6).Contains(src)) return _anns[i];
+            if (SKRect.Create((float)x - 3, (float)y - 3, (float)w + 6, (float)h + 6).Contains(Local(_anns[i], src))) return _anns[i];
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ turned items
+
+    private static double AngleOf(Annotation a) => a.Kind is "stamp" or "text" or "sticky" ? a.Angle ?? 0 : 0;
+
+    private static SKPoint Centre(Annotation a)
+    {
+        var (x, y, w, h) = a.Bounds();
+        return new SKPoint((float)(x + w / 2), (float)(y + h / 2));
+    }
+
+    private static SKPoint Turn(SKPoint p, SKPoint c, double deg)
+    {
+        if (deg == 0) return p;
+        var (s, co) = Math.SinCos(deg * Math.PI / 180);
+        double dx = p.X - c.X, dy = p.Y - c.Y;
+        return new SKPoint((float)(c.X + dx * co - dy * s), (float)(c.Y + dx * s + dy * co));
+    }
+
+    /// <summary>A page point in the item's own (unturned) frame.</summary>
+    private static SKPoint Local(Annotation a, SKPoint p) => Turn(p, Centre(a), -AngleOf(a));
+
+    /// <summary>The page's user turn undone: new text / stamps / post-its read upright on a turned page.</summary>
+    private double UprightAngle => _page is null ? 0 : ToolStyle.NormAngle(-_page.Rotation);
+
+    /// <summary>
+    /// Box of a new upright item whose top-left corner should sit where the page was clicked (as seen):
+    /// on a turned page the item gets the opposite turn, so its centre is placed in shown space.
+    /// </summary>
+    private (double X, double Y) UprightTopLeft(SKPoint clickSrc, double w, double h)
+    {
+        if (_page is null || UprightAngle == 0) return (clickSrc.X, clickSrc.Y);
+        var (m, _, _) = Paint.PageMatrix(_page, 1f);
+        var d = m.MapPoint(clickSrc);
+        m.TryInvert(out var inv);
+        var c = inv.MapPoint(new SKPoint(d.X + (float)w / 2, d.Y + (float)h / 2));
+        return (c.X - w / 2, c.Y - h / 2);
     }
 
     /// <summary>스포이드: the next left click on the page reports the colour under the mouse instead of drawing.</summary>
@@ -696,7 +752,8 @@ public sealed class PageCanvas : SKElement
                 if (text is null) return;
                 Commit(new Annotation
                 {
-                    Kind = "sticky", X = _downSrc.X, Y = _downSrc.Y, W = st.BoxW, H = st.BoxH, Text = text, Collapsed = false,
+                    Kind = "sticky", X = UprightTopLeft(_downSrc, st.BoxW, st.BoxH).X, Y = UprightTopLeft(_downSrc, st.BoxW, st.BoxH).Y, W = st.BoxW, H = st.BoxH, Text = text, Collapsed = false,
+                    Angle = UprightAngle != 0 ? UprightAngle : null,
                     Color = st.MainHex, TextColor = ToolStyle.Hex(st.TextColor, 1), Size = st.FontSize,
                     Shape = st.Shape == "square" ? null : st.Shape, Border = st.BorderHex,
                 });
@@ -720,7 +777,7 @@ public sealed class PageCanvas : SKElement
                 {
                     Kind = "stamp", X = _downSrc.X - w / 2, Y = _downSrc.Y - h / 2, W = w, H = h, Style = st.StampStyle, Color = st.MainHex, Text = text,
                     Date = st.StampDate || st.StampStyle == "date" ? DateTime.Now.ToString("yyyy-MM-dd") : null,
-                    Angle = st.Angle != 0 ? ToolStyle.NormAngle(st.Angle) : null,
+                    Angle = ToolStyle.NormAngle(st.Angle + UprightAngle) is var sa && sa != 0 ? sa : null,
                 });
                 return;
             }
@@ -729,7 +786,7 @@ public sealed class PageCanvas : SKElement
                 if (StampImageBlob is null) { MessageBox.Show(L.T("먼저 도장 이미지를 선택하세요.")); return; }
                 float w = (float)Current.BoxW, h = w / StampImageAspect;
                 Commit(new Annotation { Kind = "stamp", Style = "image", ImageBlob = StampImageBlob, X = _downSrc.X - w / 2, Y = _downSrc.Y - h / 2, W = w, H = h, Text = "",
-                    Angle = Current.Angle != 0 ? ToolStyle.NormAngle(Current.Angle) : null });
+                    Angle = ToolStyle.NormAngle(Current.Angle + UprightAngle) is var ia && ia != 0 ? ia : null });
                 return;
             }
             default:
@@ -778,6 +835,17 @@ public sealed class PageCanvas : SKElement
             }
             InvalidateVisual();
         }
+        else if (drag == Drag.MoveAnn && SelectedAnnotation is not null && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && Selected is { } orig)
+        {
+            // Ctrl+drag: a copy goes where it is dropped, the original stays (like the desk)
+            float dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
+            if (Math.Abs(dx) + Math.Abs(dy) > 0.5)
+            {
+                var copy = Moved(orig, dx, dy);
+                copy.Id = 0;
+                Commit(copy);
+            }
+        }
         else if (drag == Drag.MoveAnn && SelectedAnnotation is { } id)
         {
             float dx = _curSrc.X - _downSrc.X, dy = _curSrc.Y - _downSrc.Y;
@@ -816,7 +884,20 @@ public sealed class PageCanvas : SKElement
     private void EditText(Annotation a)
     {
         if (_core is null || a.Kind is not ("sticky" or "text" or "stamp")) return;
-        if (a.Kind == "text") { BeginInline(new SKPoint((float)(a.X ?? 0), (float)(a.Y ?? 0)), a); return; }
+        if (a.Kind == "text")
+        {
+            var at = new SKPoint((float)(a.X ?? 0), (float)(a.Y ?? 0));
+            if (_page is not null && AngleOf(a) != 0)
+            {
+                // upright on screen: the editor goes to the corner shown top-left
+                var (m, _, _) = Paint.PageMatrix(_page, 1f);
+                var d = m.MapPoint(Centre(a));
+                m.TryInvert(out var inv);
+                at = inv.MapPoint(new SKPoint(d.X - (float)(a.W ?? 0) / 2, d.Y - (float)(a.H ?? 0) / 2));
+            }
+            BeginInline(at, a);
+            return;
+        }
         var text = Dialogs.Prompt(Window.GetWindow(this), L.T("편집"), L.T("텍스트:"), a.Text ?? "", multiline: a.Kind != "stamp");
         if (text is null) return;
         var u = a.ToPayload();
@@ -954,7 +1035,7 @@ public sealed class PageCanvas : SKElement
         public readonly Annotation? Editing;
         private Rect _at;
 
-        public InlineText(PageCanvas owner, SKPoint src, float size, string color, string? fill, Annotation? editing) : base(owner)
+        public InlineText(PageCanvas owner, SKPoint src, float size, string color, string? fill, Annotation? editing, string? family = null) : base(owner)
         {
             _owner = owner;
             Src = src;
@@ -977,7 +1058,7 @@ public sealed class PageCanvas : SKElement
                 CaretBrush = brush,
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(0),
-                FontFamily = new System.Windows.Media.FontFamily("Malgun Gothic, Segoe UI, Yu Gothic UI, Microsoft YaHei UI"),
+                FontFamily = new System.Windows.Media.FontFamily(string.IsNullOrEmpty(family) ? "Malgun Gothic, Segoe UI, Yu Gothic UI, Microsoft YaHei UI" : family + ", Malgun Gothic, Segoe UI"),
                 AcceptsReturn = false,
                 AcceptsTab = false,
                 TextWrapping = TextWrapping.NoWrap,
@@ -1046,7 +1127,8 @@ public sealed class PageCanvas : SKElement
         if (layer is null) return;
         var st = Current;
         float size = (float)(editing?.Size ?? st.FontSize);
-        _inline = new InlineText(this, src, size, editing?.Color ?? st.MainHex, editing is null ? st.FillHex : editing.Background, editing);
+        _inline = new InlineText(this, src, size, editing?.Color ?? st.MainHex, editing is null ? st.FillHex : editing.Background, editing,
+            editing is null ? st.Font : editing.Font);
         _inline.Place();
         layer.Add(_inline);
         SelectedAnnotation = editing?.Id;
@@ -1087,10 +1169,13 @@ public sealed class PageCanvas : SKElement
                 else
                 {
                     var st = Current;
+                    var (tx, ty) = UprightTopLeft(ed.Src, w, h);
                     Commit(new Annotation
                     {
-                        Kind = "text", X = ed.Src.X, Y = ed.Src.Y, W = w, H = h, Text = text, Size = ed.FontPt, Color = st.MainHex,
+                        Kind = "text", X = tx, Y = ty, W = w, H = h, Text = text, Size = ed.FontPt, Color = st.MainHex,
                         Background = st.FillHex, Border = st.Border is null or "none" ? null : ToolStyle.Hex(st.Border, 1),
+                        Font = string.IsNullOrEmpty(st.Font) ? null : st.Font,
+                        Angle = UprightAngle != 0 ? UprightAngle : null,
                     });
                 }
             }

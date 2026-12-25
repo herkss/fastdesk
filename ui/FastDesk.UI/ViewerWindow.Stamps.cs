@@ -85,7 +85,7 @@ public partial class ViewerWindow
     private void TurnStamp(int dir)
     {
         double step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 90 : 15;
-        if (Canvas.Selected is { Kind: "stamp" } a)
+        if (Canvas.Selected is { Kind: "stamp" or "text" or "sticky" } a)
         {
             var u = a.ToPayload();
             u.Id = a.Id;
@@ -106,7 +106,7 @@ public partial class ViewerWindow
     private void ShowStampAngle()
     {
         if (_angleLabel is null) return;
-        double ang = Canvas.Selected is { Kind: "stamp" } a ? a.Angle ?? 0 : Canvas.Styles[Canvas.Tool is Tool.ImageStamp ? Tool.ImageStamp : Tool.Stamp].Angle;
+        double ang = Canvas.Selected is { Kind: "stamp" or "text" or "sticky" } a ? a.Angle ?? 0 : Canvas.Styles[Canvas.Tool is Tool.ImageStamp ? Tool.ImageStamp : Tool.Stamp].Angle;
         _angleLabel.Text = $"{ang:0.#}°";
     }
 

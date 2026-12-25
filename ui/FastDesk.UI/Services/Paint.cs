@@ -12,6 +12,24 @@ public static class Paint
     public static SKTypeface Cjk => _cjk ??=
         SKFontManager.Default.MatchCharacter('가') ?? SKFontManager.Default.MatchCharacter('あ') ?? SKTypeface.Default;
 
+    private static readonly Dictionary<string, SKTypeface?> _families = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The chosen font for text (installed family), else the usual one for the characters.</summary>
+    public static SKTypeface For(string text, string? family)
+    {
+        if (!string.IsNullOrEmpty(family))
+        {
+            if (!_families.TryGetValue(family, out var tf))
+                // a Korean name (맑은 고딕) comes back under its English family name; an unknown name
+                // comes back as the default face → treated as not installed
+                _families[family] = tf = SKTypeface.FromFamilyName(family) is { } t
+                    && (string.Equals(t.FamilyName, family, StringComparison.OrdinalIgnoreCase) || t.FamilyName != SKTypeface.Default.FamilyName) ? t : null;
+            // a Latin-only font cannot draw Hangul / Kana: keep the CJK face for such text
+            if (tf is not null && text.All(ch => ch < 0x1100 || tf.ContainsGlyph(ch))) return tf;
+        }
+        return For(text);
+    }
+
     public static SKTypeface For(string text)
     {
         foreach (var ch in text)
@@ -69,9 +87,9 @@ public static class Paint
         return lines;
     }
 
-    public static void TextBlock(SKCanvas c, string text, SKRect r, float size, SKColor color, float pad)
+    public static void TextBlock(SKCanvas c, string text, SKRect r, float size, SKColor color, float pad, string? family = null)
     {
-        using var font = new SKFont(For(text), size);
+        using var font = new SKFont(For(text, family), size);
         using var p = new SKPaint { Color = color, IsAntialias = true };
         float lh = size * 1.25f;
         int i = 0;
@@ -103,15 +121,18 @@ public static class Paint
             {
                 var (x, y, w, h) = a.Bounds();
                 using var sel = new SKPaint { Color = new SKColor(0x19, 0x76, 0xd2), IsStroke = true, StrokeWidth = 1.2f, PathEffect = SKPathEffect.CreateDash(new[] { 4f, 3f }, 0), IsAntialias = true };
+                c.Save();
+                if (a.Angle is double sa && sa != 0) c.RotateDegrees((float)sa, (float)(x + w / 2), (float)(y + h / 2));
                 c.DrawRect(new SKRect((float)x - 2, (float)y - 2, (float)(x + w) + 2, (float)(y + h) + 2), sel);
+                c.Restore();
             }
         }
     }
 
     public static void Annotation(SKCanvas c, Annotation a, Func<string, SKImage?>? stampImage = null)
     {
-        // a turned stamp: drawn upright inside a turned canvas, about its centre
-        if (a.Kind == "stamp" && a.Angle is double ang && ang != 0)
+        // a turned stamp / text / post-it: drawn upright inside a turned canvas, about its centre
+        if (a.Kind is "stamp" or "text" or "sticky" && a.Angle is double ang && ang != 0)
         {
             c.Save();
             c.RotateDegrees((float)ang, (float)((a.X ?? 0) + (a.W ?? 0) / 2), (float)((a.Y ?? 0) + (a.H ?? 0) / 2));
@@ -206,7 +227,7 @@ public static class Paint
                     using var bp = new SKPaint { Color = Color(bd, SKColors.Transparent), IsStroke = true, StrokeWidth = 0.8f, IsAntialias = true };
                     c.DrawRect(r, bp);
                 }
-                TextBlock(c, a.Text ?? "", r, (float)(a.Size ?? 12), Color(a.Color, SKColors.Black), 2);
+                TextBlock(c, a.Text ?? "", r, (float)(a.Size ?? 12), Color(a.Color, SKColors.Black), 2, a.Font);
                 break;
             }
             case "stamp":
@@ -214,7 +235,13 @@ public static class Paint
                 var r = R();
                 if (a.Style == "image")
                 {
-                    if (a.ImageBlob is { } b && stampImage?.Invoke(b) is { } img) c.DrawImage(img, r, new SKSamplingOptions(SKFilterMode.Linear));
+                    if (a.ImageBlob is { } b && stampImage?.Invoke(b) is { } img)
+                    {
+                        // 투명도: the alpha of the picture's colour
+                        byte alpha = Color(a.Color, SKColors.Black).Alpha;
+                        using var ip = alpha < 255 ? new SKPaint { Color = SKColors.White.WithAlpha(alpha) } : null;
+                        c.DrawImage(img, r, new SKSamplingOptions(SKFilterMode.Linear), ip);
+                    }
                     break;
                 }
                 var col = Color(a.Color, SKColors.Red);
