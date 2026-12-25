@@ -1527,3 +1527,79 @@ fn unbound_pages_turn_so_their_text_reads_upright() {
     let r = desk.upright_pages(&[img]).unwrap();
     assert_eq!((r.rotated, r.unknown.len()), (0, 1));
 }
+
+#[test]
+fn a_document_prints_onto_other_paper_scaled_and_upright() {
+    let dir = tempfile::tempdir().unwrap();
+    let desk = open_desk(dir.path());
+    // portrait A4, landscape A4, and a portrait A4 the user turned to landscape
+    let pdf = pdf_engine::sample_pdf(&[A4, (842.0, 595.0), A4], "Paper", None, 0).unwrap();
+    let doc = desk
+        .import_bytes(&pdf, "paper.pdf", &ImportOptions::default())
+        .unwrap();
+    let pages = desk.db.lock().pages(doc).unwrap();
+    desk.db
+        .lock()
+        .add_annotation(
+            pages[0].id,
+            &AnnotationKind::Mask {
+                x: 100.0,
+                y: 100.0,
+                w: 50.0,
+                h: 50.0,
+                color: "#ff0000".into(),
+            },
+        )
+        .unwrap();
+    desk.db.lock().rotate_pages(&[pages[2].id], 90).unwrap();
+    let (s, l) = (841.89, 1190.55); // A3
+    let a3 = desk
+        .print_to_desk_on(doc, None, Some((s, l, "A3")))
+        .unwrap();
+    let copy = desk.db.lock().document(a3).unwrap();
+    assert_eq!(copy.name, "paper (A3)");
+    let out = desk.db.lock().pages(a3).unwrap();
+    let size = |p: &fastdesk_core::model::Page| {
+        let (w, h) = if p.rotation % 180 == 0 {
+            (p.width, p.height)
+        } else {
+            (p.height, p.width)
+        };
+        ((w).round(), (h).round())
+    };
+    assert_eq!(
+        size(&out[0]),
+        (s.round(), l.round()),
+        "portrait A4 → portrait A3"
+    );
+    assert_eq!(
+        size(&out[1]),
+        (l.round(), s.round()),
+        "landscape A4 → landscape A3"
+    );
+    assert_eq!(
+        size(&out[2]),
+        (l.round(), s.round()),
+        "turned page stays landscape"
+    );
+    // the mask moved and grew with the page (×1.414)
+    let png = dir.path().join("a3.png");
+    desk.render_page_png_annotated(out[0].id, 72.0, &png)
+        .unwrap();
+    let img = image::open(&png).unwrap().to_rgba8();
+    let red = |x: u32, y: u32| {
+        let p = img.get_pixel(x, y);
+        p[0] > 200 && p[1] < 60 && p[2] < 60
+    };
+    assert!(red(176, 176), "mask centre 125 pt × 1.414");
+    assert!(
+        red(205, 205) && !red(220, 220),
+        "mask edge 150 pt × 1.414 ≈ 212"
+    );
+    // and back to A4
+    let a4 = desk
+        .print_to_desk_on(a3, None, Some((595.28, 841.89, "A4")))
+        .unwrap();
+    let back = desk.db.lock().pages(a4).unwrap();
+    assert_eq!(size(&back[0]), (595.0, 842.0));
+}

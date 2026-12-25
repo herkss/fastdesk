@@ -635,6 +635,23 @@ pub fn dispatch(d: &Arc<Desk>, method: &str, a: &str) -> Result<Value> {
             let x: A = args(a)?;
             ok(d.print_to_desk(x.id, x.folder)?)
         }
+        "docs.print_on_paper" => {
+            #[derive(Deserialize)]
+            struct A {
+                id: Id,
+                #[serde(default)]
+                folder: Option<Id>,
+                /// Short and long side of the paper in points, and its name (「A3」).
+                short: f64,
+                long: f64,
+                name: String,
+            }
+            let x: A = args(a)?;
+            if !(x.short > 10.0 && x.long >= x.short && x.long < 20000.0) {
+                return Err(FdError::Invalid("paper size".into()));
+            }
+            ok(d.print_to_desk_on(x.id, x.folder, Some((x.short, x.long, &x.name)))?)
+        }
         "docs.add_to_binder" => {
             #[derive(Deserialize)]
             struct A {

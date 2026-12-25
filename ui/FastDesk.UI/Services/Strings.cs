@@ -160,6 +160,12 @@ public static partial class L
 
         // card context menu
         ["인쇄"] = ["Print", "印刷", "Imprimir", "打印"],
+        ["용지를 바꿀 문서를 선택하세요."] = ["Select documents to change the paper of.", "用紙を変える文書を選択してください。", "Seleccione los documentos para cambiar el papel.", "请选择要更换纸张的文档。"],
+        ["용지를 바꾸는 중… ({0}개)"] = ["Changing paper… ({0})", "用紙を変更中… ({0} 件)", "Cambiando el papel… ({0})", "正在更换纸张…（{0} 个）"],
+        ["{0} 용지로 바꾼 PDF {1}개를 캔버스에 놓았습니다 — Ctrl+Z로 취소"] = ["Placed {1} PDF(s) on {0} paper on the canvas — Ctrl+Z to undo", "{0} 用紙にした PDF {1} 件をキャンバスに置きました — Ctrl+Z で取り消し", "Se colocaron {1} PDF en papel {0} en el lienzo — Ctrl+Z para deshacer", "已将 {1} 个改为 {0} 纸张的 PDF 放到画布上 — Ctrl+Z 撤销"],
+        ["용지 바꾸기"] = ["Change paper", "用紙を変える", "Cambiar papel", "更换纸张"],
+        ["A4 ↔ A3 처럼 다른 용지에 맞춰 복사본을 캔버스에 인쇄 (용지는 설정 → 일반에서)"] = ["Print a copy fitted to the other paper (like A4 ↔ A3) on the canvas (papers in Settings → General)", "A4 ↔ A3 のように別の用紙に合わせたコピーをキャンバスに印刷 (用紙は 設定 → 一般)", "Imprimir en el lienzo una copia ajustada al otro papel (como A4 ↔ A3; papeles en Configuración → General)", "将适配另一纸张（如 A4 ↔ A3）的副本打印到画布上（纸张在 设置 → 常规 中设置）"],
+        ["(카드 우클릭 메뉴의 용지 바꾸기)"] = ["(Change paper in the card menu)", "(カードの右クリック メニューの用紙変更)", "(Cambiar papel en el menú de la tarjeta)", "（卡片右键菜单中的更换纸张）"],
         ["그림 속성"] = ["Picture properties", "画像のプロパティ", "Propiedades de la imagen", "图片属性"],
         ["붙여넣었습니다 — 끌어서 옮기고, 모서리·변의 네모 손잡이를 끌면 그 방향으로 크기가 바뀝니다 (Ctrl+끌기: 대칭)"] = ["Pasted — drag to move; drag the square handles on its corners and sides to resize in that direction (Ctrl+drag: symmetric)", "貼り付けました — ドラッグで移動、角と辺の四角いハンドルを引っ張るとその方向に大きさが変わります (Ctrl+ドラッグ: 対称)", "Pegado: arrástrelo para moverlo; arrastre los tiradores de esquinas y lados para cambiar el tamaño hacia ese lado (Ctrl+arrastrar: simétrico)", "已粘贴 — 拖动可移动；拖动角和边上的方形手柄即向该方向调整大小（Ctrl+拖动：对称）"],
         ["자동 바로 세우기"] = ["Auto upright", "自動で正しい向き", "Enderezar auto.", "自动摆正"],

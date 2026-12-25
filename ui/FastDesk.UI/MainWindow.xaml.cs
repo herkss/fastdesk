@@ -556,6 +556,8 @@ public partial class MainWindow : Window
             print.Items.Add(toDesk);
             print.Items.Add(toPrinter);
             m.Items.Add(print);
+            var (pa, pb) = PaperSwap.Pair(_core);
+            Item($"{pa} ↔ {pb}", PaperSwap_Click, !inTrash, icon: "\uE8B3");
             m.Items.Add(new Separator());
             Item(L.T("묶기"), Bind_Click, Desk.Selected.Count > 1, "Ctrl+G", icon: "\uE723");
             Item(L.T("풀기"), Unbind_Click, doc.IsBinder, "Ctrl+Shift+G", icon: "\uE77A");
@@ -1014,6 +1016,33 @@ public partial class MainWindow : Window
         Desk.Select(printed);
         BuildTree();
         Status(L.F("FastDesk로 인쇄 완료: PDF {0}개를 데스크에 놓았습니다 ({1} ms) — Ctrl+Z로 취소", ids.Length, sw.ElapsedMilliseconds));
+    }
+
+    /// <summary>
+    /// 용지 바꾸기 (A4 ↔ A3, pair set in Settings): each selected document is printed onto the other
+    /// paper of the pair — scaled to fit, annotations burned in — as a new PDF next to the original.
+    /// </summary>
+    private async void PaperSwap_Click(object s, RoutedEventArgs e)
+    {
+        var docs = Desk.SelectedDocs.ToList();
+        if (docs.Count == 0) { Status(L.T("용지를 바꿀 문서를 선택하세요.")); return; }
+        long? folder = _view == ViewKind.Folder && _folderId != _sys.Trash ? _folderId : null;
+        var made = new List<long>();
+        var names = new List<string>();
+        await TryAsync(async () =>
+        {
+            foreach (var d in docs)
+            {
+                var p = PaperSwap.TargetFor(_core, d);
+                made.Add(await _core.CallAsync<long>("docs.print_on_paper", new { id = d.Id, folder, @short = p.Short, @long = p.Long, name = p.Name }));
+                if (!names.Contains(p.Name)) names.Add(p.Name);
+            }
+        }, L.F("용지를 바꾸는 중… ({0}개)", docs.Count));
+        if (made.Count == 0) return;
+        if (_view == ViewKind.Folder) ReloadDocs();
+        Desk.Select(made);
+        BuildTree();
+        Status(L.F("{0} 용지로 바꾼 PDF {1}개를 캔버스에 놓았습니다 — Ctrl+Z로 취소", string.Join(" · ", names), made.Count));
     }
 
     /// <summary>Print to a physical/system printer via a flattened temp PDF and the shell "print" verb.</summary>

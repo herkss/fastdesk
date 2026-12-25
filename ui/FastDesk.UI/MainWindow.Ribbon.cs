@@ -58,7 +58,7 @@ public partial class MainWindow
             ("묶음", new[] { "bind", "unbind", "merge", "split_pages", "split", "auto_upright" }),
             ("회전", new[] { "rotate_l", "rotate_r" }),
             ("정렬", new[] { "grid", "stack" }),
-            ("도구", new[] { "tag", "ocr", "print_desk", "export_pdf" }),
+            ("도구", new[] { "tag", "ocr", "print_desk", "paper_swap", "export_pdf" }),
             ("도면 산출", new[] { "anchor_count", "sleeve_count" }),
             ("삭제", new[] { "trash" }),
         }),
@@ -155,6 +155,7 @@ public partial class MainWindow
         C("export_images", "이미지", "", ExportImages_Click, "선택 항목 이미지 내보내기…");
         C("save_pkg", ".fdesk", "", SavePackage_Click, "선택 항목 .fdesk 저장…");
         C("print_desk", "FastDesk로 인쇄", "", PrintToDesk_Click, "FastDesk로 인쇄 (데스크에 PDF로)");
+        C("paper_swap", "용지 바꾸기", "\uE8B3", PaperSwap_Click, "A4 ↔ A3 처럼 다른 용지에 맞춰 복사본을 캔버스에 인쇄 (용지는 설정 → 일반에서)");
         C("print_printer", "프린터로 인쇄", "", PrintToPrinter_Click, "기본 프린터로 인쇄…");
         C("install_printer", "프린터 설치", "", InstallPrinter_Click, "FastDesk 프린터 설치…");
         C("settings", "설정", "", Settings_Click, "설정…");

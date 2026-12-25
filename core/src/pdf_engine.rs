@@ -395,6 +395,43 @@ pub fn upright_turn(bytes: &[u8], src_index: u32) -> Result<Option<i32>> {
     Ok(Some((-(best * 90) - rot).rem_euclid(360)))
 }
 
+/// Every page of `pdf` scaled onto paper of `short` × `long` points (A4 → A3 and back), keeping
+/// each page's orientation (a landscape page goes onto landscape paper), centred, proportions kept.
+pub fn fit_to_paper(pdf: &[u8], short: f64, long: f64) -> Result<Vec<u8>> {
+    let _g = PDF_LOCK.lock();
+    let pdfium = pdfium()?;
+    let doc = pdfium.load_pdf_from_byte_slice(pdf, None)?;
+    for mut page in doc.pages().iter() {
+        let rot = page.rotation().map(rotation_deg).unwrap_or(0);
+        let bb = page
+            .boundaries()
+            .crop()
+            .or_else(|_| page.boundaries().media())?
+            .bounds;
+        let (l, b) = (bb.left().value as f64, bb.bottom().value as f64);
+        let (bw, bh) = (bb.width().value as f64, bb.height().value as f64);
+        if bw <= 0.0 || bh <= 0.0 {
+            continue;
+        }
+        // shown size (after /Rotate) picks portrait or landscape paper; the box itself is unrotated
+        let turned = rot % 180 != 0;
+        let (dw, dh) = if turned { (bh, bw) } else { (bw, bh) };
+        let (pw, ph) = if dw > dh {
+            (long, short)
+        } else {
+            (short, long)
+        };
+        let (tw, th) = if turned { (ph, pw) } else { (pw, ph) };
+        let s = (tw / bw).min(th / bh);
+        let (e, f) = ((tw - bw * s) / 2.0 - l * s, (th - bh * s) / 2.0 - b * s);
+        let paper = PdfRect::new_from_values(0.0, 0.0, th as f32, tw as f32);
+        page.transform_with_clip(s as f32, 0.0, 0.0, s as f32, e as f32, f as f32, paper)?;
+        page.boundaries_mut().set_media(paper)?;
+        page.boundaries_mut().set_crop(paper)?;
+    }
+    Ok(doc.save_to_bytes()?)
+}
+
 // --------------------------------------------------------------------------- export
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

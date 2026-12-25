@@ -156,6 +156,7 @@ public sealed class HelpWindow : Window
         new("인쇄와 FastDesk 프린터",
         [
             "카드를 우클릭 → [인쇄 → FastDesk로 인쇄]를 누르면 주석이 입혀진 PDF 문서가 원본 옆에 놓입니다(묶음은 모든 페이지가 PDF 한 개로).",
+            "용지 바꾸기: 카드 우클릭 → [A4 ↔ A3](또는 홈 → 도구 → 용지 바꾸기)를 누르면 A4 문서는 A3로, A3 문서는 A4로 크기를 맞춘 복사본 PDF가 원본 옆에 놓입니다(주석 포함, 가로·세로 방향 유지, Ctrl+Z로 취소). 두 용지는 [설정 → 일반 → 용지 바꾸기]에서 B5 ↔ B4 등으로 바꿀 수 있습니다.",
             "[파일 → FastDesk 프린터 설치…]로 Windows 프린터를 설치하면, 브라우저·엑셀 등 어떤 프로그램에서든 \"FastDesk\"로 인쇄해 지금 보고 있는 데스크로 보낼 수 있습니다. 인쇄할 때마다 따로 한 문서로 들어오고, 여러 페이지면 그 인쇄분만 하나로 묶입니다.",
             "인쇄 창에 \"FastDesk\"가 보이지 않으면 [파일 → 설정… → FastDesk 가상 프린터 → 설치 / 복구]를 누르거나 설치 폴더의 FastDeskPrinter.exe를 더블클릭하세요. 실패하면 이유가 창에 표시됩니다. 설치 뒤에는 열려 있던 인쇄 창을 닫고 다시 여세요.",
             "[인쇄 → 기본 프린터로 인쇄…]는 실제 프린터로 보냅니다.",
@@ -287,6 +288,7 @@ public sealed class HelpWindow : Window
         new("Printing and the FastDesk printer",
         [
             "Right-click a card → Print → Print to FastDesk to place a PDF with the annotations burned in next to the original (a binder prints as one PDF of all its pages).",
+            "Change paper: right-click a card → A4 ↔ A3 (or Home → Tools → Change paper) puts a copy next to the original fitted to the other paper — an A4 document on A3, an A3 one on A4 (annotations included, orientation kept, Ctrl+Z to undo). Choose the two papers (e.g. B5 ↔ B4) in Settings → General → Change paper.",
             "Install the Windows printer with File → Install FastDesk Printer…; then any app (browser, Excel, …) can print to \"FastDesk\" and the job lands on the desk you are viewing. Every print arrives as its own document; a multi-page print stays together as one.",
             "If \"FastDesk\" is missing from a print dialog, use File → Settings… → FastDesk virtual printer → Install / Repair, or double-click FastDeskPrinter.exe in the install folder; a failure shows the reason. Afterwards close and reopen any print dialog that was open.",
             "Print → Print to Default Printer… sends the document to a real printer.",
@@ -418,6 +420,7 @@ public sealed class HelpWindow : Window
         new("印刷と FastDesk プリンター",
         [
             "カードを右クリック → [印刷 → FastDesk に印刷] で、注釈を焼き込んだ PDF 文書が元の文書の隣に置かれます (バインダーは全ページで 1 つの PDF)。",
+            "用紙を変える: カードを右クリック → [A4 ↔ A3] (または ホーム → ツール → 用紙を変える) で、A4 の文書は A3 に、A3 の文書は A4 に大きさを合わせたコピーの PDF が元の文書の隣に置かれます (注釈込み、縦横の向きはそのまま、Ctrl+Z で取り消し)。2 つの用紙は [設定 → 一般 → 用紙を変える] で B5 ↔ B4 などに変えられます。",
             "[ファイル → FastDesk プリンターをインストール…] で Windows プリンターを入れると、ブラウザーや Excel など、どのアプリからでも「FastDesk」に印刷して表示中のデスクへ送れます。印刷するたびに別々の文書として届き、複数ページならその印刷分だけが 1 つにまとまります。",
             "印刷画面に「FastDesk」が表示されないときは、[ファイル → 設定… → FastDesk 仮想プリンター → インストール / 修復] を押すか、インストール先の FastDeskPrinter.exe をダブルクリックしてください。失敗した場合は理由が表示されます。インストール後は開いていた印刷画面を開き直してください。",
             "[印刷 → 既定のプリンターで印刷…] は実際のプリンターに送ります。",
@@ -549,6 +552,7 @@ public sealed class HelpWindow : Window
         new("Impresión e impresora FastDesk",
         [
             "Clic derecho en una tarjeta → Imprimir → Imprimir en FastDesk coloca junto al original un PDF con las anotaciones incrustadas (una carpeta se imprime como un solo PDF con todas sus páginas).",
+            "Cambiar papel: clic derecho en una tarjeta → A4 ↔ A3 (o Inicio → Herramientas → Cambiar papel) coloca junto al original una copia ajustada al otro papel: un A4 en A3 y un A3 en A4 (con anotaciones, misma orientación, Ctrl+Z para deshacer). Los dos papeles (p. ej. B5 ↔ B4) se eligen en Configuración → General → Cambiar papel.",
             "Instale la impresora de Windows con Archivo → Instalar impresora FastDesk…; así cualquier aplicación (navegador, Excel…) puede imprimir en «FastDesk» y el trabajo llega al escritorio que está viendo. Cada impresión llega como un documento propio; una impresión de varias páginas queda junta en uno.",
             "Si «FastDesk» no aparece en el cuadro de impresión, use Archivo → Configuración… → Impresora virtual FastDesk → Instalar / Reparar, o haga doble clic en FastDeskPrinter.exe en la carpeta de instalación; si falla, se muestra el motivo. Después cierre y vuelva a abrir el cuadro de impresión.",
             "Imprimir → Imprimir en la impresora predeterminada… envía el documento a una impresora real.",
@@ -680,6 +684,7 @@ public sealed class HelpWindow : Window
         new("打印与 FastDesk 打印机",
         [
             "右键单击卡片 → [打印 → 打印到 FastDesk]，会在原文档旁放置一个带注释的 PDF 文档（活页夹的所有页面合为一个 PDF）。",
+            "更换纸张：右键卡片 → [A4 ↔ A3]（或 主页 → 工具 → 更换纸张），会在原文档旁放置一个适配另一纸张的副本 PDF：A4 文档变为 A3，A3 文档变为 A4（含批注，保持横竖方向，Ctrl+Z 撤销）。两种纸张可在 [设置 → 常规 → 更换纸张] 中改为 B5 ↔ B4 等。",
             "通过 [文件 → 安装 FastDesk 打印机…] 安装 Windows 打印机后，浏览器、Excel 等任何程序都可以打印到“FastDesk”，并发送到当前查看的桌面。每次打印都会作为单独的文档送达，多页打印只把该次打印的页面合为一份。",
             "如果打印窗口中没有“FastDesk”，请点击 [文件 → 设置… → FastDesk 虚拟打印机 → 安装 / 修复]，或双击安装文件夹中的 FastDeskPrinter.exe；失败时会显示原因。安装后请关闭并重新打开打印窗口。",
             "[打印 → 使用默认打印机打印…] 会发送到实际打印机。",

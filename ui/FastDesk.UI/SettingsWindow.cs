@@ -83,6 +83,28 @@ public sealed class SettingsWindow : Window
         };
         upright.Click += (_, _) => core.Do("settings.set", new { key = "desk.auto_upright", value = upright.IsChecked == true ? "1" : "0" });
         GeneralRow(5, L.T("바로 세우기"), upright);
+        // 용지 바꾸기 (A4 ↔ A3): the two papers of the card menu item
+        var (paperA, paperB) = Services.PaperSwap.Pair(core);
+        ComboBox PaperBox(string sel)
+        {
+            var box = new ComboBox { MinWidth = 90 };
+            foreach (var p in Services.PaperSwap.Papers) box.Items.Add(new ComboBoxItem { Content = p.Name, Tag = p.Name, IsSelected = p.Name == sel });
+            return box;
+        }
+        var boxA = PaperBox(paperA); var boxB = PaperBox(paperB);
+        void SavePaper()
+        {
+            if (boxA.SelectedItem is ComboBoxItem { Tag: string a } && boxB.SelectedItem is ComboBoxItem { Tag: string b } && a != b)
+                Services.PaperSwap.SavePair(core, a, b);
+        }
+        boxA.SelectionChanged += (_, _) => SavePaper();
+        boxB.SelectionChanged += (_, _) => SavePaper();
+        var paperRow = new StackPanel { Orientation = Orientation.Horizontal };
+        paperRow.Children.Add(boxA);
+        paperRow.Children.Add(new TextBlock { Text = "  ↔  ", VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold });
+        paperRow.Children.Add(boxB);
+        paperRow.Children.Add(new TextBlock { Text = "  " + L.T("(카드 우클릭 메뉴의 용지 바꾸기)"), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
+        GeneralRow(6, L.T("용지 바꾸기"), paperRow);
         root.Children.Add(general);
         var themeNote = new TextBlock { Text = L.T("테마와 모양은 바로 적용됩니다."), FontSize = 11, Margin = new Thickness(90, 0, 0, 0) };
         themeNote.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");

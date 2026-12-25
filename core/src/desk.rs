@@ -743,12 +743,27 @@ impl Desk {
     /// result on the desk next to it as one PDF document (a binder prints all its pages).
     /// The whole operation is one undo step.
     pub fn print_to_desk(&self, id: Id, folder: Option<Id>) -> Result<Id> {
+        self.print_to_desk_on(id, folder, None)
+    }
+
+    /// FastDesk로 인쇄, optionally onto other paper: `paper` = (short side, long side, name) — every
+    /// page scaled to fit it (A4 ↔ A3), the copy named 「name (A3)」.
+    pub fn print_to_desk_on(
+        &self,
+        id: Id,
+        folder: Option<Id>,
+        paper: Option<(f64, f64, &str)>,
+    ) -> Result<Id> {
         let t0 = Instant::now();
-        let (doc, sys) = {
+        let (mut doc, sys) = {
             let db = self.db.lock();
             (db.document(id)?, db.system_folders()?)
         };
-        let pdf = self.export_pdf_bytes(&[id], AnnotationMode::Flatten)?;
+        let mut pdf = self.export_pdf_bytes(&[id], AnnotationMode::Flatten)?;
+        if let Some((short, long, name)) = paper {
+            pdf = pdf_engine::fit_to_paper(&pdf, short, long)?;
+            doc.name = format!("{} ({name})", doc.name);
+        }
         let probe = pdf_engine::probe(&pdf, false)?;
         let put = self.blobs.put_bytes(&pdf)?;
         let folder = match folder.or(doc.folder_id) {
